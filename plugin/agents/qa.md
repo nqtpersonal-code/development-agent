@@ -19,7 +19,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for qa` once: it prints every rule and 
 
 ## Design mode → `WORK/test-scenarios.md`
 
-From `WORK/ticket-brief.md`, `WORK/screens.md`, `WORK/trace/impact.md`:
+From `WORK/ticket-brief.md`, `WORK/screens.md`, `WORK/trace/impact.md`, and `WORK/trace/related.json` if present (its `required` tables are the ones that may need test rows):
 - For each `TCn` at least one scenario: preconditions with **real rows** (`nqt.mjs sql --project PROJECT --root "PROJECT_ROOT" --query "…"`), steps as a user performs them, expected result on screen **and** in data.
 - Cross-impact scenarios `X1…` for every place in impact.md → What else this could break, including screens where users could no longer tell records apart after a relaxed rule.
 - One scenario per **must patch** change point, through that point's own screen or server call.

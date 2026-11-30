@@ -22,6 +22,8 @@ Follow the rules you loaded ("rules.md → Surgical changes",
 the `architecture.md` format in your brief, then
 `WORK/ticket-brief.md`, `WORK/trace/impact.md`, `WORK/test-scenarios.md`,
 `WORK/questions.md` if present, `DATA/projects/PROJECT/pitfalls.md`.
+`WORK/trace/related.json` if present: the tables linked to the changed ones —
+check cascades, constraints and legacy rows in the child tables it lists.
 
 ## Method
 

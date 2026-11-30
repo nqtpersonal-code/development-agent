@@ -57,6 +57,12 @@ dbEnvVar: DATABASE_URL           # or omit and use DB_HOST/DB_PORT/... parts
 confirmedLocalHosts: []
 loginAccount: <test account for the local app>
 graphify: off                    # on | off
+graph:                           # nqt.mjs related; all optional
+  depth: 3
+  requiredMax: 12                # more required tables → the tracer suggests splitting
+  junctionMaxExtraColumns: 2     # data columns a link table may have and still count as a junction
+  hubs: []                       # tables never walked through (e.g. users, tenants)
+  notHubs: []                    # tables never treated as hubs
 ---
 ```
 
@@ -104,6 +110,7 @@ under the headings is in the owner's language. An empty section says "none".
 |---|---|---|
 | `ticket.md` | setup | ticket title, body, comments, labels, link (verbatim) |
 | `trace/impact.json` | code-tracer (script) | raw impact result |
+| `trace/related.json` | code-tracer (`nqt.mjs related`) | tables linked to a start table, per table: depth, dir (down / up / mixed), confidence, sources, via, junction, hub, more (cut at the depth limit), required, names; `required` lists the tables impact.md must account for (`check-work` checks it); `tooMany` → suggest splitting; `notes` (e.g. schema unavailable) |
 | `trace/impact-<branch>.md` | code-tracer (`BRANCH`) | one branch of a split trace, same format as impact.md; merged by `TASK=merge` |
 | `trace/adapter-draft.json` | code-tracer (survey) | draft tracer adapter before the owner's answers |
 | `trace/impact.md` | code-tracer | Technical part: confirmed places with file:line, certainty, chains. Owner part: affected screens/functions in natural language with links; **Variants** (same rule implemented differently, with what differs); **Change points** (each fragment the ticket's behaviour lives in: must patch / do not touch / re-check, with link and radius); smells involved; **What else this could break**; **Already in the system** (odd data or behaviour not caused by the ticket); **Checked and rejected** (candidates opened and ruled out, with why, so a later step or a re-check does not chase them again); "Not scanned" list; real example rows from the DB |

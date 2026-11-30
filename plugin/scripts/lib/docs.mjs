@@ -57,14 +57,14 @@ export function stepGuide(pluginRoot, step) {
 // the work-files table (every agent pays for every line of its brief on every turn).
 export const AGENT_FILES = {
   ba: ['ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'ticket-brief.md', 'questionnaire.md'],
-  'code-tracer': ['ticket.md', 'trace/impact.json', 'trace/impact-<branch>.md', 'trace/adapter-draft.json', 'trace/impact.md', 'trace/recheck-<n>.md'],
+  'code-tracer': ['ticket.md', 'trace/impact.json', 'trace/related.json', 'trace/impact-<branch>.md', 'trace/adapter-draft.json', 'trace/impact.md', 'trace/recheck-<n>.md'],
   'screen-designer': ['ba.md', 'trace/impact.md', 'screens.md', 'mockup/index.html'],
-  architect: ['trace/impact.md', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md'],
+  architect: ['trace/impact.md', 'trace/related.json', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md'],
   'risk-analyst': ['ba.md', 'trace/impact.md', 'risk.md'],
   reviewer: ['trace/impact.md', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'superpowers-review.md', 'review.md'],
   'product-owner': ['ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'architecture.md', 'ticket-brief.md', 'po-decisions.md'],
   dev: ['ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md'],
-  qa: ['trace/impact.md', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'qa-report.md'],
+  qa: ['trace/impact.md', 'trace/related.json', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'qa-report.md'],
 };
 
 // Keeps the section's opening paragraphs, the table header, the rows for `files`,
