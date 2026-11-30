@@ -1,4 +1,4 @@
-import { runtimeRequire } from './runtime.mjs';
+import { runtimeRequire } from '../runtime.mjs';
 
 // Read-only information_schema queries for MySQL/MariaDB (current database).
 export async function readMysql(url, dataDir) {
@@ -24,3 +24,12 @@ export async function readMysql(url, dataDir) {
     await conn.end();
   }
 }
+
+// Catalog reader for MySQL / MariaDB: tables, columns, foreign keys, views and triggers
+// straight from the database, read on every run.
+export default {
+  id: 'catalog-mysql',
+  kind: 'catalog',
+  detect: (ctx) => ({ applies: ctx.engine === 'mysql', why: `engine ${ctx.engine ?? 'unknown'}${ctx.engine === 'mysql' ? '' : ' is not mysql'}` }),
+  read: (ctx) => readMysql(ctx.dbUrl, ctx.dataDir),
+};

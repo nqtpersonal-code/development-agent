@@ -1,4 +1,4 @@
-import { runtimeRequire } from './runtime.mjs';
+import { runtimeRequire } from '../runtime.mjs';
 
 // Read-only catalog queries for PostgreSQL (all non-system schemas).
 export async function readPg(url, dataDir) {
@@ -37,3 +37,12 @@ export async function readPg(url, dataDir) {
     await client.end();
   }
 }
+
+// Catalog reader for PostgreSQL: tables, columns, foreign keys, views and triggers
+// straight from the database, read on every run.
+export default {
+  id: 'catalog-postgres',
+  kind: 'catalog',
+  detect: (ctx) => ({ applies: ctx.engine === 'postgres', why: `engine ${ctx.engine ?? 'unknown'}${ctx.engine === 'postgres' ? '' : ' is not postgres'}` }),
+  read: (ctx) => readPg(ctx.dbUrl, ctx.dataDir),
+};

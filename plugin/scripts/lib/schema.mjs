@@ -1,7 +1,5 @@
 import { parseDbUrl, assertLocalDb } from './localhost.mjs';
-import { readPg } from './schema-pg.mjs';
-import { readMysql } from './schema-mysql.mjs';
-import { readMssql } from './schema-mssql.mjs';
+import { pickReader } from './registry.mjs';
 import { singular } from './names.mjs';
 
 const rel = (fromTable, fromColumn, toTable, toColumn, source, evidence) => ({
@@ -14,10 +12,9 @@ const rel = (fromTable, fromColumn, toTable, toColumn, source, evidence) => ({
 export async function readSchema(url, dataDir, { confirmedLocalHosts = [] } = {}) {
   assertLocalDb(url, confirmedLocalHosts);
   const { engine } = parseDbUrl(url);
-  const raw = engine === 'postgres' ? await readPg(url, dataDir)
-    : engine === 'mysql' ? await readMysql(url, dataDir)
-    : engine === 'sqlserver' ? await readMssql(url, dataDir)
-    : null;
+  const ctx = { dbUrl: url, dataDir, engine };
+  const { reader } = await pickReader('catalog', ctx);
+  const raw = reader ? await reader.read(ctx) : null;
   if (!raw) throw new Error(`unsupported DB engine for schema reading: ${engine} (text search still works)`);
   const tables = new Map();
   for (const c of raw.columns) {

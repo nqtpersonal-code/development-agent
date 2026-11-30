@@ -1,4 +1,4 @@
-import { runtimeRequire } from './runtime.mjs';
+import { runtimeRequire } from '../runtime.mjs';
 
 // Read-only catalog queries for SQL Server, including stored procedure, view
 // and trigger definitions (business logic often lives there in .NET shops).
@@ -36,3 +36,12 @@ export async function readMssql(url, dataDir) {
     await pool.close();
   }
 }
+
+// Catalog reader for SQL Server: tables, columns, foreign keys, views and triggers
+// straight from the database, read on every run.
+export default {
+  id: 'catalog-sqlserver',
+  kind: 'catalog',
+  detect: (ctx) => ({ applies: ctx.engine === 'sqlserver', why: `engine ${ctx.engine ?? 'unknown'}${ctx.engine === 'sqlserver' ? '' : ' is not sqlserver'}` }),
+  read: (ctx) => readMssql(ctx.dbUrl, ctx.dataDir),
+};
