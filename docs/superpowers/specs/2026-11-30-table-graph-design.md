@@ -149,6 +149,9 @@ related to T1 (depth 3, postgres): 5 tables, 4 required, 1 junction, 0 hubs
   "required": ["T2", "T3", "J", "T4"],
   "junctions": ["J"], "hubs": [], "tooMany": false, "notes": [] }
 ```
+- Mỗi mục còn có `names`: `nameVariants` của bảng cộng alias trong adapter.
+  `check-work` dùng trường này nên không phải tự đọc adapter.
+  *(Quyết định của Claude.)*
 - Bảng gốc không có trong schema → note, `related` rỗng, mã thoát 1.
 - DB không kết nối được → note `schema unavailable (…)`, `related` rỗng, vẫn
   ghi file, mã thoát 0 (không chặn lượt chạy).
