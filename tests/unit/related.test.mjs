@@ -1,7 +1,16 @@
 // nqt-leak-scan: ignore-file  (fictional fixture DB urls)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGraph, findJunctions, relatedFrom } from '../../plugin/scripts/lib/related.mjs';
+import { buildGraph, findJunctions, relatedFrom, relatedForProject } from '../../plugin/scripts/lib/related.mjs';
+import { readSchema } from '../../plugin/scripts/lib/schema.mjs';
+import { getDataDir } from '../../plugin/scripts/lib/config.mjs';
+
+const dataDir = getDataDir();
+const A = 'postgresql://school:school@localhost:55432/school_a';
+const B = 'mysql://school:school@127.0.0.1:53307/school_b';
+async function load(url, t) {
+  try { return await readSchema(url, dataDir); } catch (e) { t.skip(`fixture DB not reachable (${e.message})`); return null; }
+}
 
 const rel = (source) => (from, column, to) => ({ from: { table: from, column }, to: { table: to, column: 'id' }, source });
 const fk = rel('fk');
@@ -127,4 +136,39 @@ test('names carry variants and adapter aliases', () => {
   const r = relatedFrom(owner, 'T1', { aliases: { t2: ['SecondThing'] } });
   assert.ok(r.related.T2.names.includes('SecondThing'));
   assert.ok(r.related.T2.names.includes('T2'));
+});
+
+test('school-b (mysql, no FKs): enrollments is a junction; attendance is required, teachers is reference only', async (t) => {
+  const s = await load(B, t); if (!s) return;
+  const r = relatedFrom(s, 'students');
+  assert.equal(r.related.enrollments.junction, true);
+  assert.equal(r.related.enrollments.depth, 1);
+  assert.equal(r.related.classes.depth, 1);
+  assert.equal(r.related.attendance.depth, 2);
+  assert.equal(r.related.teachers.required, false);
+  assert.deepEqual([...r.required].sort(), ['attendance', 'classes', 'enrollments', 'sms_queue']);
+});
+
+test('school-a (postgres): attendance reached through the inferred enrollment_ref', async (t) => {
+  const s = await load(A, t); if (!s) return;
+  const r = relatedFrom(s, 'students');
+  assert.ok(r.related.attendance);
+  assert.ok(r.related.attendance.sources.includes('naming'));
+});
+
+test('relatedForProject: no DB settings or an unreachable/non-local DB gives an empty result with a note', async () => {
+  const none = await relatedForProject({ dataDir, fm: {}, adapter: null, confirmedLocalHosts: [] }, 'students');
+  assert.deepEqual([none.related, none.required, none.engine], [{}, [], null]);
+  assert.match(none.notes[0], /no DB settings/);
+  const far = await relatedForProject({ dbUrl: 'postgresql://u:pw@db.staging.internal:5432/x', dataDir, fm: {}, adapter: null, confirmedLocalHosts: [] }, 'students');
+  assert.match(far.notes[0], /^schema unavailable \(.*not local/);
+});
+
+test('relatedForProject: project.md graph options and --depth override', async (t) => {
+  const ctx = { dbUrl: B, dataDir, fm: { graph: { depth: 1, hubs: ['classes'] } }, adapter: null, confirmedLocalHosts: [] };
+  const r = await relatedForProject(ctx, 'students');
+  if (r.notes.some((n) => n.startsWith('schema unavailable'))) return t.skip('fixture DB not reachable');
+  assert.equal(r.related.attendance, undefined);
+  assert.equal(r.related.classes.hub, true);
+  assert.ok((await relatedForProject(ctx, 'students', { depth: 2 })).related.attendance);
 });

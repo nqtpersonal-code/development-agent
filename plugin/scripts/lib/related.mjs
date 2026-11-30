@@ -3,6 +3,8 @@
 // tables the code-tracer must account for, so a missed related table is caught
 // by check-work instead of by luck.
 import { nameVariants } from './names.mjs';
+import { readSchema } from './schema.mjs';
+import { parseDbUrl } from './localhost.mjs';
 
 const CONFIDENCE = { fk: 1, naming: 0.5 };
 // Columns that do not make a link table an entity of its own.
@@ -138,4 +140,32 @@ export function relatedFrom(schema, start, opts = {}) {
     hubs: Object.keys(related).filter((t) => related[t].hub),
     tooMany: required.length > requiredMax,
   };
+}
+
+const num = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : undefined);
+
+// The command's work, without printing: options from project.md (graph:), the
+// schema from the project's local DB. A missing or unreachable DB gives an empty
+// result with a note, so the run goes on and the tracer says what was not scanned.
+export async function relatedForProject(ctx, table, { depth } = {}) {
+  const g = ctx.fm?.graph && typeof ctx.fm.graph === 'object' ? ctx.fm.graph : {};
+  const opts = {
+    depth: num(depth) ?? num(g.depth),
+    requiredMax: num(g.requiredMax),
+    junctionMaxExtraColumns: Number.isFinite(Number(g.junctionMaxExtraColumns)) ? Number(g.junctionMaxExtraColumns) : undefined,
+    hubs: g.hubs,
+    notHubs: g.notHubs,
+    aliases: ctx.adapter?.aliases ?? {},
+  };
+  for (const k of Object.keys(opts)) if (opts[k] === undefined) delete opts[k];
+  const engine = ctx.dbUrl ? parseDbUrl(ctx.dbUrl).engine : null;
+  const blank = (note) => ({ ...relatedFrom({ tables: [{ name: table }] }, table, opts), engine, notes: [note] });
+  if (!ctx.dbUrl) return { ...blank('no DB settings in project.md (dbUrl or dbEnvFile)'), engine: null };
+  let schema;
+  try {
+    schema = await readSchema(ctx.dbUrl, ctx.dataDir, ctx);
+  } catch (e) {
+    return blank(`schema unavailable (${e.message})`);
+  }
+  return { ...relatedFrom(schema, table, opts), engine };
 }

@@ -14,6 +14,7 @@ import { nameVariants } from './lib/names.mjs';
 import { searchCode } from './lib/search.mjs';
 import { readSchema } from './lib/schema.mjs';
 import { analyzeImpact, summarizeImpact } from './lib/impact.mjs';
+import { relatedForProject } from './lib/related.mjs';
 import { loadAdapter, checkAssumptions, runAdapterTests, resolveDbUrl } from './lib/adapter.mjs';
 import { resolve } from 'node:path';
 import { uiCheck, summarizeUi } from './lib/uicheck.mjs';
@@ -206,6 +207,25 @@ const commands = {
     if (args.out) writeJson(args.out, r);
     for (const l of summarizeImpact(r)) console.log(l);
     return r.notes.some((n) => n.startsWith('adapter-assumption-failed')) ? 1 : 0;
+  },
+  async related(args) {
+    if (!args.table || args.table === true) throw new Error('usage: related --project p [--root dir] --table t [--depth n] [--out file.json]');
+    const r = await relatedForProject(projectContext(args), String(args.table), { depth: args.depth });
+    if (args.out) writeJson(args.out, r);
+    const list = (names) => {
+      const shown = names.slice(0, 8).map((t) => `${t} (${r.related[t].depth}${r.related[t].junction ? ', junction' : ''}${r.related[t].hub ? ', hub' : ''})`);
+      return `${shown.join(', ') || 'none'}${names.length > 8 ? `, … ${names.length - 8} more${args.out ? ` in ${args.out}` : ''}` : ''}`;
+    };
+    const all = Object.keys(r.related);
+    console.log(`related to ${r.start} (depth ${r.depth}, ${r.engine ?? 'no DB'}): ${all.length} tables, ${r.required.length} required, ${r.junctions.length} junction(s), ${r.hubs.length} hub(s)`);
+    if (all.length) {
+      console.log(`  required: ${list(r.required)}`);
+      console.log(`  reference only: ${list(all.filter((t) => !r.related[t].required))}`);
+      console.log(`  cut at depth ${r.depth}: ${all.filter((t) => r.related[t].more).join(', ') || 'none'}`);
+    }
+    if (r.tooMany) console.log(`  too many required tables (${r.required.length}): suggest splitting the trace`);
+    for (const n of r.notes.slice(0, 2)) console.log(`  ${n}`);
+    return r.notes.some((n) => n.endsWith('not found in the schema')) ? 1 : 0;
   },
   'tracer-check'(args) {
     const ctx = projectContext(args);
