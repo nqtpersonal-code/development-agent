@@ -33,9 +33,11 @@ phải nguồn sự thật. Quan hệ chỉ có trong code vẫn do agent đọc
   hạn độ sâu, và đánh dấu bảng bắt buộc.
 - `check-work --step analysis` đòi giải trình mọi bảng bắt buộc.
 - Code-tracer chạy lệnh và giải trình. Architect và qa đọc kết quả nếu có.
+- **Khung pattern Strategy + Registry tối thiểu** (owner: "làm luôn đi"), mô tả ở
+  mục 5.5. Đợt này không thêm reader mới.
 
 **Không làm trong đợt này** (ghi lại để làm sau, mục 10)
-- Pattern Strategy + Registry cho reader, reader ORM/DDL/NoSQL, DB mới, recipe
+- Reader ORM/DDL/NoSQL, DB mới, định dạng `nodes/edges` có nguồn và độ tin cậy, recipe
   do agent viết, value-match bằng dữ liệu mẫu, báo bảng chưa có tên trong code,
   chênh lệch DB ↔ ORM.
 - Agent tìm chỗ sót (sẽ có thiết kế riêng, dùng `related.json` làm đầu vào).
@@ -126,6 +128,32 @@ kết quả với `required: false`, chỉ để tham khảo.
 Nếu số bảng bắt buộc > `requiredMax` (mặc định 12), kết quả có
 `tooMany: true`. Code-tracer khi đó trả `split-suggestion` (quy tắc đang có ở
 bước 8 của prompt), kèm các điểm bắt đầu theo nhánh. `check-work` vẫn kiểm đủ.
+
+### 5.5 Khung reader (Strategy + Registry)
+- Mỗi reader là **một file** trong `plugin/scripts/lib/readers/`, export mặc
+  định một object:
+  ```js
+  export default {
+    id: 'catalog-postgres',      // duy nhất
+    kind: 'catalog',             // đợt này chỉ có 'catalog'; sau này: orm | ddl | heuristic | recipe
+    detect(ctx) { return { applies: ctx.engine === 'postgres', why: '…' }; },  // không ném lỗi
+    async read(ctx) { return raw; },  // ctx = { dbUrl, dataDir, engine }
+  };
+  ```
+  `raw` giữ **đúng định dạng** mà `schema-pg/mysql/mssql.mjs` đang trả
+  (`engine, columns, fks, views, triggers, procedures?`), để `readSchema` và mọi
+  thứ phía sau không đổi.
+- `plugin/scripts/lib/registry.mjs` tự nạp mọi file `.mjs` trong `readers/`
+  (theo thứ tự tên file), kiểm tra hợp đồng (reader sai hợp đồng thì báo lỗi rõ
+  tên file), và chọn reader theo `kind` + `detect`.
+- `readSchema` gọi registry thay cho chuỗi `if/else`. Thông báo lỗi khi không
+  có reader cho engine giữ nguyên như hiện nay.
+- 3 bộ đọc hiện có được chuyển vào `readers/` (`catalog-postgres.mjs`,
+  `catalog-mysql.mjs`, `catalog-sqlserver.mjs`); các file `schema-*.mjs` cũ bị
+  xóa (chỉ `schema.mjs` import chúng).
+- Thêm DB mới sau này = thêm một file trong `readers/` + test, không sửa lõi.
+- Định dạng `nodes/edges` có nguồn và độ tin cậy cho từng reader để tới khi có
+  reader thứ tư. *(Quyết định của Claude, để task không phình to.)*
 
 ## 6. Lệnh và file kết quả
 
@@ -220,8 +248,8 @@ Chỉ đọc từ `project.md`, không đọc `config.md`: hub là chuyện củ
 ## 10. Để làm sau (không thuộc đợt này)
 
 1. Agent tìm chỗ sót, chạy sau code-tracer (thiết kế riêng).
-2. Pattern Strategy + Registry cho reader (hợp đồng `detect/read`, Graph chuẩn
-   `nodes/edges`, nguồn và độ tin cậy), rồi dần dần thêm: reader ORM (EF Core
+2. Mở rộng khung reader: Graph chuẩn `nodes/edges` có nguồn và độ tin cậy, rồi
+   dần dần thêm: reader ORM (EF Core
    quan hệ, Prisma, TypeORM, …), DDL/migrations, DB mới (SQLite, Oracle),
    recipe do agent viết, value-match bằng dữ liệu mẫu, báo bảng chưa có tên
    trong code, chênh lệch DB ↔ ORM.

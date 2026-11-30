@@ -364,3 +364,67 @@ Content to add (English, matching each file's style):
 - [ ] **Step 3: Run** `npm test` — expected all pass (agents.test checks frontmatter, cited rules and placeholders).
 
 - [ ] **Step 4: Commit** `git commit -am "code-tracer, architect, qa: use the related tables list"`
+
+---
+
+### Task 6: Reader registry (Strategy + Registry)
+
+**Files:**
+- Create: `plugin/scripts/lib/registry.mjs`
+- Create: `plugin/scripts/lib/readers/catalog-postgres.mjs`, `catalog-mysql.mjs`, `catalog-sqlserver.mjs` (bodies moved from `schema-pg.mjs`, `schema-mysql.mjs`, `schema-mssql.mjs`)
+- Delete: `plugin/scripts/lib/schema-pg.mjs`, `schema-mysql.mjs`, `schema-mssql.mjs` (only `schema.mjs` imports them)
+- Modify: `plugin/scripts/lib/schema.mjs:1-20` (`readSchema` picks a reader through the registry)
+- Test: `tests/unit/registry.test.mjs`
+
+**Interfaces:**
+- Produces:
+  - Reader contract: `export default { id: string, kind: 'catalog', detect(ctx) -> { applies: boolean, why: string }, read(ctx) -> Promise<raw> }`, `ctx = { dbUrl, dataDir, engine }`; `raw` is exactly what the old `readPg/readMysql/readMssql` returned.
+  - `export const READER_KINDS = ['catalog']`
+  - `export function validateReader(r, file) -> void` — throws `reader <file>: <what is wrong>` when `id` is not a non-empty string, `kind` not in `READER_KINDS`, or `detect`/`read` not functions.
+  - `export async function loadReaders(dir = <lib>/readers) -> Reader[]` — every `.mjs` file, sorted by name, imported with `pathToFileURL` (Windows paths), validated; duplicate `id` throws.
+  - `export async function pickReader(kind, ctx, readers?) -> { reader: Reader | null, tried: { id, why }[] }` — first reader of that kind whose `detect(ctx).applies`; a `detect` that throws counts as not applying, with the message as `why`.
+- `readSchema(url, dataDir, opts)` keeps its signature and output; no reader → same error text as today: `unsupported DB engine for schema reading: <engine> (text search still works)`.
+
+- [ ] **Step 1: Write the failing tests** in `tests/unit/registry.test.mjs`:
+
+```js
+test('loadReaders finds the three catalog readers', async () => {
+  const ids = (await loadReaders()).map((r) => r.id);
+  assert.deepEqual(ids, ['catalog-mysql', 'catalog-postgres', 'catalog-sqlserver']);
+});
+
+test('pickReader chooses by engine', async () => {
+  for (const [engine, id] of [['postgres', 'catalog-postgres'], ['mysql', 'catalog-mysql'], ['sqlserver', 'catalog-sqlserver']]) {
+    assert.equal((await pickReader('catalog', { engine })).reader.id, id);
+  }
+  const none = await pickReader('catalog', { engine: 'sqlite' });
+  assert.equal(none.reader, null);
+  assert.equal(none.tried.length, 3);
+});
+
+test('validateReader names the file and the problem', () => {
+  assert.throws(() => validateReader({ id: 'x', kind: 'catalog', detect() {} }, 'x.mjs'), /reader x\.mjs: .*read/);
+  assert.throws(() => validateReader({ id: 'x', kind: 'nosuch', detect() {}, read() {} }, 'x.mjs'), /reader x\.mjs: .*kind/);
+});
+
+test('a reader dropped into a folder is picked up without touching the core', async () => {
+  const dir = tmp();
+  writeFileSync(join(dir, 'catalog-fake.mjs'), "export default { id: 'catalog-fake', kind: 'catalog', detect: (c) => ({ applies: c.engine === 'fake', why: 'fake' }), read: async () => ({ engine: 'fake', columns: [], fks: [], views: [], triggers: [] }) };");
+  const readers = await loadReaders(dir);
+  assert.equal((await pickReader('catalog', { engine: 'fake' }, readers)).reader.id, 'catalog-fake');
+});
+
+test('readSchema keeps its error for an engine with no reader', async () => {
+  await assert.rejects(readSchema('sqlite:./x.db', getDataDir()), /unsupported DB engine for schema reading: sqlite/);
+});
+```
+
+(`tmp` from `tests/helpers/tmp.mjs`; `writeFileSync`, `join` from node.)
+
+- [ ] **Step 2: Run** `node --test tests/unit/registry.test.mjs` — expected FAIL (module not found).
+
+- [ ] **Step 3: Implement** `registry.mjs`, the three reader files (move the query code unchanged; `detect` compares `ctx.engine`), switch `readSchema` to `pickReader('catalog', { dbUrl: url, dataDir, engine })`, delete the old `schema-*.mjs` files.
+
+- [ ] **Step 4: Run** `npm test` — expected all pass, including `schema.test.mjs` and `impact.test.mjs` (fixture-DB tests may skip).
+
+- [ ] **Step 5: Commit** `git add -A plugin/scripts/lib tests/unit/registry.test.mjs && git commit -m "schema: catalog readers behind a registry (Strategy + Registry)"`
