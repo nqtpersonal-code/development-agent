@@ -124,3 +124,36 @@ test('findSilenced also lists temporary debugging left in the change', () => {
     'api/Svc.cs:1 debugger statement left behind',
   ]);
 });
+
+const BA_OK = 'Screen design needed: no\nTicket kind: change\nFast path: not eligible';
+const fullImpact = (extra = '') => [
+  '## Change points', '| a `x.ts:1` | must patch |', '## What else this could break', 'none',
+  '## Already in the system', 'none', '## Checked and rejected', extra || 'none', '## Not scanned', 'none'].join('\n');
+const relJson = (required, names = {}) => JSON.stringify({ required,
+  related: Object.fromEntries(required.map((t) => [t, { names: names[t] ?? [t] }])) });
+
+test('check-work analysis: a required related table missing from impact.md is reported', () => {
+  const r = checkWork(work({ 'trace/impact.md': fullImpact(), 'trace/related.json': relJson(['order_items']), 'ba.md': BA_OK }), 'analysis');
+  assert.ok(r.problems.some((p) => /^order_items is a required related table \(trace\/related\.json\)/.test(p)), r.problems.join('\n'));
+});
+
+test('check-work analysis: a table under Checked and rejected, or named by a code name, is accounted for', () => {
+  const a = checkWork(work({ 'trace/impact.md': fullImpact('- order_items: only reads name'), 'trace/related.json': relJson(['order_items']), 'ba.md': BA_OK }), 'analysis');
+  const b = checkWork(work({ 'trace/impact.md': fullImpact('- OrderItem: only reads name'), 'trace/related-orders.json': relJson(['order_items'], { order_items: ['order_items', 'OrderItem'] }), 'ba.md': BA_OK }), 'analysis');
+  assert.deepEqual([a.problems, b.problems], [[], []]);
+});
+
+test('check-work analysis: whole words only, and an empty related.json means no check', () => {
+  const c = checkWork(work({ 'trace/impact.md': fullImpact('- users: x'), 'trace/related.json': relJson(['user']), 'ba.md': BA_OK }), 'analysis');
+  assert.ok(c.problems.some((p) => /^user is a required related table/.test(p)));
+  const d = checkWork(work({ 'trace/impact.md': fullImpact(), 'trace/related.json': JSON.stringify({ required: [], related: {}, notes: ['schema unavailable (x)'] }), 'ba.md': BA_OK }), 'analysis');
+  const e = checkWork(work({ 'trace/impact.md': fullImpact(), 'trace/related.json': '{not json', 'ba.md': BA_OK }), 'analysis');
+  assert.deepEqual([d.problems, e.problems], [[], []]);
+});
+
+test('check-work analysis: more than six missing tables are summarised', () => {
+  const many = ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8'];
+  const r = checkWork(work({ 'trace/impact.md': fullImpact(), 'trace/related.json': relJson(many), 'ba.md': BA_OK }), 'analysis');
+  assert.equal(r.problems.filter((p) => /is a required related table/.test(p)).length, 6);
+  assert.ok(r.problems.includes('…and 2 more required related tables that impact.md does not mention'));
+});

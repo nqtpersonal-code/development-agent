@@ -56,6 +56,29 @@ function unaccounted(work, impact) {
     .concat(list.length > 6 ? [`…and ${list.length - 6} more places from impact.json that impact.md does not mention`] : []);
 }
 
+// Tables `nqt.mjs related` marked required that the map neither confirms nor rules out.
+// A table counts as mentioned by its name or any code name, as a whole word.
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const mentions = (text, name) => new RegExp(`(^|[^A-Za-z0-9_])${escapeRe(name)}([^A-Za-z0-9_]|$)`, 'i').test(text);
+function missingRequired(work, impact) {
+  const dir = join(work, 'trace');
+  if (!existsSync(dir)) return [];
+  const missing = [];
+  for (const f of readdirSync(dir).filter((n) => /^related(-.+)?\.json$/.test(n)).sort()) {
+    let r;
+    try {
+      r = JSON.parse(readFileSync(join(dir, f), 'utf8'));
+    } catch {
+      continue;
+    }
+    for (const t of Array.isArray(r?.required) ? r.required : []) {
+      const names = [t, ...[].concat(r.related?.[t]?.names ?? [])].map(String).filter(Boolean);
+      if (!names.some((n) => mentions(impact, n))) missing.push(`${t} is a required related table (trace/${f}) but impact.md neither confirms nor rules it out: add it as a place, or under "Checked and rejected" with the reason`);
+    }
+  }
+  return missing.slice(0, 6).concat(missing.length > 6 ? [`…and ${missing.length - 6} more required related tables that impact.md does not mention`] : []);
+}
+
 const CHECKS = {
   analysis(work, p) {
     const impact = needFile(work, 'trace/impact.md', p);
@@ -67,6 +90,7 @@ const CHECKS = {
         if (!FILE_REF.test(row)) p.push(`must-patch row without a file:line link: ${row.trim().slice(0, 100)}`);
       }
       unaccounted(work, impact).forEach((x) => p.push(x));
+      missingRequired(work, impact).forEach((x) => p.push(x));
     }
     const ba = needFile(work, 'ba.md', p);
     if (ba) {
