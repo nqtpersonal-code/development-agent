@@ -2,6 +2,7 @@
 // (declared FKs plus relations inferred from column names). The result marks the
 // tables the code-tracer must account for, so a missed related table is caught
 // by check-work instead of by luck.
+import { nameVariants } from './names.mjs';
 
 const CONFIDENCE = { fk: 1, naming: 0.5 };
 // Columns that do not make a link table an entity of its own.
@@ -35,4 +36,106 @@ export function findJunctions(graph, { maxExtraColumns = 2 } = {}) {
     if (data.length <= maxExtraColumns) out.add(t.name);
   }
   return out;
+}
+
+const lc = (s) => String(s).toLowerCase();
+
+// Cheapest paths from the start, as a Dijkstra over (table, entered a junction from
+// one of its parents). Cost = (depth, -weakest confidence). A step down into a
+// junction is free except from the start, and leaving that junction for another of
+// its parents ("crossing") is free and neutral for direction, so tables joined
+// through a link table sit at the same depth.
+function walk(graph, start, { depth: maxDepth, junctions, hubs, downOnly }) {
+  const best = new Map(); // state key -> { table, depth, confidence, steps, entered }
+  const queue = [{ table: start, depth: 0, confidence: 1, steps: [], entered: false }];
+  const better = (a, b) => !b || a.depth < b.depth || (a.depth === b.depth && a.confidence > b.confidence);
+  while (queue.length) {
+    queue.sort((a, b) => a.depth - b.depth || b.confidence - a.confidence);
+    const cur = queue.shift();
+    const key = `${cur.table}|${cur.entered}`;
+    if (best.has(key) && !better(cur, best.get(key))) continue;
+    best.set(key, cur);
+    if (cur.table !== start && hubs.has(cur.table)) continue;
+    const next = [];
+    for (const e of graph.edges) {
+      if (e.parent === cur.table) {
+        const junction = junctions.has(e.child);
+        next.push({ table: e.child, cost: junction && cur.table !== start ? 0 : 1, kind: 'down', entered: junction, e });
+      }
+      if (e.child === cur.table) {
+        const crossing = junctions.has(cur.table) && cur.entered;
+        if (downOnly && !crossing) continue;
+        next.push({ table: e.parent, cost: crossing ? 0 : 1, kind: crossing ? 'cross' : 'up', entered: false, e });
+      }
+    }
+    for (const n of next) {
+      if (n.table === start) continue;
+      const depth = cur.depth + n.cost;
+      if (depth > maxDepth) continue;
+      const cand = { table: n.table, depth, confidence: Math.min(cur.confidence, n.e.confidence), steps: [...cur.steps, { kind: n.kind, e: n.e }], entered: n.entered };
+      if (better(cand, best.get(`${n.table}|${n.entered}`))) queue.push(cand);
+    }
+  }
+  const out = new Map();
+  for (const s of best.values()) if (s.table !== start && better(s, out.get(s.table))) out.set(s.table, s);
+  return out;
+}
+
+const stepText = ({ kind, e }) => (kind === 'down' ? `${e.parent} → ${e.child}.${e.childColumn}`
+  : kind === 'up' ? `${e.child}.${e.childColumn} → ${e.parent}` : `${e.child} ⇄ ${e.parent}`);
+
+function dirOf(steps) {
+  const kinds = new Set(steps.map((s) => s.kind).filter((k) => k !== 'cross'));
+  return kinds.size === 1 ? [...kinds][0] : 'mixed';
+}
+
+export function relatedFrom(schema, start, opts = {}) {
+  const { depth = 3, requiredMax = 12, junctionMaxExtraColumns = 2, hubs = [], notHubs = [], aliases = {} } = opts;
+  const graph = buildGraph(schema);
+  const root = graph.tables.get(lc(start));
+  const empty = { start, depth, related: {}, required: [], junctions: [], hubs: [], tooMany: false, notes: [] };
+  if (!root) return { ...empty, notes: [`table ${start} not found in the schema`] };
+  const junctions = findJunctions(graph, { maxExtraColumns: junctionMaxExtraColumns });
+  const degree = new Map();
+  for (const e of graph.edges) for (const t of [e.child, e.parent]) degree.set(t, (degree.get(t) ?? 0) + 1);
+  const threshold = Math.max(10, Math.ceil(0.15 * graph.tables.size));
+  const named = (list) => new Set([].concat(list ?? []).map(lc));
+  const forced = named(hubs);
+  const freed = named(notHubs);
+  const hubSet = new Set([...graph.tables.values()].map((t) => t.name)
+    .filter((t) => t !== root.name && !freed.has(lc(t)) && (forced.has(lc(t)) || (degree.get(t) ?? 0) >= threshold)));
+
+  const ctx = { depth, junctions, hubs: hubSet };
+  const reached = walk(graph, root.name, { ...ctx, downOnly: false });
+  const down = walk(graph, root.name, { ...ctx, downOnly: true });
+  const parents = new Set(graph.edges.filter((e) => e.child === root.name).map((e) => e.parent));
+  const isRequired = (t) => !hubSet.has(t) && (down.has(t) ? down.get(t).confidence >= 0.5 : parents.has(t) && reached.get(t).confidence >= 0.5);
+  const aliasOf = (t) => Object.entries(aliases ?? {}).filter(([k]) => lc(k) === lc(t)).flatMap(([, v]) => [].concat(v));
+
+  const related = {};
+  for (const [t, s] of [...reached].sort((a, b) => a[1].depth - b[1].depth || a[0].localeCompare(b[0]))) {
+    const neighbours = graph.edges.filter((e) => e.child === t || e.parent === t).map((e) => (e.child === t ? e.parent : e.child));
+    related[t] = {
+      depth: s.depth,
+      dir: dirOf(s.steps),
+      confidence: s.confidence,
+      sources: [...new Set(s.steps.map((x) => x.e.source))].sort(),
+      via: s.steps.map(stepText),
+      junction: junctions.has(t),
+      hub: hubSet.has(t),
+      more: s.depth === depth && neighbours.some((n) => n !== root.name && !reached.has(n)),
+      required: isRequired(t),
+      names: [...new Set([...nameVariants(t), ...aliasOf(t)])],
+    };
+  }
+  const required = Object.keys(related).filter((t) => related[t].required);
+  return {
+    ...empty,
+    start: root.name,
+    related,
+    required,
+    junctions: Object.keys(related).filter((t) => related[t].junction),
+    hubs: Object.keys(related).filter((t) => related[t].hub),
+    tooMany: required.length > requiredMax,
+  };
 }

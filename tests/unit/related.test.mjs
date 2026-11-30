@@ -1,7 +1,7 @@
 // nqt-leak-scan: ignore-file  (fictional fixture DB urls)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGraph, findJunctions } from '../../plugin/scripts/lib/related.mjs';
+import { buildGraph, findJunctions, relatedFrom } from '../../plugin/scripts/lib/related.mjs';
 
 const rel = (source) => (from, column, to) => ({ from: { table: from, column }, to: { table: to, column: 'id' }, source });
 const fk = rel('fk');
@@ -37,4 +37,94 @@ test('findJunctions: two edges to the same parent is not a junction', () => {
   const s = schemaOf({ u: ['id'], f: ['id', 'from_id', 'to_id'] },
     [fk('f', 'from_id', 'u'), fk('f', 'to_id', 'u')]);
   assert.equal(findJunctions(buildGraph(s)).size, 0);
+});
+
+// The owner's example: T1 → T2 → T3, T3 ⇄ J ⇄ T4, T4 → T5
+const owner = schemaOf(
+  { T1: ['id'], T2: ['id', 't1_id'], T3: ['id', 't2_id'], J: ['id', 't3_id', 't4_id'], T4: ['id'], T5: ['id', 't4_id'] },
+  [fk('T2', 't1_id', 'T1'), fk('T3', 't2_id', 'T2'), fk('J', 't3_id', 'T3'), fk('J', 't4_id', 'T4'), fk('T5', 't4_id', 'T4')]);
+const depths = (r) => Object.fromEntries(Object.entries(r.related).map(([t, e]) => [t, e.depth]));
+
+test("owner's example: depths, junction listed at its neighbour's depth", () => {
+  const r = relatedFrom(owner, 'T1');
+  assert.deepEqual(depths(r), { T2: 1, T3: 2, J: 2, T4: 2, T5: 3 });
+  assert.equal(r.related.J.junction, true);
+  assert.deepEqual(r.junctions, ['J']);
+  assert.deepEqual([...r.required].sort(), ['J', 'T2', 'T3', 'T4', 'T5']);
+  assert.equal(r.related.T5.dir, 'down');
+});
+
+test('depth limit cuts and marks more', () => {
+  const r = relatedFrom(owner, 'T1', { depth: 2 });
+  assert.equal(r.related.T5, undefined);
+  assert.equal(r.related.T4.more, true);
+  assert.equal(r.related.T2.more, false);
+});
+
+test('siblings through a shared parent are reference only; the direct parent is required', () => {
+  const s = schemaOf({ cust: ['id'], orders: ['id', 'cust_id'], items: ['id', 'orders_id'], wish: ['id', 'cust_id'] },
+    [fk('orders', 'cust_id', 'cust'), fk('items', 'orders_id', 'orders'), fk('wish', 'cust_id', 'cust')]);
+  const r = relatedFrom(s, 'orders');
+  assert.equal(r.related.cust.required, true);
+  assert.equal(r.related.cust.dir, 'up');
+  assert.equal(r.related.wish.dir, 'mixed');
+  assert.equal(r.related.wish.required, false);
+  assert.equal(r.related.items.required, true);
+});
+
+test('hubs are listed, not expanded; notHubs and case-insensitive names', () => {
+  const s = schemaOf({ Users: ['id'], posts: ['id', 'users_id'], likes: ['id', 'users_id'], orders: ['id', 'users_id'] },
+    [fk('posts', 'users_id', 'Users'), fk('likes', 'users_id', 'Users'), fk('orders', 'users_id', 'Users')]);
+  const r = relatedFrom(s, 'ORDERS', { hubs: ['users'] });
+  assert.equal(r.start, 'orders');
+  assert.equal(r.related.Users.hub, true);
+  assert.equal(r.related.Users.required, false);
+  assert.deepEqual(r.hubs, ['Users']);
+  assert.equal(r.related.posts, undefined);
+  assert.ok(relatedFrom(s, 'orders', { hubs: ['users'], notHubs: ['USERS'] }).related.posts);
+});
+
+test('a table with many links becomes a hub on its own', () => {
+  const tables = { users: ['id'], start: ['id', 'users_id'] };
+  const fks = [fk('start', 'users_id', 'users')];
+  for (let i = 0; i < 10; i++) { tables[`c${i}`] = ['id', 'users_id']; fks.push(fk(`c${i}`, 'users_id', 'users')); }
+  const r = relatedFrom(schemaOf(tables, fks), 'start');
+  assert.equal(r.related.users.hub, true);
+  assert.equal(r.related.c0, undefined);
+});
+
+test('fk path beats a naming path at the same depth; weakest edge sets confidence', () => {
+  const s = schemaOf({ a: ['id'], b: ['id', 'a_id', 'a_ref'], c: ['id', 'b_ref'] },
+    [fk('b', 'a_id', 'a')], [naming('b', 'a_ref', 'a'), naming('c', 'b_ref', 'b')]);
+  const r = relatedFrom(s, 'a');
+  assert.equal(r.related.b.confidence, 1);
+  assert.deepEqual(r.related.b.sources, ['fk']);
+  assert.equal(r.related.c.confidence, 0.5);
+  assert.deepEqual(r.related.c.sources, ['fk', 'naming']);
+  assert.equal(r.related.c.required, true);
+});
+
+test('start is a junction: its parents are depth 1 and required', () => {
+  const r = relatedFrom(owner, 'J');
+  assert.equal(r.related.T3.depth, 1);
+  assert.equal(r.related.T4.depth, 1);
+  assert.ok(r.required.includes('T3') && r.required.includes('T4'));
+});
+
+test('a self-referencing table does not list itself', () => {
+  const r = relatedFrom(schemaOf({ emp: ['id', 'manager_id'] }, [fk('emp', 'manager_id', 'emp')]), 'emp');
+  assert.deepEqual(r.related, {});
+});
+
+test('tooMany above requiredMax; unknown start table', () => {
+  assert.equal(relatedFrom(owner, 'T1', { requiredMax: 3 }).tooMany, true);
+  assert.equal(relatedFrom(owner, 'T1').tooMany, false);
+  const r = relatedFrom(owner, 'nope');
+  assert.deepEqual([Object.keys(r.related).length, r.required.length, r.notes[0]], [0, 0, 'table nope not found in the schema']);
+});
+
+test('names carry variants and adapter aliases', () => {
+  const r = relatedFrom(owner, 'T1', { aliases: { t2: ['SecondThing'] } });
+  assert.ok(r.related.T2.names.includes('SecondThing'));
+  assert.ok(r.related.T2.names.includes('T2'));
 });
