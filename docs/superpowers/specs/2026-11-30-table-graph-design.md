@@ -104,6 +104,10 @@ Quy tắc tính:
   J nhận **cùng cấp** với bảng đứng trước. Bước từ J sang một bảng cha khác của
   J cũng không tăng cấp. J vẫn có trong kết quả, với `junction: true`.
 - Ví dụ T1…T5: `T2: 1, T3: 2, J: 2, T4: 2, T5: 3`.
+- Chỉ **lần đi qua junction đầu tiên** trên một đường là miễn cấp; từ junction
+  thứ hai trở đi, bước vào junction tính +1. Nếu không, một chuỗi bảng nối
+  (`students ⇄ student_tags ⇄ tags ⇄ post_tags ⇄ posts …`) dồn hết về một cấp
+  và vượt giới hạn độ sâu. *(Quyết định của Claude, sau review cuối.)*
 - `depth` mặc định **3**.
 - Confidence của một bảng = confidence của **cạnh yếu nhất** trên đường đi.
   Đường ngắn nhất thắng; hòa cấp thì đường có cạnh yếu nhất cao hơn thắng.

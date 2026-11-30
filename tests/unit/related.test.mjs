@@ -172,3 +172,18 @@ test('relatedForProject: project.md graph options and --depth override', async (
   assert.equal(r.related.classes.hub, true);
   assert.ok((await relatedForProject(ctx, 'students', { depth: 2 })).related.attendance);
 });
+
+test('only the first junction crossing on a path is free, so chains of link tables respect the depth limit', () => {
+  const tables = { root: ['id'], a: ['id', 'root_id'] };
+  const fks = [fk('a', 'root_id', 'root')];
+  let prev = 'a';
+  for (let i = 0; i < 5; i++) {
+    tables[`j${i}`] = ['id', `${prev}_id`, `n${i}_id`]; tables[`n${i}`] = ['id'];
+    fks.push(fk(`j${i}`, `${prev}_id`, prev), fk(`j${i}`, `n${i}_id`, `n${i}`));
+    prev = `n${i}`;
+  }
+  const r = relatedFrom(schemaOf(tables, fks), 'root');
+  assert.deepEqual([r.related.a.depth, r.related.n0.depth, r.related.n1.depth, r.related.n2.depth], [1, 1, 2, 3]);
+  assert.equal(r.related.n3, undefined);
+  assert.equal(r.related.n2.more, true);
+});

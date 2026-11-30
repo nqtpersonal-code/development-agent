@@ -43,18 +43,19 @@ export function findJunctions(graph, { maxExtraColumns = 2 } = {}) {
 const lc = (s) => String(s).toLowerCase();
 
 // Cheapest paths from the start, as a Dijkstra over (table, entered a junction from
-// one of its parents). Cost = (depth, -weakest confidence). A step down into a
-// junction is free except from the start, and leaving that junction for another of
-// its parents ("crossing") is free and neutral for direction, so tables joined
-// through a link table sit at the same depth.
+// one of its parents, already crossed a junction). Cost = (depth, -weakest
+// confidence). A step down into a junction is free, except from the start and once
+// the path has crossed a junction already; leaving that junction for another of its
+// parents ("crossing") is free and neutral for direction. So tables joined through a
+// link table sit at the same depth, but a chain of link tables still pays per hop.
 function walk(graph, start, { depth: maxDepth, junctions, hubs, downOnly }) {
   const best = new Map(); // state key -> { table, depth, confidence, steps, entered }
-  const queue = [{ table: start, depth: 0, confidence: 1, steps: [], entered: false }];
+  const queue = [{ table: start, depth: 0, confidence: 1, steps: [], entered: false, crossed: false }];
   const better = (a, b) => !b || a.depth < b.depth || (a.depth === b.depth && a.confidence > b.confidence);
   while (queue.length) {
     queue.sort((a, b) => a.depth - b.depth || b.confidence - a.confidence);
     const cur = queue.shift();
-    const key = `${cur.table}|${cur.entered}`;
+    const key = `${cur.table}|${cur.entered}|${cur.crossed}`;
     if (best.has(key) && !better(cur, best.get(key))) continue;
     best.set(key, cur);
     if (cur.table !== start && hubs.has(cur.table)) continue;
@@ -62,20 +63,20 @@ function walk(graph, start, { depth: maxDepth, junctions, hubs, downOnly }) {
     for (const e of graph.edges) {
       if (e.parent === cur.table) {
         const junction = junctions.has(e.child);
-        next.push({ table: e.child, cost: junction && cur.table !== start ? 0 : 1, kind: 'down', entered: junction, e });
+        next.push({ table: e.child, cost: junction && cur.table !== start && !cur.crossed ? 0 : 1, kind: 'down', entered: junction, crossed: cur.crossed, e });
       }
       if (e.child === cur.table) {
         const crossing = junctions.has(cur.table) && cur.entered;
         if (downOnly && !crossing) continue;
-        next.push({ table: e.parent, cost: crossing ? 0 : 1, kind: crossing ? 'cross' : 'up', entered: false, e });
+        next.push({ table: e.parent, cost: crossing ? 0 : 1, kind: crossing ? 'cross' : 'up', entered: false, crossed: cur.crossed || crossing, e });
       }
     }
     for (const n of next) {
       if (n.table === start) continue;
       const depth = cur.depth + n.cost;
       if (depth > maxDepth) continue;
-      const cand = { table: n.table, depth, confidence: Math.min(cur.confidence, n.e.confidence), steps: [...cur.steps, { kind: n.kind, e: n.e }], entered: n.entered };
-      if (better(cand, best.get(`${n.table}|${n.entered}`))) queue.push(cand);
+      const cand = { table: n.table, depth, confidence: Math.min(cur.confidence, n.e.confidence), steps: [...cur.steps, { kind: n.kind, e: n.e }], entered: n.entered, crossed: n.crossed };
+      if (better(cand, best.get(`${n.table}|${n.entered}|${n.crossed}`))) queue.push(cand);
     }
   }
   const out = new Map();
