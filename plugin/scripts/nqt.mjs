@@ -2,7 +2,7 @@
 // nqt command-line entry point. Every command prints a short summary (<= 10
 // lines) and writes full results to files when results are large.
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, basename } from 'node:path';
 import { getDataDir, ensureDataDir, loadConfig, projectConfig } from './lib/config.mjs';
 import { STEPS, newState, readState, writeState, setStep, setWaiting, setFlag, resumeState, reopenFrom } from './lib/state.mjs';
 import { scanLeaks, projectNamesFrom, fixtureNames } from './lib/leaks.mjs';
@@ -38,6 +38,7 @@ import { pastDecisions, formatDecisions } from './lib/decisions.mjs';
 import { runAutopilot } from './lib/autopilot.mjs';
 import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, addOwnerAnswers } from './lib/brief.mjs';
+import { logQuestion, logAnswer, hasQuestion, questionText } from './lib/qalog.mjs';
 import { setupDetect } from './lib/setup.mjs';
 import { runSql } from './lib/sql.mjs';
 import { appCheck } from './lib/appcheck.mjs';
@@ -137,7 +138,14 @@ const commands = {
     }
     if (args.reopen) reopenFrom(workDir, String(args.reopen));
     if (args.wait) setWaiting(workDir, { kind: args.wait, text: args._.slice(1).join(' ') });
-    if (args['clear-wait']) setWaiting(workDir, null);
+    if (args['clear-wait']) {
+      const waiting = readState(workDir)?.waitingFor;
+      if (args.answer && args.answer !== true && waiting?.text) {
+        const by = typeof args.by === 'string' ? args.by : 'owner';
+        for (const id of String(waiting.text).split(/[\s,]+/).filter((t) => hasQuestion(workDir, t))) logAnswer(workDir, { id, answer: String(args.answer), by });
+      }
+      setWaiting(workDir, null);
+    }
     const s = readState(workDir);
     if (!s) return void console.log('no state');
     const done = STEPS.filter((x) => ['done', 'skipped'].includes(s.steps[x])).length;
@@ -528,18 +536,48 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (r.touchesForbidden.length) console.log(`plan touches do-not-touch places: ${r.touchesForbidden.join(', ')}`);
     return r.verdict === 'pass' ? 0 : 1;
   },
+  // ask <WORK> --id <id> (--text "…" | --text-file f) [--step s]
+  // ask <WORK> --from <file> --q Q1,Q3 [--step s]   (ids <file stem>-Q1, ...)
+  ask(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: ask <WORK> --id <id> (--text "…" | --text-file f) [--step s] | ask <WORK> --from <file> --q Q1,Q3 [--step s]');
+    const step = typeof args.step === 'string' ? args.step : '';
+    const ids = [];
+    if (args.from) {
+      const from = String(args.from);
+      const stem = basename(from).replace(/\.[^.]*$/, '');
+      for (const q of String(args.q ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
+        logQuestion(work, { id: `${stem}-${q}`, text: questionText(from, q), step });
+        ids.push(`${stem}-${q}`);
+      }
+    } else {
+      const text = args['text-file'] ? readFileSync(String(args['text-file']), 'utf8').trim() : args.text;
+      if (!args.id || !text || text === true) throw new Error('ask needs --id and --text or --text-file (or --from and --q)');
+      logQuestion(work, { id: String(args.id), text: String(text), step });
+      ids.push(String(args.id));
+    }
+    if (!ids.length) throw new Error('no question ids given');
+    console.log(`asked: ${ids.join(', ')} logged in ${slash(join(work, 'summary', 'qa-log.md'))}`);
+  },
   answer(args) {
     const work = args._[0];
-    if (!work) throw new Error('usage: answer <WORK> (--q Q1 --a "answer")... | --file answers.txt [--by-po]');
+    if (!work) throw new Error('usage: answer <WORK> (--q Q1|ba-Q1 --a "answer")... | --file answers.txt [--by owner|product-owner|lead] [--reason "…"] [--red-line]');
     const qs = [].concat(args.q ?? []);
     const as = [].concat(args.a ?? []);
     const answers = qs.map((q, i) => ({ q: String(q), a: as[i] === undefined || as[i] === true ? '' : String(as[i]) }));
     if (args.file) answers.push(...parseAnswers(readFileSync(String(args.file), 'utf8')));
     if (!answers.length || answers.some((x) => !x.a)) throw new Error('every --q needs an --a, or the file needs "Q1: answer" lines');
+    const by = typeof args.by === 'string' ? args.by : (args['by-po'] ? 'product-owner' : 'owner');
+    const byPo = by === 'product-owner';
+    const reason = typeof args.reason === 'string' ? args.reason : '';
+    // A prefixed id (ba-Q1) must have been asked first; a bare Q1 is logged only if it was asked.
+    for (const { q } of answers) if (/-Q\d+$/.test(q) && !hasQuestion(work, q)) throw new Error(`no question ${q} in the log`);
     const file = join(work, 'ticket-brief.md');
     const text = existsSync(file) ? readFileSync(file, 'utf8') : briefSkeleton();
-    writeFileSync(file, addOwnerAnswers(text, answers, new Date().toISOString().slice(0, 10), { byPo: Boolean(args['by-po']) }), 'utf8');
-    console.log(`${args['by-po'] ? 'product-owner agent' : 'owner'} answers: ${answers.map((x) => x.q).join(', ')} added to ${slash(file)}`);
+    const briefAnswers = answers.map(({ q, a }) => ({ q: q.replace(/^.*-(Q\d+)$/, '$1'), a }));
+    writeFileSync(file, addOwnerAnswers(text, briefAnswers, new Date().toISOString().slice(0, 10), { byPo }), 'utf8');
+    for (const { q, a } of answers) if (hasQuestion(work, q)) logAnswer(work, { id: q, answer: a, by, reason, redLine: Boolean(args['red-line']) });
+    console.log(`${byPo ? 'product-owner agent' : by} answers: ${answers.map((x) => x.q).join(', ')} added to ${slash(file)}`);
   },
   // decisions --project <p> [--except <ticket>] [--out file]: the owner's own past decisions in this
   // project (Owner answers of every ticket, structure choices), for the product-owner agent.

@@ -1,0 +1,43 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmp } from '../helpers/tmp.mjs';
+import { logQuestion, logAnswer, questionText, missingAnswers } from '../../plugin/scripts/lib/qalog.mjs';
+
+test('ask then answer renders one entry with the exact text', () => {
+  const w = tmp();
+  logQuestion(w, { id: 'start-2', text: 'Chạy ticket dạng tự động hay tương tác?\nChọn một.', step: 'start' });
+  logAnswer(w, { id: 'start-2', answer: 'Tự động', by: 'owner' });
+  const md = readFileSync(join(w, 'summary', 'qa-log.md'), 'utf8');
+  assert.match(md, /### start-2 — Chạy ticket dạng tự động hay tương tác\?\nChọn một\./);
+  assert.match(md, /Answered by: owner/);
+  assert.deepEqual(missingAnswers(w), []);
+});
+test('asking the same id twice keeps one entry; a second answer is a revision', () => {
+  const w = tmp();
+  logQuestion(w, { id: 'ba-Q1', text: 'A?' }); logQuestion(w, { id: 'ba-Q1', text: 'A?' });
+  logAnswer(w, { id: 'ba-Q1', answer: 'x', by: 'owner' }); logAnswer(w, { id: 'ba-Q1', answer: 'y', by: 'owner' });
+  const log = JSON.parse(readFileSync(join(w, 'summary', 'qa-log.json'), 'utf8'));
+  assert.equal(log.length, 1);
+  assert.equal(log[0].answer, 'y');
+  assert.equal(log[0].revisions.length, 1);
+});
+test('red-line answers come first; unanswered ids are reported', () => {
+  const w = tmp();
+  logQuestion(w, { id: 'ba-Q1', text: 'normal' }); logQuestion(w, { id: 'architecture-Q1', text: 'money' }); logQuestion(w, { id: 'ba-Q2', text: 'open' });
+  logAnswer(w, { id: 'ba-Q1', answer: 'a', by: 'product-owner' });
+  logAnswer(w, { id: 'architecture-Q1', answer: 'b', by: 'product-owner', redLine: true });
+  const md = readFileSync(join(w, 'summary', 'qa-log.md'), 'utf8');
+  assert.ok(md.indexOf('architecture-Q1') < md.indexOf('ba-Q1'));
+  assert.match(md, /\[RED LINE\]/);
+  assert.deepEqual(missingAnswers(w), ['ba-Q2']);
+});
+test('answer without ask throws; questionText reads a work file', () => {
+  const w = tmp();
+  assert.throws(() => logAnswer(w, { id: 'ba-Q9', answer: 'x', by: 'owner' }), /no question ba-Q9 in the log/);
+  const f = join(w, 'ba.md');
+  writeFileSync(f, '## Questions\n- `Q1` · **Excused** · Học sinh vắng có phép có tính phí không?\n- `Q2` · **Late** · Đi muộn?\n');
+  assert.match(questionText(f, 'Q1'), /Học sinh vắng có phép có tính phí không\?/);
+  assert.doesNotMatch(questionText(f, 'Q1'), /Đi muộn/);
+});
