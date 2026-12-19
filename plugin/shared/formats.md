@@ -56,7 +56,8 @@ dbConnectionName: DefaultConnection   # for appsettings JSON (ADO.NET connection
 dbEnvVar: DATABASE_URL           # or omit and use DB_HOST/DB_PORT/... parts
 confirmedLocalHosts: []
 loginAccount: <test account for the local app>
-graphify: off                    # on | off
+converge:
+  maxRounds: 3                   # converge rounds before asking (or stopping, in autopilot)
 graph:                           # nqt.mjs related; all optional
   depth: 3
   requiredMax: 12                # more required tables → the tracer suggests splitting
@@ -89,7 +90,9 @@ Components (front end, back end, workers) live in `tracer/adapter.json`.
 ```
 { "project", "ticket", "current": <step>, "steps": { <step>: "pending|running|waiting|done|skipped" },
   "waitingFor": null | { "kind": "question|approval|clear-suggestion", "text", "since" },
-  "flags": { "hasUI": true|false|null, "architect": true|false|null },
+  "flags": { "hasUI": true|false|null, "architect": true|false|null, "fast", "auto", "mode": "interactive|auto", "testMode": "run|review", "ticketSystem": "gitlab|github|manual" },
+  "testsLock": null | { "hash", "at", "round" },   // sha-256 of test-scenarios.md after approval (nqt.mjs lock-tests)
+  "rounds": { "checklist": 0, "converge": 0, "feedback": 0 },
   "planCheckRounds": 0, "files": { <name>: <path> }, "updatedAt" }
 ```
 
@@ -120,7 +123,8 @@ under the headings is in the owner's language. An empty section says "none".
 | `screens.md` | screen-designer | screen flow (mermaid), per-screen content (tabs, filters, fields, buttons, messages, navigation), desktop + mobile layout, real data examples |
 | `mockup/index.html` | screen-designer | optional static clickable mockup |
 | `ticket-brief.md` | ba (`MODE=brief`, from ba/screens/trace/risk + owner answers); Owner answers added by `nqt.mjs answer` | see below |
-| `test-scenarios.md` | qa (design mode) | per scenario: id (TCn / Xn / Rn / Pn = reproduction of a bug, run before the fix), steps in user language with real data, expected result, **Verify by** (`code` / `api` / `browser`) with one-line reason; TCs that cannot be verified; count per method |
+| `test-scenarios.md` | qa (`design`, and `update` for changed spec or plan); locked by hash after approval | per scenario: id (TCn / Xn / Rn / Pn = reproduction of a bug, run before the fix), steps in user language with real data, expected result, **Verify by** (`code` / `api` / `browser`) with one-line reason; TCs that cannot be verified; count per method. With `testMode=review` every scenario is `code`, and `P…`/`R…` are reasoning on the code |
+| `spec-check.md` | spec-checker | `Verdict: complete`, or questions in the Owner questions format (ids `Q<n>`, logged as `spec-check-Q<n>`) with evidence |
 | `questions.md` | orchestrator | free Q&A log: question, answer (natural language + links), proposed brief changes and owner decision |
 | `architecture.md` | architect | Technical part: DB/migration changes, legacy data handling, API, flow, reuse, risks. Owner part: business-impacting decisions as questions |
 | `spec.md` | superpowers:brainstorming | design spec |
@@ -133,7 +137,10 @@ under the headings is in the owner's language. An empty section says "none".
 | `implementation-notes.md` | dev | for a bug ticket a `## Hypotheses` section (3–5 ranked, testable causes and what each test showed); tasks done, commits per repo, self-check results, test data created and removed, contradictions with the brief, late change points |
 | `superpowers-review.md` | orchestrator | superpowers' code review of the branch: verdict and findings (≤20 lines) |
 | `review.md` | reviewer | findings (severity, business consequence, link), rules used or "no rules", Technical appendix |
-| `qa-report.md` | qa (+ ui-checker section) | app-check result, per scenario pass/fail with evidence (data before/after, responses, screenshots), Test data (created / removed), not tested, Already in the system |
+| `qa-report.md` | qc (+ ui-checker section) | app-check result (run mode), per scenario pass/fail with evidence (data before/after, responses, screenshots, or `file:line` in review mode), **Spec to code** table (each TC → where it is implemented, `file:line` → its scenarios' results; no place found = not matched), Test data (created / removed, or "none"), not tested, Already in the system, per failure a proposed triage `dev` / `qa` / `unclear` |
+| `summary/test-results.md` | qc | summary table first; per TC: the user's words, how it was checked, result, evidence with image links to the original paths relative to `summary/` (e.g. `../ui/tc2/375.png`); **Rounds** section; the UI part sits between `<!-- nqt:ui:start -->` and `<!-- nqt:ui:end -->` markers written once, empty, and filled by `nqt.mjs summary` |
+| `summary/index.md`, `summary/qa-log.md`, `summary/img/` | `nqt.mjs summary` | overview, every question and answer, images copied from `ui/` and `qa/` with links rewritten (agents never copy images) |
+| `feedback-<n>.md` | orchestrator | the owner's remarks for feedback round `n`, each sorted as code wrong / test wrong / small requirement change / large change |
 | `ui/` + `ui/report.json` | ui-checker | screenshots per viewport and the script report |
 | `final-report.md` | orchestrator | in autopilot first a **Decisions made for you** section (from `po-decisions.md`, lowest confidence first, each with what would change); what changed (natural language), TC → where implemented → which test proves it, review and QA results, not tested, **Already in the system before this ticket** (seen, not changed), Technical part: commits and diff summary |
 

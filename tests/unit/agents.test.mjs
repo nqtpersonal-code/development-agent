@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { agentBrief } from '../../plugin/scripts/lib/docs.mjs';
 import { parseFrontmatter } from '../../plugin/scripts/lib/frontmatter.mjs';
 
 const plugin = fileURLToPath(new URL('../../plugin/', import.meta.url));
-const AGENTS = ['product-owner', 'setup', 'ba', 'code-tracer', 'screen-designer', 'system-explainer', 'architect', 'risk-analyst', 'plan-checker', 'dev', 'reviewer', 'qa', 'ui-checker'];
+const AGENTS = ['product-owner', 'setup', 'ba', 'code-tracer', 'screen-designer', 'system-explainer', 'architect', 'risk-analyst', 'plan-checker', 'dev', 'reviewer', 'qa', 'qc', 'spec-checker', 'ui-checker'];
 const SKILLS = ['auto-ticket', 'work-ticket', 'ask-system', 'retro', 'add-pattern'];
 const RULE_HEADINGS = [
   'Natural-language interface', 'Source labels', 'Never guess', 'Code and DB are truth', 'Surgical changes',
@@ -63,4 +64,19 @@ test('starter pattern packs have index.md with required frontmatter', () => {
     for (const k of ['title', 'teaches', 'languages', 'frameworks', 'layers', 'situations']) assert.ok(fm[k], `${pack}: ${k}`);
     assert.ok(readdirSync(join(plugin, 'starter-patterns', pack)).length >= 2, `${pack}: needs content beside index.md`);
   }
+});
+
+test('brief-for qc and spec-checker print their work-file rows; qa no longer runs tests', () => {
+  const qc = agentBrief(plugin, 'qc');
+  assert.match(qc, /`qa-report\.md`/);
+  assert.match(qc, /`summary\/test-results\.md`/);
+  assert.match(qc, /Spec to code/);
+  const sc = agentBrief(plugin, 'spec-checker');
+  assert.match(sc, /`spec-check\.md`/);
+  assert.ok(existsSync(join(plugin, 'shared/checklists/spec-quality.md')));
+  assert.doesNotMatch(agentBrief(plugin, 'qa'), /`qa-report\.md`/);
+  assert.doesNotMatch(read('agents/qa.md'), /Run mode|MODE` \(`design` \| `run`\)/);
+  const po = read('agents/product-owner.md');
+  assert.match(po, /\[RED LINE\]/);
+  assert.doesNotMatch(po, /owner-decides/);
 });
