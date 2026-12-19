@@ -2,6 +2,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { criteriaIds, changePointFiles, MUST, FORBID, tcPattern } from './plancheck.mjs';
 import { checkLinks } from './links.mjs';
+import { lockStatus } from './testlock.mjs';
+import { missingAnswers } from './qalog.mjs';
 
 // Definition of done for each step's work files, checked by script so an agent
 // that skipped part of its job is sent back before anyone builds on its output.
@@ -79,6 +81,12 @@ function missingRequired(work, impact) {
   return missing.slice(0, 6).concat(missing.length > 6 ? [`…and ${missing.length - 6} more required related tables that impact.md does not mention`] : []);
 }
 
+function lockProblems(work, p) {
+  const { locked, intact } = lockStatus(work);
+  if (!locked) p.push('test-scenarios.md is not locked yet (run lock-tests after the owner approves it)');
+  else if (!intact) p.push('test-scenarios.md changed after it was locked: changes go through qa and a new approval, then lock-tests');
+}
+
 const CHECKS = {
   analysis(work, p) {
     const impact = needFile(work, 'trace/impact.md', p);
@@ -141,7 +149,13 @@ const CHECKS = {
     const review = needFile(work, 'review.md', p);
     if (review && !/critical|important|minor|no findings/i.test(review)) p.push('review.md has no severity for its findings (or "no findings")');
   },
-  qa(work, p) {
+  // The spec-check of the brief: a verdict, or the questions it raised.
+  checklist(work, p) {
+    const t = needFile(work, 'spec-check.md', p);
+    if (t && !/^\s*\W*verdict\W*:/im.test(t) && !/\bQ\d+\b/.test(t)) p.push('spec-check.md has no verdict (write "Verdict: complete" or the questions)');
+  },
+  converge(work, p) {
+    lockProblems(work, p);
     const report = needFile(work, 'qa-report.md', p);
     if (!report) return;
     const lines = report.split(/\r?\n/);
@@ -150,7 +164,14 @@ const CHECKS = {
       if (!hit.length) p.push(`${id} is not in qa-report.md`);
       else if (!hit.some((l) => RESULT.test(l))) p.push(`${id} has no result (pass / fail / not tested) in qa-report.md`);
     }
+    if (!heading(report, /spec[\s_-]*to[\s_-]*code/)) p.push("qa-report.md has no \"Spec to code\" table (each TC → where it is implemented → its scenarios' results)");
     if (!heading(report, /test data/)) p.push('qa-report.md has no "Test data" section (created / removed, or "none")');
+  },
+  report(work, p) {
+    for (const id of missingAnswers(work)) p.push(`${id} was asked but has no answer in summary/qa-log.md`);
+    lockProblems(work, p);
+    const results = read(work, 'summary/test-results.md') ?? '';
+    for (const id of criteriaIds(read(work, 'ticket-brief.md') ?? '')) if (!tcPattern(id).test(results)) p.push(`summary/test-results.md does not mention ${id}`);
   },
 };
 
@@ -161,7 +182,7 @@ const LINK_FILES = {
   analysis: ['trace/impact.md', 'ba.md'],
   brief: ['ticket-brief.md'],
   review: ['review.md'],
-  qa: ['qa-report.md'],
+  converge: ['qa-report.md'],
 };
 
 // With `root` (the project folder) the evidence links in the step's files are checked too.

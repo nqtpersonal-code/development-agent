@@ -39,6 +39,7 @@ import { runAutopilot } from './lib/autopilot.mjs';
 import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, addOwnerAnswers } from './lib/brief.mjs';
 import { logQuestion, logAnswer, hasQuestion, questionText } from './lib/qalog.mjs';
+import { lockTests } from './lib/testlock.mjs';
 import { setupDetect } from './lib/setup.mjs';
 import { runSql } from './lib/sql.mjs';
 import { appCheck } from './lib/appcheck.mjs';
@@ -634,6 +635,12 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       console.log(`port ${port}: ${r.status}${r.pid ? ` (pid ${r.pid}${r.watching ? ', reloads on change' : ''})` : ''} — ${r.advice}`);
     }
     return bad ? 1 : 0;
+  },
+  'lock-tests'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: lock-tests <WORK>');
+    const r = lockTests(work);
+    console.log(`tests locked (round ${r.round}): ${r.hash.slice(0, 12)}`);
   },
   'check-work'(args) {
     const work = args._[0];

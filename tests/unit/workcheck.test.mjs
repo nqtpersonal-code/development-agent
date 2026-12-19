@@ -5,8 +5,12 @@ import { join } from 'node:path';
 import { tmp } from '../helpers/tmp.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
 import { findSilenced } from '../../plugin/scripts/lib/silenced.mjs';
+import { newState } from '../../plugin/scripts/lib/state.mjs';
+import { lockTests } from '../../plugin/scripts/lib/testlock.mjs';
+import { logQuestion } from '../../plugin/scripts/lib/qalog.mjs';
 import { planCheck } from '../../plugin/scripts/lib/plancheck.mjs';
 
+const SPEC_TO_CODE = "qa-report.md has no \"Spec to code\" table (each TC → where it is implemented → its scenarios' results)";
 function work(files) {
   const d = tmp();
   for (const [f, text] of Object.entries(files)) {
@@ -43,15 +47,17 @@ test('check-work analysis: required impact sections in any language, ticket kind
   ]);
 });
 
-test('check-work test-design and qa: every criterion covered (TC1a counts for TC1), bug reproduction, results, test data', () => {
+test('check-work test-design and converge: every criterion covered (TC1a counts for TC1), bug reproduction, results, test data', () => {
   const d = work({
     'ticket-brief.md': brief,
     'ba.md': 'Ticket kind: bug',
+    'state.json': JSON.stringify(newState('p', '1')),
     'test-scenarios.md': 'TC1a … Verify by api\nTC2 … Verify by browser',
     'qa-report.md': '| TC1a | pass |\n| TC2 | shown |\n',
   });
   assert.deepEqual(checkWork(d, 'test-design').problems, ['bug ticket without a reproduction scenario P1 (prove the bug before the fix)']);
-  assert.deepEqual(checkWork(d, 'qa').problems, ['TC2 has no result (pass / fail / not tested) in qa-report.md', 'qa-report.md has no "Test data" section (created / removed, or "none")']);
+  lockTests(d);
+  assert.deepEqual(checkWork(d, 'converge').problems, ['TC2 has no result (pass / fail / not tested) in qa-report.md', SPEC_TO_CODE, 'qa-report.md has no "Test data" section (created / removed, or "none")']);
   assert.throws(() => checkWork(d, 'nope'), /no check for step/);
 });
 
@@ -156,4 +162,45 @@ test('check-work analysis: more than six missing tables are summarised', () => {
   const r = checkWork(work({ 'trace/impact.md': fullImpact(), 'trace/related.json': relJson(many), 'ba.md': BA_OK }), 'analysis');
   assert.equal(r.problems.filter((p) => /is a required related table/.test(p)).length, 6);
   assert.ok(r.problems.includes('…and 2 more required related tables that impact.md does not mention'));
+});
+
+
+const GOOD_REPORT = '| TC1 | pass |\n| TC2 | pass |\n## Spec to code\n| TC1 | a.ts |\n## Test data\nnone\n';
+const STATE = JSON.stringify(newState('p', '1'));
+function lockedWork(extra = {}) {
+  const d = work({ 'ticket-brief.md': brief, 'state.json': STATE, 'test-scenarios.md': 'TC1 a\nTC2 b\n', 'qa-report.md': GOOD_REPORT, ...extra });
+  lockTests(d);
+  return d;
+}
+
+test('check-work converge: lock gates', () => {
+  const d = work({ 'ticket-brief.md': brief, 'state.json': STATE, 'test-scenarios.md': 'TC1 a\nTC2 b\n', 'qa-report.md': GOOD_REPORT });
+  assert.deepEqual(checkWork(d, 'converge').problems, ['test-scenarios.md is not locked yet (run lock-tests after the owner approves it)']);
+  lockTests(d);
+  assert.deepEqual(checkWork(d, 'converge').problems, []);
+  writeFileSync(join(d, 'test-scenarios.md'), 'TC1 a\nTC2 edited\n');
+  assert.deepEqual(checkWork(d, 'converge').problems, ['test-scenarios.md changed after it was locked: changes go through qa and a new approval, then lock-tests']);
+});
+
+test('check-work converge: Spec to code table required', () => {
+  const d = lockedWork({ 'qa-report.md': '| TC1 | pass |\n| TC2 | pass |\n## Test data\nnone\n' });
+  assert.deepEqual(checkWork(d, 'converge').problems, [SPEC_TO_CODE]);
+});
+
+test('check-work report: unanswered question and missing TC in test-results', () => {
+  const d = lockedWork({ 'summary/test-results.md': 'TC1 pass\n' });
+  logQuestion(d, { id: 'ba-Q1', text: 'why', step: 'analysis' });
+  assert.deepEqual(checkWork(d, 'report').problems, ['ba-Q1 was asked but has no answer in summary/qa-log.md', 'summary/test-results.md does not mention TC2']);
+});
+
+test('check-work checklist: verdict or question ids', () => {
+  assert.deepEqual(checkWork(work({ 'spec-check.md': 'looks fine' }), 'checklist').problems, ['spec-check.md has no verdict (write "Verdict: complete" or the questions)']);
+  assert.deepEqual(checkWork(work({ 'spec-check.md': 'Verdict: complete' }), 'checklist').problems, []);
+  assert.deepEqual(checkWork(work({ 'spec-check.md': '- Q1 what about x?' }), 'checklist').problems, []);
+});
+
+test('check-work test-design: review mode accepts P1 as text without baseline files', () => {
+  const state = JSON.stringify({ ...newState('p', '1'), flags: { testMode: 'review' } });
+  const d = work({ 'ticket-brief.md': brief, 'ba.md': 'Ticket kind: bug', 'state.json': state, 'test-scenarios.md': 'P1 reproduce by reading code\nTC1 a\nTC2 b' });
+  assert.deepEqual(checkWork(d, 'test-design').problems, []);
 });
