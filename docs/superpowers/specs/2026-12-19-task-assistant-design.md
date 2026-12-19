@@ -35,6 +35,8 @@ Cùng lúc, owner muốn:
 - Vòng "đạt chưa → làm lại" sau báo cáo.
 - Agent `qc` mới; `qa` chỉ còn soạn test case.
 - Flow mới theo khung tham khảo (mục 5.6): duyệt plan, bước checklist với agent
+- Graphify bắt buộc cài, dựng đồ thị code mới ở đầu ticket và trước Review, làm
+  nguồn bổ sung cho các script tìm chỗ ảnh hưởng (mục 5.7).
   `spec-checker` mới, duyệt và khóa kịch bản test, bước converge thay bước qa.
 
 **Không làm trong đợt này**
@@ -331,6 +333,35 @@ Mỗi vòng `k` (tối đa `converge.maxRounds`, mặc định **3**, chỉnh tr
   code; vòng lặp như trên.
 - Mỗi vòng ghi vào `test-results.md` → "Rounds" (vòng nào, gì thiếu, sửa gì).
 
+### 5.7 Graphify: đồ thị code luôn mới (bắt buộc cài)
+
+Owner: "trước khi bắt đầu ticket thì chạy graphify 1 lần để đảm bảo luôn luôn có
+kết quả mới nhất, nó là 1 yếu tố bổ sung để giảm khả năng bỏ sót thông tin".
+
+- **Bắt buộc cài như superpowers**: `start` kiểm tra `graphify --version`; thiếu
+  → `MISSING graphify` kèm lệnh cài, dừng.
+- **Dựng ở bước Setup** mỗi ticket, và **dựng lại một lần trước Review** (code đã
+  bị dev sửa; đây là lúc cần biết ai gọi hàm vừa sửa). Kết quả ở
+  `DATA/work/<project>/_graph/` (ngoài repo; cầu nối hiện có đã chuyển
+  `graphify-out/` ra ngoài và thêm vào `.git/info/exclude`).
+- **Không dựng lại khi code y hệt**: đồ thị lưu kèm `HEAD` và dấu của các thay
+  đổi chưa commit (`git status --porcelain` + hash nội dung các file đó). Giống
+  hệt lần dựng trước → dùng lại; khác → dựng lại. *(Quyết định của Claude.)*
+- **Agent không gọi Graphify trực tiếp.** Các script `impact` (chuỗi gọi trong
+  `walkCallers`), `radius`, `siblings`, `risk-signals` **cộng** kết quả từ đồ thị
+  vào kết quả tìm theo chữ (hợp hai nguồn); chỗ chỉ đồ thị thấy được gắn nguồn
+  `graph` và code-tracer vẫn phải xác nhận như mọi ứng viên. Hưởng lợi chính:
+  code-tracer, risk-analyst, reviewer, qa, plan-checker, architect,
+  system-explainer.
+- **Dựng lỗi không chặn ticket**: ghi vào **Not scanned**, báo owner một dòng, đi
+  tiếp bằng tìm theo chữ.
+- **Kiểm trước tiên (task đầu của plan)**: chạy Graphify thật trên fixture để
+  (1) xác định định dạng đầu ra thật và sửa `graphify.mjs` (định dạng
+  `graph.json` hiện chỉ là giả định), (2) đo thời gian dựng, (3) xác nhận có
+  chế độ **chỉ đọc code trên máy, không gửi code ra ngoài qua API**. Không bảo
+  đảm được (3) → dừng và báo owner trước khi bắt buộc dùng.
+- `project.md` → `graphify: on|off` bỏ đi (luôn bật). *(Quyết định của Claude.)*
+
 ## 6. Agent QA và QC
 
 - **`qa`**: chỉ còn chế độ soạn test case (`MODE=design` cũ), ghi
@@ -373,6 +404,11 @@ Mỗi vòng `k` (tối đa `converge.maxRounds`, mặc định **3**, chỉnh tr
   sách mới. Ticket đang dở ở phiên bản cũ có bước `qa` → `start` đổi sang
   `converge` (state cũ vẫn mở được).
 - `config`/`project.md`: `converge.maxRounds` (mặc định 3).
+- Graphify (5.7): `start` kiểm tra cài đặt; `nqt.mjs graph-build --project p
+  --root dir` (mới) dựng hoặc dùng lại đồ thị theo dấu code, in `built` /
+  `reused` / `failed: …`; `graphify.mjs` sửa theo định dạng thật và thêm hàm
+  đọc callers/imports; `trace.mjs` (`walkCallers`), `radius.mjs`,
+  `siblings.mjs`, `risk.mjs` cộng thêm kết quả từ đồ thị khi có.
 - `autopilot`: session prompt gọi `nqt:task-assistant` thay cho
   `nqt:work-ticket`; nhận `--feedback <file>`; các thông báo dừng nói
   `/nqt:task-assistant` thay cho `/nqt:work-ticket`. Red line không còn là lý
@@ -428,6 +464,11 @@ Mỗi vòng `k` (tối đa `converge.maxRounds`, mặc định **3**, chỉnh tr
 - `check-work --step checklist` và `--step converge`: trường hợp đủ / thiếu.
 - `state`: thứ tự bước mới; state cũ có bước `qa` được đổi sang `converge`.
 - `autopilot`: tiến độ đếm theo danh sách bước mới.
+- Graphify: `graph-build` dùng lại khi code y hệt, dựng lại khi có thay đổi
+  chưa commit; Graphify lỗi → `failed`, không ném lỗi; `walkCallers`/`radius`
+  có thêm caller chỉ đồ thị thấy (đồ thị giả trong fixture, theo định dạng thật
+  đo được ở task đầu); `start` báo `MISSING graphify` khi lệnh không có (giả lập
+  bằng PATH).
 - `npm test` toàn bộ pass.
 
 ## 10. Để builder quyết
