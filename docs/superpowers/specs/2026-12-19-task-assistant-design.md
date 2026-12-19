@@ -302,15 +302,31 @@ Mỗi vòng `k` (tối đa `converge.maxRounds`, mặc định **3**, chỉnh tr
    (`file:dòng`) → kết quả các kịch bản của nó. TC không tìm thấy chỗ cài cũng
    tính là chưa khớp.
 4. Mọi kịch bản đạt và mọi TC đều có chỗ cài → **khớp**, sang report.
-5. Còn thiếu → `dev` (MODE=fix) với danh sách thiếu → `reviewer` chỉ trên phần
-   sửa → vòng `k+1` (chạy lại **toàn bộ** kịch bản đã khóa, để bắt lỗi hồi quy).
+5. Có fail → **phân xử từng case** (owner: "nếu fail thì coi do dev hay do qa
+   sai rồi lặp tới khi ổn"). **Trọng tài là `ticket-brief.md`** (TC), không phải
+   code hay kịch bản. `qc` đề xuất xếp loại kèm bằng chứng (TC nói gì · code làm
+   gì `file:dòng` · kịch bản mong đợi gì), lead quyết:
+   - **Lỗi dev** (code khác brief) → `dev` (MODE=fix) với danh sách → `reviewer`
+     chỉ trên phần sửa.
+   - **Lỗi QA** (kịch bản khác brief) → `qa` sửa đúng các case đó → **duyệt lại**
+     (tương tác: owner; tự động: product-owner) → `lock-tests` lại. Không được
+     sửa kịch bản mà không qua duyệt, để kịch bản không bị nới cho dễ pass.
+   - **Brief mơ hồ** (cả hai đều có lý) → câu hỏi (qua `ask`) → cập nhật brief →
+     sửa bên sai theo câu trả lời.
+   - `qc` không tự sửa code hay kịch bản.
+   Rồi vòng `k+1`: chạy lại **toàn bộ** kịch bản đã khóa, để bắt lỗi hồi quy.
+   Mỗi vòng ghi vào `test-results.md` → "Rounds": case fail, xếp loại, ai sửa,
+   kết quả vòng sau.
 6. Hết số vòng mà chưa khớp:
    - tương tác → hỏi: thêm 2 vòng nữa · dừng và báo cáo phần chưa khớp;
    - tự động → dừng, báo cáo phần chưa khớp lên đầu `final-report.md` (không
      chặn), owner thấy ở vòng "đạt chưa".
-- "Code tới khi test xanh" của khung được bảo đảm ở đây: bước implement giữ
-  nguyên (dev dùng TDD khi project bật `writeTests`), còn điều kiện xong là
-  kịch bản đã khóa đều đạt ở converge.
+- "Code tới khi test xanh" của khung được bảo đảm ở đây: **điều kiện xong là bộ
+  kịch bản QA đã khóa đều đạt** ở converge. Bước implement giữ nguyên; khi
+  project bật `writeTests: yes`, `dev` lấy các kịch bản đã khóa làm nguồn để viết
+  test tự động (TDD) trước khi code — chỉ là phần thêm, không thay điều kiện xong.
+  Script Playwright/API chạy được do `qa` viết sẵn để dev tự chạy: để sau.
+  *(Quyết định của Claude.)*
 - Chỉ review code (`testMode=review`): "đạt" = `qc` kết luận đạt bằng review
   code; vòng lặp như trên.
 - Mỗi vòng ghi vào `test-results.md` → "Rounds" (vòng nào, gì thiếu, sửa gì).
