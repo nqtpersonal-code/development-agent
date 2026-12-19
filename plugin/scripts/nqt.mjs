@@ -38,7 +38,7 @@ import { pastDecisions, formatDecisions } from './lib/decisions.mjs';
 import { runAutopilot } from './lib/autopilot.mjs';
 import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, addOwnerAnswers } from './lib/brief.mjs';
-import { logQuestion, logAnswer, hasQuestion, questionText } from './lib/qalog.mjs';
+import { logQuestion, logAnswer, hasQuestion, questionText, nextId } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
@@ -438,7 +438,7 @@ const commands = {
       return 1;
     }
   },
-  // One call at the start of /nqt:work-ticket: data dir, doctor, project,
+  // One call at the start of /nqt:task-assistant: data dir, doctor, project,
   // config, work dir and state, and the ticket fetched when still missing.
   start(args) {
     const dataDir = getDataDir();
@@ -508,7 +508,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     console.log(`step: ${s.current} (${done}/${STEPS.length} done); waiting: ${s.waitingFor ? `${s.waitingFor.kind}: ${s.waitingFor.text}` : 'nothing'}`);
     console.log(ticketLine);
     // Before implementation, warn when the code under the analysed places changed since the analysis.
-    const BEFORE_CODE = ['brief', 'test-design', 'free-qa', 'architect', 'design', 'plan', 'plan-check'];
+    const BEFORE_CODE = ['brief', 'architect', 'checklist', 'test-design', 'free-qa', 'design', 'plan', 'plan-check'];
     if (BEFORE_CODE.includes(s.current)) {
       const since = changesSinceStamp(work, root);
       for (const r of since.repos) {
@@ -557,11 +557,11 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (r.touchesForbidden.length) console.log(`plan touches do-not-touch places: ${r.touchesForbidden.join(', ')}`);
     return r.verdict === 'pass' ? 0 : 1;
   },
-  // ask <WORK> --id <id> (--text "…" | --text-file f) [--step s]
+  // ask <WORK> --id <id> (--text "…" | --text-file f) [--step s]   (--id approval-next → the next free approval-<n>)
   // ask <WORK> --from <file> --q Q1,Q3 [--step s]   (ids <file stem>-Q1, ...)
   ask(args) {
     const work = args._[0];
-    if (!work) throw new Error('usage: ask <WORK> --id <id> (--text "…" | --text-file f) [--step s] | ask <WORK> --from <file> --q Q1,Q3 [--step s]');
+    if (!work) throw new Error('usage: ask <WORK> --id <id|prefix-next> (--text "…" | --text-file f) [--step s] | ask <WORK> --from <file> --q Q1,Q3 [--step s]');
     const step = typeof args.step === 'string' ? args.step : '';
     const ids = [];
     if (args.from) {
@@ -574,8 +574,9 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     } else {
       const text = args['text-file'] ? readFileSync(String(args['text-file']), 'utf8').trim() : args.text;
       if (!args.id || !text || text === true) throw new Error('ask needs --id and --text or --text-file (or --from and --q)');
-      logQuestion(work, { id: String(args.id), text: String(text), step });
-      ids.push(String(args.id));
+      const id = nextId(work, String(args.id));
+      logQuestion(work, { id, text: String(text), step });
+      ids.push(id);
     }
     if (!ids.length) throw new Error('no question ids given');
     console.log(`asked: ${ids.join(', ')} logged in ${slash(join(work, 'summary', 'qa-log.md'))}`);

@@ -8,7 +8,7 @@ import { parseFrontmatter } from '../../plugin/scripts/lib/frontmatter.mjs';
 
 const plugin = fileURLToPath(new URL('../../plugin/', import.meta.url));
 const AGENTS = ['product-owner', 'setup', 'ba', 'code-tracer', 'screen-designer', 'system-explainer', 'architect', 'risk-analyst', 'plan-checker', 'dev', 'reviewer', 'qa', 'qc', 'spec-checker', 'ui-checker'];
-const SKILLS = ['auto-ticket', 'work-ticket', 'ask-system', 'retro', 'add-pattern'];
+const SKILLS = ['task-assistant', 'ask-system', 'retro', 'add-pattern'];
 const RULE_HEADINGS = [
   'Natural-language interface', 'Source labels', 'Never guess', 'Code and DB are truth', 'Surgical changes',
   'Repo hygiene', 'Local DB guard', 'Language and nicknames', 'Confidentiality', 'Pattern library priority',
@@ -56,6 +56,20 @@ test('skills exist with frontmatter and their referenced files exist', () => {
     }
   }
   assert.deepEqual(present('skills', SKILLS), SKILLS);
+});
+
+test('old work-ticket and auto-ticket skills are gone and no longer named', () => {
+  for (const s of ['work-ticket', 'auto-ticket']) assert.ok(!existsSync(join(plugin, 'skills', s)), `skills/${s} still exists`);
+  const files = [join(plugin, '..', 'README.md')];
+  const walk = (dir) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (/\.(md|mjs|js|json)$/.test(e.name)) files.push(p);
+    }
+  };
+  walk(plugin);
+  for (const f of files) assert.doesNotMatch(readFileSync(f, 'utf8'), /\/nqt:(work|auto)-ticket\b/, f);
 });
 
 test('starter pattern packs have index.md with required frontmatter', () => {

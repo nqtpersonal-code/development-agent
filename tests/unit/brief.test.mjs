@@ -20,6 +20,11 @@ test('parseAnswers reads "Q1: answer" and "Q1 → answer" lines only', () => {
   assert.deepEqual(parseAnswers('Q1: Cho phép trùng tên\n- Q2 → no\nnote\n'), [{ q: 'Q1', a: 'Cho phép trùng tên' }, { q: 'Q2', a: 'no' }]);
 });
 
+test('parseAnswers reads logged ids too: ba-Q1, spec-check-Q2, start-1, approval-3, free-2, F1', () => {
+  const text = 'ba-Q1: có\nspec-check-Q2 → không\nstart-1: GitLab\napproval-3: duyệt\nfree-2: ok\nF1: sửa lại\nNote: not an answer\n';
+  assert.deepEqual(parseAnswers(text).map((x) => x.q), ['ba-Q1', 'spec-check-Q2', 'start-1', 'approval-3', 'free-2', 'F1']);
+});
+
 test('answer command records owner answers without the lead reading the brief', async () => {
   const { main } = await import('../../plugin/scripts/nqt.mjs');
   const d = tmp();

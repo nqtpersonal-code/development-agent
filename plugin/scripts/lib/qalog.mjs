@@ -74,3 +74,14 @@ export function renderLog(entries) {
   });
   return `# Q&A log\n\n${body.join('\n\n')}\n`;
 }
+
+// "approval-next" → the next free "approval-<n>" in this ticket's log, so a checkpoint
+// asked in a later session never reuses (and overwrites) an earlier one.
+export function nextId(work, id) {
+  const m = /^([A-Za-z][\w-]*)-next$/.exec(id);
+  if (!m) return id;
+  const prefix = `${m[1]}-`;
+  const used = readLog(work).map((e) => e.id).filter((x) => x.startsWith(prefix) && /^\d+$/.test(x.slice(prefix.length)))
+    .map((x) => Number(x.slice(prefix.length)));
+  return `${m[1]}-${used.length ? Math.max(...used) + 1 : 1}`;
+}

@@ -80,3 +80,12 @@ test('CLI: a bad --by fails in answer and in state --clear-wait', () => {
   assert.equal(s.status, 1);
   assert.match(s.stderr, /bad value for --by: robot/);
 });
+test('CLI: ask --id approval-next and free-next take the next free number', () => {
+  const w = tmp();
+  assert.match(nqt('ask', w, '--id', 'approval-next', '--text', 'Duyệt brief?').stdout, /asked: approval-1 /);
+  assert.match(nqt('ask', w, '--id', 'approval-next', '--text', 'Duyệt test?').stdout, /asked: approval-2 /);
+  assert.match(nqt('ask', w, '--id', 'free-next', '--text', 'Hỏi tự do?').stdout, /asked: free-1 /);
+  assert.equal(nqt('answer', w, '--q', 'approval-2', '--a', 'ok').status, 0);
+  const log = JSON.parse(readFileSync(join(w, 'summary', 'qa-log.json'), 'utf8'));
+  assert.deepEqual(log.map((e) => e.id), ['approval-1', 'approval-2', 'free-1']);
+});

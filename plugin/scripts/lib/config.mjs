@@ -18,8 +18,9 @@ designBias: ask
 # Values: haiku | sonnet | opus | inherit (= the model of your session). A project can override it in project.md.
 agentModels:
   # reviewer: opus
-# Autopilot (/nqt:auto-ticket): the product-owner agent answers questions for you, except on these red lines,
-# where the run stops and waits for you. A run also stops when its cost passes maxCostUsd.
+# Autopilot (/nqt:task-assistant, automatic mode): the product-owner agent answers every question for you; on these
+# red lines it picks the narrowest option that keeps today's behaviour and tags it [RED LINE] for you to review
+# first. A run stops when its cost passes maxCostUsd.
 autopilot:
   maxCostUsd: 10
   # redLines:

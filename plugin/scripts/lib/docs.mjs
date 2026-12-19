@@ -37,10 +37,10 @@ export const AGENT_SECTIONS = {
   lead: { rules: ['Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Never guess', 'Asking the owner', 'Language and nicknames', 'When the owner doubts a conclusion', 'Repo hygiene', 'Commands'], formats: [ASK] },
 };
 
-const GUIDES = ['skills/work-ticket/references/flow.md', 'skills/work-ticket/references/superpowers-bridge.md'];
+const GUIDES = ['skills/task-assistant/references/flow.md', 'skills/task-assistant/references/superpowers-bridge.md'];
 const DEV_STEPS = ['design', 'plan', 'plan-check', 'implement'];
 
-// The instructions for one step of the work-ticket flow, so the lead reads
+// The instructions for one step of the task-assistant flow, so the lead reads
 // only the step it is on. Headings are "## <step>" or "## <step> — note".
 export function stepGuide(pluginRoot, step) {
   const found = [];

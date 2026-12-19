@@ -18,7 +18,7 @@ superpowers), reviews, tests and reports. It never pushes.
 - The **superpowers** plugin installed.
 - `gh` / `glab` (optional; without them you paste the ticket text).
 
-Nothing else is required up front. The helper libraries are installed one by one, only when a project needs them: a project on SQL Server gets the SQL Server driver, one on PostgreSQL gets the PostgreSQL driver, and the browser for UI checks is downloaded the first time a ticket with screens reaches QA.
+Nothing else is required up front. The helper libraries are installed one by one, only when a project needs them: a project on SQL Server gets the SQL Server driver, one on PostgreSQL gets the PostgreSQL driver, and the browser for UI checks is downloaded the first time a ticket with screens reaches its test rounds.
 
 Check what is installed: `node "<installed-plugin-folder>/scripts/nqt.mjs" doctor` (add `--root "<project-folder>"` to see what that project needs).
 
@@ -40,7 +40,7 @@ claude plugin install nqt@nqt-local --scope user
 
 Do not install at project scope (`--scope project`): that writes into the team repo's `.claude/settings.json`.
 
-**Helper libraries (nothing to do):** the first `/nqt:work-ticket` in a project installs the driver for that project's database into the data folder. To do it yourself, or to add another one: `node "<installed-plugin-folder>/scripts/nqt.mjs" doctor --install` (inside the project folder: installs what its database needs), or name them: `doctor --install mssql playwright` (`pg`, `mysql2`, `mssql`, `playwright`, or `all`).
+**Helper libraries (nothing to do):** the first `/nqt:task-assistant` in a project installs the driver for that project's database into the data folder. To do it yourself, or to add another one: `node "<installed-plugin-folder>/scripts/nqt.mjs" doctor --install` (inside the project folder: installs what its database needs), or name them: `doctor --install mssql playwright` (`pg`, `mysql2`, `mssql`, `playwright`, or `all`).
 
 (The installed plugin folder is usually `~/.claude/plugins/cache/nqt-local/nqt/<version>/`.)
 
@@ -50,17 +50,16 @@ Open Claude Code **in the ticket's project folder**, then:
 
 | Command | What it does |
 |---|---|
-| `/nqt:work-ticket <ticket>` | works a whole ticket (issue number, with or without `#`, or the issue link) |
-| `/nqt:auto-ticket <ticket>` | works a whole ticket **on autopilot**: a product-owner agent answers the questions from the ticket, your earlier decisions and how the system already works; it stops at red lines (bulk data changes, money, permissions, personal data, a self-contradicting ticket) and at a cost cap ($10 by default); the final report lists every decision made for you. Never pushes |
+| `/nqt:task-assistant <ticket>` | works a whole ticket (issue number, with or without `#`, or the issue link) — the only command for it. The first time, it asks three questions and remembers them for the ticket: where the ticket lives (GitLab, GitHub, or pasted in), **interactive** (you answer every question and approve each checkpoint) or **automatic** (a background run where a product-owner agent answers from the ticket, your earlier decisions and how the system already works, within a cost cap: $10 by default, or `max $5` in the command; red-line decisions are tagged and listed first for you to review), and whether tests run the real app or are checked by **code review only**. Every question and answer lands in the ticket's `summary/` folder with readable test results; at the end it asks whether the result is good enough and reworks what you comment on. Never pushes |
 | `/nqt:ask-system` | answers questions about the current system |
 | `/nqt:retro <ticket>` | lessons learned after a ticket (best in a fresh session) |
 | `/nqt:add-pattern <folder>` | adds a best-practice pattern pack to the library |
 
-The project name comes from the folder's `git remote`: every ticket folder cloned from the same repo shares one project profile. To use another name (for example to group the front-end and back-end repos under one profile), put it before the ticket: `/nqt:work-ticket shop 123`; the name is remembered.
+The project name comes from the folder's `git remote`: every ticket folder cloned from the same repo shares one project profile. To use another name (for example to group the front-end and back-end repos under one profile), put it before the ticket: `/nqt:task-assistant shop 123`; the name is remembered.
 
 The first time with a project, the team detects what it can and asks you a few questions to build the project profile and, when needed, a tracer adapter (with its own tests); later tickets reuse them.
 
-**Small tickets** (a bug or a change with at most three places to patch, no new screen, no change to how data is stored or to a server call) get a **short path** offer after analysis: it skips screen design, risk analysis, technical design, brainstorming and the separate planning round; review and QA still run.
+**Small tickets** (a bug or a change with at most three places to patch, no new screen, no change to how data is stored or to a server call) get a **short path** offer after analysis: it skips screen design, risk analysis, technical design, brainstorming and the separate planning round; test approval, review and the test rounds still run.
 
 **Cost:** agents run on Sonnet (Haiku for setup and the UI checker) whatever model your session uses. To give one agent a stronger model, add it to `config.md`:
 
@@ -76,7 +75,7 @@ Nothing to configure by hand in most cases:
 1. Log in once with the matching CLI:
    - GitHub: `gh auth login`
    - GitLab: `glab auth login` (self-hosted: `glab auth login --hostname <host>`)
-2. Run `/nqt:work-ticket <ticket>` from inside the project (git remote must
+2. Run `/nqt:task-assistant <ticket>` from inside the project (git remote must
    point at the repo). The `setup` step runs `nqt.mjs detect-host`, which
    parses the git remote and tells GitHub apart from GitLab by hostname
    (`github.com` / `gitlab.com`), or, for self-hosted hosts, by asking

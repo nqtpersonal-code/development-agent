@@ -9,7 +9,8 @@ export function briefSkeleton() {
 // "Q1: answer" or "Q1 → answer", one per line; other lines are ignored.
 export function parseAnswers(text) {
   return text.split(/\r?\n/)
-    .map((l) => /^\s*-?\s*(Q\d+)\s*(?::|→|->)\s*(.+?)\s*$/.exec(l))
+    // Bare Q1, or the ids the Q&A log uses: ba-Q1, spec-check-Q2, start-1, approval-3, free-2, F1.
+    .map((l) => /^\s*-?\s*((?:[a-z][\w-]*-)?Q\d+|(?:start|approval|free)-\d+|F\d+)\s*(?::|→|->)\s*(.+?)\s*$/.exec(l))
     .filter(Boolean)
     .map((m) => ({ q: m[1], a: m[2] }));
 }
