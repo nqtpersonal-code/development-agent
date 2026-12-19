@@ -499,7 +499,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const auto = Boolean(args.auto) || process.env.NQT_AUTOPILOT === '1';
     if (auto) setFlag(work, 'auto', true);
     const flags = readState(work).flags ?? {};
-    console.log(`mode: ${auto ? `autopilot — the product-owner agent answers for the owner; red lines stop the run; cost cap $${cfg.autopilot.maxCostUsd}` : 'with the owner'}${flags.fast ? '; fast path (small ticket)' : ''}`);
+    console.log(`mode: ${auto ? `autopilot — the product-owner agent answers for the owner, red lines included; cost cap $${cfg.autopilot.maxCostUsd}` : 'with the owner'}${flags.fast ? '; fast path (small ticket)' : ''}`);
     console.log(`design bias: ${cfg.designBias}${{ ask: ' (new code gets a seam for growth; the owner decides the structure choices that matter; existing logic stays untouched)', extensible: ' (new code gets a seam for growth; existing logic stays untouched)', minimal: ' (smallest change only)' }[cfg.designBias]}`);
     console.log(`choices: ${flags.mode && flags.testMode && flags.ticketSystem ? `${flags.mode} · ${flags.testMode} · ${flags.ticketSystem}` : 'missing'}`);
     console.log(`converge rounds: ${cfg.project?.converge?.maxRounds ?? 3}`);
@@ -679,7 +679,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     for (const h of hits.slice(0, 12)) console.log(`  ${h.repo === '.' ? '' : `${h.repo}/`}${h.file}:${h.line} [${h.kind}] ${h.text}`);
     return 1;
   },
-  // autopilot --ticket <t> [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m]:
+  // autopilot --ticket <t> [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file]:
   // runs the ticket end to end in fresh headless sessions, the product-owner agent answering for the
   // owner, and stops when done, at a red line, at the cost cap, or when stuck.
   autopilot(args) {
@@ -687,7 +687,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     ensureDataDir(dataDir, pluginRoot);
     const root = resolve(args.root ?? process.cwd());
     const ticketRef = String(args.ticket ?? args._[0] ?? '');
-    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m]');
+    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file]');
     if (typeof args.project === 'string') rememberProject({ root, dataDir, project: args.project });
     const found = resolveProject({ root, dataDir, explicit: typeof args.project === 'string' ? args.project : undefined });
     if (!found.project) {
@@ -708,15 +708,16 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       root, work, ticket, dataDir, project: typeof args.project === 'string' ? args.project : undefined, maxCostUsd,
       maxSessions: Number(args['max-sessions']) > 0 ? Number(args['max-sessions']) : 12,
       model: typeof args.model === 'string' ? args.model : undefined,
+      feedback: typeof args.feedback === 'string' ? slash(resolve(args.feedback)) : undefined,
       onSession: (line) => console.log(`  ${line}`),
     });
     const next = {
       finished: `done — read "${slash(join(work, 'final-report.md'))}" (decisions made for you come first), then review the diff and push yourself`,
-      'needs-owner': `waiting for you: ${r.detail} — open the ticket normally (/nqt:work-ticket ${ticket}) to answer, then run autopilot again`,
-      'cost-cap': `stopped at the cost cap (${r.detail}) — continue with /nqt:work-ticket ${ticket}, or run autopilot again with a higher --max-cost`,
-      stuck: `stopped: ${r.detail} — open /nqt:work-ticket ${ticket} to see what is blocking`,
+      'needs-owner': `waiting for you: ${r.detail} — open /nqt:task-assistant ${ticket} to answer`,
+      'cost-cap': `stopped at the cost cap (${r.detail}) — continue with /nqt:task-assistant ${ticket}, or run autopilot again with a higher --max-cost`,
+      stuck: `stopped: ${r.detail} — open /nqt:task-assistant ${ticket} to see what is blocking`,
       error: `stopped on an error: ${r.detail}`,
-      'too-many-sessions': `stopped after ${r.sessions} sessions — open /nqt:work-ticket ${ticket} to continue`,
+      'too-many-sessions': `stopped after ${r.sessions} sessions — open /nqt:task-assistant ${ticket} to continue`,
     }[r.reason];
     console.log(`autopilot: ${r.reason} after ${r.sessions} session(s), $${r.cost.toFixed(2)}, at step ${r.step ?? '?'} — ${next}`);
     console.log(`log: ${slash(join(work, 'autopilot.log'))}`);

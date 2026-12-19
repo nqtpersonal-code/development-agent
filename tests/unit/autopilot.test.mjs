@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmp } from '../helpers/tmp.mjs';
-import { newState, writeState, readState } from '../../plugin/scripts/lib/state.mjs';
+import { newState, writeState, readState, STEPS } from '../../plugin/scripts/lib/state.mjs';
 import { runAutopilot, claudeCommand, sessionPrompt } from '../../plugin/scripts/lib/autopilot.mjs';
 
 // A stand-in for `claude -p`: each call moves the ticket on according to FAKE_MODE and
@@ -14,7 +14,7 @@ const { join } = require('node:path');
 const work = process.env.FAKE_WORK;
 const file = join(work, 'state.json');
 const s = JSON.parse(readFileSync(file, 'utf8'));
-const order = ['setup','analysis','screens','risk','brief','test-design','free-qa','architect','design','plan','plan-check','implement','review','qa','report'];
+const order = JSON.parse(process.env.FAKE_ORDER);
 const mode = process.env.FAKE_MODE;
 if (process.env.NQT_AUTOPILOT !== '1') { console.log(JSON.stringify({ is_error: true, result: 'not autopilot' })); process.exit(0); }
 if (mode === 'progress' || mode === 'cost') {
@@ -35,6 +35,7 @@ function setup(mode) {
   writeState(work, newState('p', '7'));
   process.env.FAKE_WORK = work;
   process.env.FAKE_MODE = mode;
+  process.env.FAKE_ORDER = JSON.stringify(STEPS);
   return { work, claude: `node "${fake}"`, root: dir };
 }
 
@@ -43,10 +44,12 @@ test('runs fresh sessions until the ticket is done, and logs each one', () => {
   const lines = [];
   const r = runAutopilot({ root, work, ticket: '7', claude, onSession: (l) => lines.push(l) });
   assert.equal(r.reason, 'finished');
-  assert.equal(r.sessions, 4);
-  assert.equal(r.cost, 2);
+  assert.equal(r.sessions, Math.ceil((STEPS.length - 1) / 4));
+  assert.equal(r.cost, 0.5 * r.sessions);
   assert.equal(readState(work).current, 'done');
-  assert.equal(lines.length, 4);
+  assert.equal(lines.length, r.sessions);
+  assert.match(lines[0], new RegExp(`\(4/${STEPS.length} done\)`));
+  assert.equal(STEPS.length, 17);
 });
 
 test('stops and waits for the owner at a red line', () => {
@@ -72,5 +75,13 @@ test('sessions run the skill in autopilot and can never push or open a pull requ
   const cmd = claudeCommand({ model: 'sonnet', addDirs: ['C:/data/nqt'] });
   assert.match(cmd, /-p --output-format json --model sonnet --permission-mode acceptEdits --add-dir "C:\/data\/nqt"/);
   for (const d of ['Bash(git push:*)', 'PowerShell(git push:*)', 'Bash(gh pr create:*)', 'Bash(glab mr create:*)']) assert.ok(cmd.includes(`"${d}"`), d);
-  assert.match(sessionPrompt({ ticket: '7', project: 'shop' }), /nqt:work-ticket" and args "shop 7 --auto"/);
+  assert.match(sessionPrompt({ ticket: '7', project: 'shop' }), /nqt:task-assistant" and args "shop 7 --auto"/);
+});
+
+test('the prompt names the red-line rule, and a feedback round adds its line', () => {
+  const plain = sessionPrompt({ ticket: '7', project: 'shop' });
+  assert.ok(plain.includes('Red lines are decided by the product-owner agent and marked [RED LINE]; do not stop for them.'));
+  assert.ok(!plain.includes('Feedback round'));
+  const fb = sessionPrompt({ ticket: '7', project: 'shop', feedback: 'C:/w/feedback.md' });
+  assert.ok(fb.includes("Feedback round: read \"C:/w/feedback.md\" first and fix only what it asks (the lead's sorting is in it)."));
 });

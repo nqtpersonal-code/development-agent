@@ -6,7 +6,7 @@ import { STEPS, readState } from './state.mjs';
 // Autopilot runner: one fresh headless Claude Code session per leg of the ticket
 // (a leg ends at a /clear boundary), so no session drags the whole ticket's context.
 // After each session it reads the ticket's state and stops when the ticket is done,
-// waits for the owner (a red line), passes the cost cap, makes no progress, or fails.
+// waits for the owner (an open question), passes the cost cap, makes no progress, or fails.
 
 const ALLOWED = 'Agent Skill Bash PowerShell Read Write Edit Glob Grep TodoWrite';
 // The runner never lets its sessions push or publish, whatever a prompt says.
@@ -14,12 +14,13 @@ const DISALLOWED = ['Bash(git push:*)', 'PowerShell(git push:*)', 'Bash(gh pr cr
 
 const doneCount = (s) => STEPS.filter((x) => ['done', 'skipped'].includes(s.steps?.[x])).length;
 
-export function sessionPrompt({ ticket, project }) {
+export function sessionPrompt({ ticket, project, feedback }) {
   return [
-    `Invoke the Skill tool with skill "nqt:work-ticket" and args "${project ? `${project} ` : ''}${ticket} --auto", then follow it.`,
-    'This is an unattended autopilot session: nobody will answer here. The product-owner agent answers for the owner;',
-    'a red line is recorded as a waiting question and ends the session. At a /clear boundary, end the session:',
-    'the runner starts a fresh one. Never push, open a pull or merge request, or merge.',
+    `Invoke the Skill tool with skill "nqt:task-assistant" and args "${project ? `${project} ` : ''}${ticket} --auto", then follow it.`,
+    ...(feedback ? [`Feedback round: read "${feedback}" first and fix only what it asks (the lead's sorting is in it).`] : []),
+    'This is an unattended autopilot session: nobody will answer here. The product-owner agent answers for the owner.',
+    'Red lines are decided by the product-owner agent and marked [RED LINE]; do not stop for them.',
+    'At a /clear boundary, end the session: the runner starts a fresh one. Never push, open a pull or merge request, or merge.',
   ].join('\n');
 }
 
@@ -32,7 +33,7 @@ export function claudeCommand({ claude = 'claude', model, addDirs = [] } = {}) {
     '--allowedTools', `"${ALLOWED}"`, '--disallowedTools', ...DISALLOWED.map((d) => `"${d}"`)].join(' ');
 }
 
-export function runAutopilot({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, claude = process.env.NQT_CLAUDE_CMD || 'claude', onSession = () => {} }) {
+export function runAutopilot({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, claude = process.env.NQT_CLAUDE_CMD || 'claude', onSession = () => {} }) {
   mkdirSync(work, { recursive: true });
   const logFile = join(work, 'autopilot.log');
   const log = (line) => appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8');
@@ -42,7 +43,7 @@ export function runAutopilot({ root, work, ticket, project, dataDir, maxCostUsd 
   let before = readState(work);
   for (let i = 1; i <= maxSessions; i++) {
     const r = spawnSync(claudeCommand({ claude, model, addDirs: [dataDir ?? join(work, '..', '..', '..')] }), {
-      shell: true, cwd: root, input: sessionPrompt({ ticket, project }), encoding: 'utf8', maxBuffer: 1 << 26,
+      shell: true, cwd: root, input: sessionPrompt({ ticket, project, feedback }), encoding: 'utf8', maxBuffer: 1 << 26,
       timeout: 2 * 60 * 60 * 1000, env: { ...process.env, NQT_AUTOPILOT: '1' },
     });
     let meta = {};
