@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { join } from 'node:path';
 
 export const STEPS = [
-  'setup', 'analysis', 'screens', 'risk', 'brief', 'test-design', 'free-qa', 'architect',
-  'design', 'plan', 'plan-check', 'implement', 'review', 'qa', 'report', 'done',
+  'setup', 'analysis', 'screens', 'risk', 'brief', 'architect', 'checklist', 'test-design', 'free-qa',
+  'design', 'plan', 'plan-check', 'implement', 'review', 'converge', 'report', 'done',
 ];
 const STATUSES = ['pending', 'running', 'waiting', 'done', 'skipped'];
 
@@ -16,18 +16,34 @@ export function newState(project, ticket) {
     current: 'setup',
     steps: Object.fromEntries(STEPS.map((s) => [s, 'pending'])),
     waitingFor: null,
-    flags: { hasUI: null, architect: null, fast: null, auto: null },
+    flags: { hasUI: null, architect: null, fast: null, auto: null, mode: null, testMode: null, ticketSystem: null },
+    testsLock: null,
+    rounds: { checklist: 0, converge: 0, feedback: 0 },
     planCheckRounds: 0,
     files: {},
     updatedAt: new Date().toISOString(),
   };
 }
 
+// Brings a state written by an older version up to the current step order and fields.
+export function migrateState(s) {
+  const old = s.steps ?? {};
+  const steps = {};
+  for (const st of STEPS) steps[st] = old[st] ?? (st === 'converge' ? old.qa : undefined) ?? 'pending';
+  s.steps = steps;
+  const d = newState(s.project, s.ticket);
+  s.flags = { ...d.flags, ...(s.flags ?? {}) };
+  if (s.testsLock === undefined) s.testsLock = null;
+  s.rounds = { ...d.rounds, ...(s.rounds ?? {}) };
+  s.current = STEPS.find((x) => !['done', 'skipped'].includes(steps[x])) ?? 'done';
+  return s;
+}
+
 export function readState(workDir) {
   const f = file(workDir);
   if (!existsSync(f)) return null;
   try {
-    return JSON.parse(readFileSync(f, 'utf8'));
+    return migrateState(JSON.parse(readFileSync(f, 'utf8')));
   } catch (e) {
     throw new Error(`cannot read ${f}: ${e.message}`);
   }
@@ -58,6 +74,16 @@ export function setStep(workDir, step, status, patch = {}) {
   return writeState(workDir, s);
 }
 
+// Reopen a finished step: it and every later step go back to pending.
+export function reopenFrom(workDir, step) {
+  if (!STEPS.includes(step)) throw new Error(`unknown step: ${step}`);
+  const s = load(workDir);
+  for (const x of STEPS.slice(STEPS.indexOf(step))) s.steps[x] = 'pending';
+  s.waitingFor = null;
+  s.current = step;
+  return writeState(workDir, s);
+}
+
 // Called when a run resumes: a clear-suggestion has done its job once the
 // owner is back, so it is dropped; real questions/approvals stay pending.
 export function resumeState(workDir) {
@@ -71,8 +97,15 @@ export function resumeState(workDir) {
 
 // fast: the owner chose the short path for a small ticket; auto: autopilot (product-owner answers).
 const FLAGS = ['hasUI', 'architect', 'fast', 'auto'];
+const CHOICES = { mode: ['interactive', 'auto'], testMode: ['run', 'review'], ticketSystem: ['gitlab', 'github', 'manual'] };
 
 export function setFlag(workDir, flag, value) {
+  if (CHOICES[flag]) {
+    if (!CHOICES[flag].includes(value)) throw new Error(`bad value for ${flag}: ${value}`);
+    const c = load(workDir);
+    c.flags[flag] = value;
+    return writeState(workDir, c);
+  }
   if (!FLAGS.includes(flag)) throw new Error(`unknown flag: ${flag}`);
   const s = load(workDir);
   s.flags[flag] = value === true || value === 'true' ? true : value === false || value === 'false' ? false : null;

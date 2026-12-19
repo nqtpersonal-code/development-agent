@@ -4,7 +4,7 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { getDataDir, ensureDataDir, loadConfig, projectConfig } from './lib/config.mjs';
-import { STEPS, newState, readState, writeState, setStep, setWaiting, setFlag, resumeState } from './lib/state.mjs';
+import { STEPS, newState, readState, writeState, setStep, setWaiting, setFlag, resumeState, reopenFrom } from './lib/state.mjs';
 import { scanLeaks, projectNamesFrom, fixtureNames } from './lib/leaks.mjs';
 import { walkFiles, readText, rel } from './lib/files.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -121,7 +121,7 @@ const commands = {
   },
   state(args) {
     const workDir = args._[0];
-    if (!workDir) throw new Error('usage: state <workDir> [--init project ticket] [--resume] [--set step=status] [--wait kind text] [--clear-wait]');
+    if (!workDir) throw new Error('usage: state <workDir> [--init project ticket] [--resume] [--set step=status] [--flag name=value] [--reopen step] [--wait kind text] [--clear-wait]');
     if (args.init) writeState(workDir, newState(args.init, args._[1] ?? ''));
     if (args.resume) resumeState(workDir);
     const before = readState(workDir)?.current;
@@ -135,6 +135,7 @@ const commands = {
       const [flag, value] = String(pair).split('=');
       setFlag(workDir, flag, value);
     }
+    if (args.reopen) reopenFrom(workDir, String(args.reopen));
     if (args.wait) setWaiting(workDir, { kind: args.wait, text: args._.slice(1).join(' ') });
     if (args['clear-wait']) setWaiting(workDir, null);
     const s = readState(workDir);
@@ -471,6 +472,8 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const flags = readState(work).flags ?? {};
     console.log(`mode: ${auto ? `autopilot — the product-owner agent answers for the owner; red lines stop the run; cost cap $${cfg.autopilot.maxCostUsd}` : 'with the owner'}${flags.fast ? '; fast path (small ticket)' : ''}`);
     console.log(`design bias: ${cfg.designBias}${{ ask: ' (new code gets a seam for growth; the owner decides the structure choices that matter; existing logic stays untouched)', extensible: ' (new code gets a seam for growth; existing logic stays untouched)', minimal: ' (smallest change only)' }[cfg.designBias]}`);
+    console.log(`choices: ${flags.mode && flags.testMode && flags.ticketSystem ? `${flags.mode} · ${flags.testMode} · ${flags.ticketSystem}` : 'missing'}`);
+    console.log(`converge rounds: ${cfg.project?.converge?.maxRounds ?? 3}`);
     console.log(runtimeLine);
     console.log(`project.md: ${existsSync(join(dataDir, 'projects', project, 'project.md')) ? 'present' : 'missing (setup will detect it)'}`);
     console.log(`step: ${s.current} (${done}/${STEPS.length} done); waiting: ${s.waitingFor ? `${s.waitingFor.kind}: ${s.waitingFor.text}` : 'nothing'}`);
