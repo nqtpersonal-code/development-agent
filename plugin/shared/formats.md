@@ -126,6 +126,7 @@ under the headings is in the owner's language. An empty section says "none".
 | `ticket-brief.md` | ba (`MODE=brief`, from ba/screens/trace/risk + owner answers); Owner answers added by `nqt.mjs answer` | see below |
 | `test-scenarios.md` | qa (`design`, and `update` for changed spec or plan); locked by hash after approval | per scenario: id (TCn / Xn / Rn / Pn = reproduction of a bug, run before the fix), steps in user language with real data, expected result, **Verify by** (`code` / `api` / `browser`) with one-line reason; TCs that cannot be verified; count per method. With `testMode=review` every scenario is `code`, and `P…`/`R…` are reasoning on the code |
 | `spec-check.md` | spec-checker | `Verdict: complete`, or questions in the Owner questions format (ids `Q<n>`, logged as `spec-check-Q<n>`) with evidence |
+| `corrections.md` | orchestrator | the owner's corrections given at an approval (brief, spec, screens), appended, never rewritten: one entry per approval — `- <date> · <approval log id> · <the owner's words, verbatim>`; every `ba MODE=brief` reads it (`CORRECTIONS_FILE`) and keeps each correction in the brief |
 | `questions.md` | orchestrator | free Q&A log: question, answer (natural language + links), proposed brief changes and owner decision |
 | `architecture.md` | architect | Technical part: DB/migration changes, legacy data handling, API, flow, reuse, risks. Owner part: business-impacting decisions as questions |
 | `spec.md` | superpowers:brainstorming | design spec |

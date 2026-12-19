@@ -11,6 +11,8 @@ Order: setup → analysis → screens → risk → brief → architect → check
 
 **Approval checkpoint**: interactive → the question tool, owner answers; autopilot → `nqt:product-owner` with `ASK=<the approval>`. Either way logged with `ask --id approval-next` (a new checkpoint; use the id it prints) and recorded with `answer`. Interactive order: `ask`, then `S --wait approval "<id>: <what>"` (or `--wait question "<id>, <id>: …"`), then the question tool, then `S --clear-wait --answer "…" --by owner`. A question already waiting after a `/clear` is re-asked with the id(s) the wait text starts with, never with `*-next`.
 
+**Owner corrections** (given at an approval, in the owner's words): besides the approval's `answer`, append them to `WORK/corrections.md` — `- <date> · <approval log id> · <the words, verbatim>`, never rewriting earlier entries. **Every** `nqt:ba` `MODE=brief` dispatch, wherever it happens (brief, checklist clarify, converge, feedback), passes `CORRECTIONS_FILE=WORK/corrections.md` when the file exists, so no later rewrite drops a correction.
+
 Run each `check-work` at its own step, as written below: it compares the work files with the code *as it is then* (evidence links, places found by the scripts), and the code changes at implement.
 
 ## setup
@@ -48,7 +50,7 @@ Goal: `DATA/projects/<p>/tracer/adapter.json` + `tests.json` that pass.
 Run only when ba.md says **screen design needed: yes** — a new screen, a new or moved section, a changed flow between screens, or a layout change. A text, a message, one field or a behaviour change on an existing screen does **not** need it → `S --set screens=skipped` (the test rounds and review still cover those).
 1. Dispatch `nqt:screen-designer` (`MOCKUP=no`). `need-owner-confirm: ui.md` → show a plain summary of the project's look and model screens; confirm or correct (approval).
 2. **Checkpoint 2** — the screen flow and each screen in words; approval. Ask whether they want a clickable mockup; yes → re-dispatch with `MOCKUP=yes` and open `WORK/mockup/index.html`. Questions in `screens.md` → `ask --from "WORK/screens.md"` (ids `screens-Q<n>`).
-3. Collect all remarks of a round (recorded as the approval's answer), then re-dispatch once with them. `S --set screens=done`.
+3. Collect all remarks of a round (recorded as the approval's answer; a remark that changes what the brief says is also appended to `WORK/corrections.md`), then re-dispatch once with them. `S --set screens=done`.
 If scope changes later so that screens are now needed, run this step then — once, with all changes together.
 
 ## risk
@@ -62,9 +64,9 @@ Run only when a change point touches a code smell (diverging copies, a must-patc
 
 ## brief
 
-1. Dispatch `nqt:ba` with `MODE=brief`. It writes `WORK/ticket-brief.md` from ba.md, screens.md, impact.md, risk.md and the owner answers, with the Change points table and Fix mode.
+1. Dispatch `nqt:ba` with `MODE=brief` (and `CORRECTIONS_FILE=WORK/corrections.md` when it exists — every `MODE=brief` dispatch does). It writes `WORK/ticket-brief.md` from ba.md, screens.md, impact.md, risk.md and the owner answers, with the Change points table and Fix mode.
    Then `N check-work "WORK" --step brief --root "PROJECT_ROOT"` — problems → re-dispatch the same agent once with the problem list; still problems → tell the owner what is missing.
-2. **Checkpoint 3** — show its returned summary and criteria; approval. Open questions must be empty (any → ask them, record with `answer`, re-dispatch). Corrections → record them as the approval's answer (log only) and re-dispatch `nqt:ba` `MODE=brief` once with `CORRECTIONS=<the owner's words, verbatim>`.
+2. **Checkpoint 3** — show its returned summary and criteria; approval. Open questions must be empty (any → ask them, record with `answer`, re-dispatch). Corrections → record them as the approval's answer, append them to `WORK/corrections.md` (`- <date> · <approval log id> · <the words, verbatim>`) and re-dispatch `nqt:ba` `MODE=brief` once.
 3. `S --set brief=done`.
 
 ## architect
@@ -76,8 +78,8 @@ Run only when a change point touches a code smell (diverging copies, a must-patc
 
 The spec is checked by someone other than the one who wrote it, before tests and code are built on it.
 1. Dispatch `nqt:spec-checker` with `ROUND=1`. Then `N check-work "WORK" --step checklist`.
-2. `Verdict: questions (<n>)` → **clarify**: `N ask "WORK" --from "WORK/spec-check.md" --q Q1,… --step checklist` (ids `spec-check-Q<n>`), ask them (drop facts first, as in analysis), record the answers, dispatch `nqt:ba` `MODE=brief` to update the brief, then `N check-work "WORK" --step brief --root "PROJECT_ROOT"`, then `nqt:spec-checker` with `ROUND=2`, `CHANGED=<the sections the brief changed>` and the instruction to number new questions after round 1's last. **At most 2 rounds**; questions left after round 2 → one question (approval): go on with what is open recorded in the brief, or stop (autopilot: the product-owner decides, logged).
-3. `Verdict: complete` → approval checkpoint **"Is the spec ready to build on?"** (show the brief's criteria in user words and what the check covered). Corrections → record them as the approval's answer, `nqt:ba` `MODE=brief` with `CORRECTIONS=<the owner's words, verbatim>`, re-check once.
+2. `Verdict: questions (<n>)` → **clarify**: `N ask "WORK" --from "WORK/spec-check.md" --q Q1,… --step checklist` (ids `spec-check-Q<n>`), ask them (drop facts first, as in analysis), record the answers, dispatch `nqt:ba` `MODE=brief` (with `CORRECTIONS_FILE` when it exists) to update the brief, then `N check-work "WORK" --step brief --root "PROJECT_ROOT"`, then `nqt:spec-checker` with `ROUND=2`, `CHANGED=<the sections the brief changed>` and the instruction to number new questions after round 1's last. **At most 2 rounds**; questions left after round 2 → one question (approval): go on with what is open recorded in the brief, or stop (autopilot: the product-owner decides, logged).
+3. `Verdict: complete` → approval checkpoint **"Is the spec ready to build on?"** (show the brief's criteria in user words and what the check covered). Corrections → record them as the approval's answer, append them to `WORK/corrections.md`, `nqt:ba` `MODE=brief`, re-check once.
 4. `N check-work "WORK" --step checklist`, then `S --set checklist=done`.
 
 ## test-design
@@ -118,7 +120,7 @@ Each round `k` (from 1):
 4. Failures → triage each from qc's proposal (TC says · code does `file:line` · scenario expects); **you decide**, and tell the owner the triage in a few lines:
    - **dev** (code differs from the brief) → `nqt:dev` `MODE=fix` with the list → `nqt:reviewer` on the fix only.
    - **qa** (scenario differs from the brief) → `nqt:qa` `MODE=update` with `CASES=<those>` → approval (owner; autopilot: product-owner) → `N lock-tests "WORK"`. A scenario is never changed without approval, so it is never loosened to pass.
-   - **unclear** (both readings are fair) → ask (logged) → record the answer in the brief (`answer`; `nqt:ba` `MODE=brief` when a criterion changes) → fix the wrong side as above.
+   - **unclear** (both readings are fair) → ask (logged) → record the answer in the brief (`answer`; `nqt:ba` `MODE=brief` with `CORRECTIONS_FILE` when a criterion changes) → fix the wrong side as above.
    `qc` never fixes code or scenarios itself. Then round `k+1`: **all** locked scenarios again, to catch regressions.
 5. Round limit reached and still failing → interactive: ask (logged) `2 more rounds (Recommended)` · `Stop and report what does not match`; autopilot: stop the rounds, the unmatched part goes first in the final report. Stopping → `S --set converge=done` and go on to the report.
 
@@ -134,7 +136,7 @@ Each round `k` (from 1):
 
 Only when the owner (or, in autopilot, the product-owner agent) chose the short path and `state` has `fast=true`. After analysis:
 1. `S --set screens=skipped --set risk=skipped` (a smell that still needs a quick question is asked with the brief's questions).
-2. **brief** as usual (`nqt:ba` `MODE=brief`, `check-work --step brief`, approval).
+2. **brief** as usual (`nqt:ba` `MODE=brief` with `CORRECTIONS_FILE` when it exists, `check-work --step brief`, approval).
 3. `S --set architect=skipped --set checklist=skipped`.
 4. **test-design**: `nqt:qa` `MODE=design` with `SHORT=yes` and `TEST_MODE` — one scenario per criterion, `P…` for a bug, no browser scenario unless a screen changes; `check-work --step test-design`; **approval and `lock-tests` as usual** (converge needs the lock).
 5. `S --set free-qa=skipped --set design=skipped`.

@@ -17,7 +17,7 @@ const doneCount = (s) => STEPS.filter((x) => ['done', 'skipped'].includes(s.step
 export function sessionPrompt({ ticket, project, feedback }) {
   return [
     `Invoke the Skill tool with skill "nqt:task-assistant" and args "${project ? `${project} ` : ''}${ticket} --auto", then follow it.`,
-    ...(feedback ? [`Feedback round: read "${feedback}" first and fix only what it asks (the lead's sorting is in it).`] : []),
+    ...(feedback ? [`Feedback round: read "${feedback}" first and fix only what it asks (the lead's sorting is in it); items ticked [x] are already done: skip them.`] : []),
     'This is an unattended autopilot session: nobody will answer here. The product-owner agent answers for the owner.',
     'Red lines are decided by the product-owner agent and marked [RED LINE]; do not stop for them.',
     'At a /clear boundary, end the session: the runner starts a fresh one. Never push, open a pull or merge request, or merge.',

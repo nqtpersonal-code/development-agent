@@ -58,7 +58,7 @@ export function stepGuide(pluginRoot, step) {
 // The work files each agent reads or writes: its brief carries only those rows of
 // the work-files table (every agent pays for every line of its brief on every turn).
 export const AGENT_FILES = {
-  ba: ['ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'ticket-brief.md', 'questionnaire.md'],
+  ba: ['ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'ticket-brief.md', 'corrections.md', 'questionnaire.md'],
   'code-tracer': ['ticket.md', 'trace/impact.json', 'trace/related.json', 'trace/impact-<branch>.md', 'trace/adapter-draft.json', 'trace/impact.md', 'trace/recheck-<n>.md'],
   'screen-designer': ['ba.md', 'trace/impact.md', 'screens.md', 'mockup/index.html'],
   architect: ['trace/impact.md', 'trace/related.json', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md'],

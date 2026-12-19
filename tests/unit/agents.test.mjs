@@ -96,3 +96,14 @@ test('brief-for qc and spec-checker print their work-file rows; qa no longer run
   assert.doesNotMatch(agentBrief(plugin, 'product-owner'), /owner-decides/);
   assert.doesNotMatch(read('agents/ui-checker.md'), /section appended/);
 });
+
+test('owner corrections are kept durably: corrections.md row for ba, ba keeps earlier decisions, flow passes the file', () => {
+  assert.match(agentBrief(plugin, 'ba'), /`corrections\.md`/);
+  const ba = read('agents/ba.md');
+  assert.match(ba, /CORRECTIONS_FILE/);
+  assert.match(ba, /[Kk]eep every decision already in `WORK\/ticket-brief\.md`/);
+  const flow = read('skills/task-assistant/references/flow.md');
+  assert.match(flow, /WORK\/corrections\.md/);
+  assert.doesNotMatch(flow, /CORRECTIONS=/);
+  assert.match(flow, /CORRECTIONS_FILE/);
+});

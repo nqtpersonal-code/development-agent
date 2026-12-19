@@ -110,7 +110,7 @@ const DEFAULT_RED_LINES = [
   'personal data leaving the system or being kept longer',
   'the ticket contradicts itself, or two readings give two different features',
 ];
-// Autopilot: the product-owner agent answers for the owner, except on red lines;
+// Autopilot: the product-owner agent answers for the owner, red lines included (tagged [RED LINE]);
 // a run stops when its cost passes maxCostUsd.
 const asAutopilot = (v) => {
   const a = asMap(v);

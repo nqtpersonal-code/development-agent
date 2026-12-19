@@ -83,5 +83,5 @@ test('the prompt names the red-line rule, and a feedback round adds its line', (
   assert.ok(plain.includes('Red lines are decided by the product-owner agent and marked [RED LINE]; do not stop for them.'));
   assert.ok(!plain.includes('Feedback round'));
   const fb = sessionPrompt({ ticket: '7', project: 'shop', feedback: 'C:/w/feedback.md' });
-  assert.ok(fb.includes("Feedback round: read \"C:/w/feedback.md\" first and fix only what it asks (the lead's sorting is in it)."));
+  assert.ok(fb.includes("Feedback round: read \"C:/w/feedback.md\" first and fix only what it asks (the lead's sorting is in it); items ticked [x] are already done: skip them."));
 });
