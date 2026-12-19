@@ -206,7 +206,7 @@ Sau khi `summary/` dựng xong, ở phiên chính:
     ticket mới; owner chọn làm tiếp trong ticket này thì quay lại bước brief.
   - Lead nói ngắn cách xếp loại trước khi chạy. Vòng sửa chạy **theo chế độ đã
     chọn**: tự động → khởi động runner với `--feedback <file>`, runner chỉ chạy
-    các bước sửa (state ghi bước `fix-<n>` để runner đếm tiến độ đúng).
+    các bước sửa (lead dùng `state --reopen <bước>` đặt lại bước đó và các bước sau về pending, nên runner đếm tiến độ đúng).
   *(Quyết định của Claude: chạy lại cả plan và implement mỗi vòng sẽ tốn và làm
   lại các commit đã có.)*
 - Không giới hạn số vòng. Mỗi vòng thêm một mục `F<n>` và một mục trong
