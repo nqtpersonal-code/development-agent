@@ -35,12 +35,12 @@ test('buildSummary copies images, rewrites links, writes the index', () => {
   assert.deepEqual(r.missing, ['../qa/gone.png']);
   assert.equal(r.copied.length, 2);
   const imgs = readdirSync(join(work, 'summary/img')).sort();
-  assert.deepEqual(imgs, ['a-375.png', 'b-375.png']);
+  assert.deepEqual(imgs, ['qa-b-375.png', 'ui-a-375.png']);
   const t = readFileSync(join(work, 'summary/test-results.md'), 'utf8');
-  assert.match(t, /\(img\/a-375\.png\)/);
-  assert.match(t, /\(img\/b-375\.png\)/);
+  assert.match(t, /\(img\/ui-a-375\.png\)/);
+  assert.match(t, /\(img\/qa-b-375\.png\)/);
   assert.match(t, /\(\.\.\/qa\/gone\.png\)/);
-  assert.equal(readFileSync(join(work, 'summary/img/b-375.png'), 'utf8'), 'BBB');
+  assert.equal(readFileSync(join(work, 'summary/img/qa-b-375.png'), 'utf8'), 'BBB');
   assert.equal(t.split('nqt:ui:start').length, 2);
   assert.match(t, /text-clipped/);
   assert.doesNotMatch(t, /\nold\n/);
@@ -79,4 +79,20 @@ test('CLI summary prints counts and missing paths', () => {
   const r = spawnSync(process.execPath, [new URL('../../plugin/scripts/nqt.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'summary', work], { encoding: 'utf8' });
   assert.match(r.stdout, /summary: 2 image\(s\) copied, 1 missing/);
   assert.match(r.stdout, /\.\.\/qa\/gone\.png/);
+});
+
+test('same parent folder and file name in different trees get distinct names', () => {
+  const w = tmp();
+  put(join(w, 'ticket.md'), '# T\n');
+  put(join(w, 'ui/tc2/375.png'), 'UI');
+  put(join(w, 'qa/tc2/375.png'), 'QA');
+  put(join(w, 'summary/test-results.md'), '![a](../ui/tc2/375.png)\n![b](../qa/tc2/375.png)\n');
+  const r = buildSummary(w);
+  assert.equal(r.copied.length, 2);
+  const t = readFileSync(join(w, 'summary/test-results.md'), 'utf8');
+  assert.match(t, /\(img\/ui-tc2-375\.png\)/);
+  assert.match(t, /\(img\/qa-tc2-375\.png\)/);
+  assert.equal(readFileSync(join(w, 'summary/img/ui-tc2-375.png'), 'utf8'), 'UI');
+  assert.equal(readFileSync(join(w, 'summary/img/qa-tc2-375.png'), 'utf8'), 'QA');
+  assert.equal(existsSync(join(w, 'summary/.img-sources.json')), false);
 });

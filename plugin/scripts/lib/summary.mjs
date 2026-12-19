@@ -52,22 +52,11 @@ export function buildSummary(work) {
     const sources = new Set([...targets.values()].filter((p) => existsSync(p)));
     const count = new Map();
     for (const p of sources) count.set(basename(p), (count.get(basename(p)) ?? 0) + 1);
-    // Names chosen earlier are kept, so a second run never renames an image.
-    const mapFile = join(sumDir, '.img-sources.json');
-    const prior = readJson(mapFile, {});
+    // The name comes from the path under WORK, so it is unique and the same on every run.
     const names = new Map(); // abs -> name
-    for (const p of [...sources].sort()) {
-      const key = slash(relative(sumDir, p));
-      if (prior[key]) { names.set(p, prior[key]); continue; }
-      const own = basename(p);
-      const name = count.get(own) > 1 || existsSync(join(imgDir, own)) && readFileSync(join(imgDir, own)).compare(readFileSync(p)) !== 0
-        ? `${basename(dirname(p))}-${own}` : own;
-      names.set(p, name);
-      prior[key] = name;
-    }
-    if (names.size) {
-      mkdirSync(imgDir, { recursive: true });
-      writeFileSync(mapFile, JSON.stringify(prior, null, 2), 'utf8');
+    for (const p of sources) {
+      const parts = slash(relative(work, p)).split('/').filter((x) => x && x !== '.' && x !== '..');
+      names.set(p, parts.join('-'));
     }
     for (const [p, name] of names) {
       mkdirSync(imgDir, { recursive: true });
