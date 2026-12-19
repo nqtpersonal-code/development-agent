@@ -2,8 +2,12 @@ import { existsSync, mkdirSync, readFileSync, appendFileSync, readdirSync, cpSyn
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
+const LLM_ENV = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'DEEPSEEK_API_KEY', 'KIMI_API_KEY', 'MOONSHOT_API_KEY', 'OPENAI_BASE_URL', 'ANTHROPIC_BASE_URL'];
+
 // Optional bridge to Graphify (third-party, installed separately by the owner).
 // The plugin never depends on it: every caller falls back to name search.
+
+export const GRAPHIFY_INSTALL = 'pip install graphifyy==0.9.131'; // PyPI name has two y; the command is still 'graphify'
 
 export function graphifyAvailable() {
   return spawnSync('graphify --version', { shell: true, encoding: 'utf8' }).status === 0;
@@ -13,8 +17,11 @@ export function graphifyAvailable() {
 // Graphify writes graphify-out/ in the project; it is moved to outDir and the
 // folder name is added to .git/info/exclude (never .gitignore).
 export function buildGraph(projectRoot, outDir) {
-  if (!graphifyAvailable()) return { ok: false, outDir, note: 'graphify not installed' };
-  const r = spawnSync('graphify .', { shell: true, cwd: projectRoot, encoding: 'utf8', stdio: 'pipe' });
+  if (!graphifyAvailable()) return { ok: false, outDir, note: `graphify not installed - install it with: ${GRAPHIFY_INSTALL}` };
+  // `update --no-cluster` is the code-only build: no LLM, no network. Keys are still stripped so nothing can be sent out.
+  const env = { ...process.env };
+  for (const k of LLM_ENV) delete env[k];
+  const r = spawnSync('graphify update . --no-cluster', { shell: true, cwd: projectRoot, encoding: 'utf8', stdio: 'pipe', env });
   const produced = join(projectRoot, 'graphify-out');
   if (r.status !== 0 || !existsSync(produced)) return { ok: false, outDir, note: `graphify failed: ${(r.stderr || '').slice(0, 200)}` };
   mkdirSync(outDir, { recursive: true });
@@ -28,21 +35,50 @@ export function buildGraph(projectRoot, outDir) {
   return { ok: true, outDir, note: 'graph built' };
 }
 
-// Reads a node-link graph.json and returns symbols that call `symbol`.
-// Format assumed (networkx node-link style); verify against a real Graphify run.
-export function callersFromGraph(outDir, symbol) {
+function loadGraph(outDir) {
   const f = join(outDir, 'graph.json');
-  if (!existsSync(f)) return [];
-  const g = JSON.parse(readFileSync(f, 'utf8'));
-  const nodes = new Map((g.nodes ?? []).map((n) => [n.id, n]));
-  const label = (n) => n?.label ?? n?.name ?? n?.id;
-  const fileOf = (n) => n?.source_file ?? n?.file ?? n?.path ?? '';
-  const target = [...nodes.values()].find((n) => label(n) === symbol);
-  if (!target) return [];
-  return (g.links ?? g.edges ?? [])
-    .filter((e) => (e.target === target.id) && /call/i.test(e.relation ?? e.type ?? 'calls'))
-    .map((e) => nodes.get(e.source))
-    .filter(Boolean)
-    .map((n) => ({ file: fileOf(n), symbol: label(n) }));
+  if (!existsSync(f)) return null;
+  try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; }
 }
 
+// Real format (graphify 0.9.131, `update . --no-cluster`): networkx node-link,
+// { nodes: [{ id, label, source_file, source_location: "L9" }], links: [{ source, target, relation }] }.
+// Method labels are bare ('.invoice()' in TypeScript, 'Class.Method()' in C#); the owning
+// class is the source of a relation 'method' edge. source_file is relative to the scan root.
+const bare = (n) => String(n?.label ?? n?.id ?? '').replace(/\(\)$/, '').replace(/^\./, '');
+
+// Returns symbols that call `symbol` ('Class.method', or a bare name for every definition of it).
+export function callersFromGraph(outDir, symbol) {
+  const g = loadGraph(outDir);
+  if (!g) return [];
+  const links = g.links ?? g.edges ?? [];
+  const nodes = new Map((g.nodes ?? []).map((n) => [n.id, n]));
+  const classOf = new Map();
+  for (const e of links) if (e.relation === 'method' && nodes.has(e.source)) classOf.set(e.target, nodes.get(e.source));
+  const qualified = (n) => (classOf.has(n.id) ? `${bare(classOf.get(n.id))}.${bare(n)}` : bare(n));
+  const targets = new Set([...nodes.values()].filter((n) => qualified(n) === symbol || bare(n) === symbol).map((n) => n.id));
+  const seen = new Set();
+  const out = [];
+  for (const e of links) {
+    if (e.relation !== 'calls' || !targets.has(e.target) || !nodes.has(e.source)) continue;
+    const n = nodes.get(e.source);
+    const r = { file: n.source_file ?? '', symbol: qualified(n) };
+    const k = `${r.file}|${r.symbol}`;
+    if (!seen.has(k)) { seen.add(k); out.push(r); }
+  }
+  return out;
+}
+
+// Project files that `file` imports (path relative to the scan root); packages are left out.
+export function importsFromGraph(outDir, file) {
+  const g = loadGraph(outDir);
+  if (!g) return [];
+  const nodes = new Map((g.nodes ?? []).map((n) => [n.id, n]));
+  const out = [];
+  for (const e of g.links ?? g.edges ?? []) {
+    if (e.relation !== 'imports_from' || e.source_file !== file || String(e.target).startsWith('ref_')) continue;
+    const t = nodes.get(e.target)?.source_file;
+    if (t && t !== file && !out.includes(t)) out.push(t);
+  }
+  return out;
+}

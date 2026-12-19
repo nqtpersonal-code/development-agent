@@ -1,0 +1,354 @@
+{
+ "input_tokens": 0,
+ "output_tokens": 0,
+ "nodes": [
+  {
+   "id": "ref_nestjs_common",
+   "label": "@nestjs/common",
+   "file_type": "concept",
+   "source_file": "package.json",
+   "source_location": "L11",
+   "_origin": "ast"
+  },
+  {
+   "id": "src_fees_fees_controller",
+   "label": "fees.controller.ts",
+   "file_type": "code",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L1",
+   "_origin": "ast"
+  },
+  {
+   "id": "src_fees_fees_controller_feescontroller",
+   "label": "FeesController",
+   "file_type": "code",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L5",
+   "metadata": {
+    "type_path": "FeesController"
+   },
+   "_callable": true,
+   "_callable_class": true,
+   "_ts_fields": {
+    "fees": "FeesService"
+   },
+   "_origin": "ast"
+  },
+  {
+   "id": "src_fees_fees_controller_feescontroller_constructor",
+   "label": ".constructor()",
+   "file_type": "code",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L6",
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_fees_fees_controller_feescontroller_invoice",
+   "label": ".invoice()",
+   "file_type": "code",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L9",
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_fees_fees_service",
+   "label": "fees.service.ts",
+   "file_type": "code",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L1",
+   "_origin": "ast"
+  },
+  {
+   "id": "src_fees_fees_service_feesservice",
+   "label": "FeesService",
+   "file_type": "code",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L5",
+   "metadata": {
+    "type_path": "FeesService"
+   },
+   "_callable": true,
+   "_callable_class": true,
+   "_ts_fields": {
+    "prisma": "PrismaService"
+   },
+   "_origin": "ast"
+  },
+  {
+   "id": "src_fees_fees_service_feesservice_constructor",
+   "label": ".constructor()",
+   "file_type": "code",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L6",
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_fees_fees_service_feesservice_total",
+   "label": ".total()",
+   "file_type": "code",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L9",
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_fees_fees_service_feesservice_invoice",
+   "label": ".invoice()",
+   "file_type": "code",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L14",
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_prisma_prisma_service",
+   "label": "prisma.service.ts",
+   "file_type": "code",
+   "source_file": "src/prisma/prisma.service.ts",
+   "source_location": "L1",
+   "_origin": "ast"
+  },
+  {
+   "id": "src_prisma_prisma_service_prismaservice",
+   "label": "PrismaService",
+   "file_type": "code",
+   "source_file": "src/prisma/prisma.service.ts",
+   "source_location": "L5",
+   "metadata": {
+    "type_path": "PrismaService"
+   },
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_prisma_prisma_service_prismaservice_onmoduleinit",
+   "label": ".onModuleInit()",
+   "file_type": "code",
+   "source_file": "src/prisma/prisma.service.ts",
+   "source_location": "L6",
+   "_callable": true,
+   "_origin": "ast"
+  }
+ ],
+ "links": [
+  {
+   "source": "src_fees_fees_controller",
+   "target": "ref_nestjs_common",
+   "relation": "imports_from",
+   "context": "import",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L1",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_controller",
+   "target": "src_fees_fees_service",
+   "relation": "imports_from",
+   "context": "import",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L2",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_controller",
+   "target": "src_fees_fees_service_feesservice",
+   "relation": "imports",
+   "context": "import",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L2",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_controller",
+   "target": "src_fees_fees_controller_feescontroller",
+   "relation": "contains",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L5",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_controller_feescontroller",
+   "target": "src_fees_fees_controller_feescontroller_constructor",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L6",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_controller_feescontroller",
+   "target": "src_fees_fees_controller_feescontroller_invoice",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L9",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_service",
+   "target": "ref_nestjs_common",
+   "relation": "imports_from",
+   "context": "import",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L1",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_service",
+   "target": "src_prisma_prisma_service",
+   "relation": "imports_from",
+   "context": "import",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L2",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_service",
+   "target": "src_prisma_prisma_service_prismaservice",
+   "relation": "imports",
+   "context": "import",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L2",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_service",
+   "target": "src_fees_fees_service_feesservice",
+   "relation": "contains",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L5",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_service_feesservice",
+   "target": "src_fees_fees_service_feesservice_constructor",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L6",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_service_feesservice",
+   "target": "src_fees_fees_service_feesservice_total",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L9",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_service_feesservice",
+   "target": "src_fees_fees_service_feesservice_invoice",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L14",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_service_feesservice_invoice",
+   "target": "src_fees_fees_service_feesservice_total",
+   "relation": "calls",
+   "context": "call",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L20",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_prisma_prisma_service",
+   "target": "ref_nestjs_common",
+   "relation": "imports_from",
+   "context": "import",
+   "confidence": "EXTRACTED",
+   "source_file": "src/prisma/prisma.service.ts",
+   "source_location": "L1",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_prisma_prisma_service",
+   "target": "src_prisma_prisma_service_prismaservice",
+   "relation": "contains",
+   "confidence": "EXTRACTED",
+   "source_file": "src/prisma/prisma.service.ts",
+   "source_location": "L5",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_prisma_prisma_service_prismaservice",
+   "target": "src_prisma_prisma_service_prismaservice_onmoduleinit",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/prisma/prisma.service.ts",
+   "source_location": "L6",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_controller_feescontroller_constructor",
+   "target": "src_fees_fees_service_feesservice",
+   "relation": "references",
+   "context": "parameter_type",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L6",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_service_feesservice_constructor",
+   "target": "src_prisma_prisma_service_prismaservice",
+   "relation": "references",
+   "context": "parameter_type",
+   "confidence": "EXTRACTED",
+   "source_file": "src/fees/fees.service.ts",
+   "source_location": "L6",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_fees_fees_controller_feescontroller_invoice",
+   "target": "src_fees_fees_service_feesservice_invoice",
+   "relation": "calls",
+   "context": "call",
+   "confidence": "INFERRED",
+   "confidence_score": 0.85,
+   "source_file": "src/fees/fees.controller.ts",
+   "source_location": "L10",
+   "weight": 1,
+   "_origin": "ast"
+  }
+ ],
+ "hyperedges": [],
+ "directed": false,
+ "multigraph": false
+}
