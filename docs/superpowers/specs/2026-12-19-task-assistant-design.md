@@ -15,7 +15,11 @@ Cùng lúc, owner muốn:
 - một **thư mục tổng kết** để xem lại sau khi xong: toàn bộ hỏi đáp, không sót
   câu nào, và kết quả test dễ đọc có ảnh nhúng;
 - được hỏi "đạt chưa" ở cuối, và dán nhận xét để làm lại;
-- tách vai **QA** (soạn test case) và **QC** (chạy test, báo cáo).
+- tách vai **QA** (soạn test case) và **QC** (chạy test, báo cáo);
+- flow đi theo khung tham khảo của owner: specify → clarify → plan (người
+  duyệt) → checklist (soát spec, người duyệt, thiếu thì quay lại clarify) → task
+  → analyze → test (người duyệt rồi khóa) → implement → converge (so code với
+  spec, lặp tới khi khớp). Owner: "làm hết".
 
 ## 2. Mục tiêu, không phải mục tiêu, phản mục tiêu
 
@@ -30,10 +34,10 @@ Cùng lúc, owner muốn:
   `test-results.md` có ảnh nhúng.
 - Vòng "đạt chưa → làm lại" sau báo cáo.
 - Agent `qc` mới; `qa` chỉ còn soạn test case.
+- Flow mới theo khung tham khảo (mục 5.6): duyệt plan, bước checklist với agent
+  `spec-checker` mới, duyệt và khóa kịch bản test, bước converge thay bước qa.
 
 **Không làm trong đợt này**
-- Đổi flow theo khung tham khảo của owner (viết test và khóa lại trước khi code,
-  vòng converge so code với spec). Thiết kế riêng sau.
 - Hệ thống ticket ngoài GitLab/GitHub có công cụ đọc tự động (Jira, Azure
   DevOps…): đợt này đi qua tùy chọn "khác" (dán nội dung hoặc file).
 - Đổi các agent khác ngoài những chỗ nêu ở mục 8.
@@ -189,11 +193,13 @@ Sau khi `summary/` dựng xong, ở phiên chính:
   `WORK/feedback-<n>.md`. **Lead ở phiên chính** (owner đang ngồi đó, ở cả hai
   chế độ) xếp loại từng ý trong nhận xét và **sửa có mục tiêu**, không chạy lại
   cả flow:
-  - **Code sai** → `nqt:dev` (chế độ fix, đã có) với nhận xét → review → kiểm
-    thử lại (`qc`, và `ui-checker` nếu cần).
-  - **Test sai hoặc thiếu** → `qa` sửa đúng các case liên quan → `qc` chạy lại.
+  - **Code sai** → `nqt:dev` (chế độ fix, đã có) với nhận xét → review →
+    **converge** (5.6).
+  - **Test sai hoặc thiếu** → `qa` sửa đúng các case liên quan → duyệt +
+    `lock-tests` lại → converge.
   - **Đổi yêu cầu nhỏ** → cập nhật `ticket-brief.md` (Owner answers, có log) →
-    dev fix → review → kiểm thử lại.
+    `qa` cập nhật case liên quan + duyệt + khóa lại → dev fix → review →
+    converge.
   - **Đổi yêu cầu lớn** (màn hình mới, đổi cách lưu dữ liệu) → đề xuất tách thành
     ticket mới; owner chọn làm tiếp trong ticket này thì quay lại bước brief.
   - Lead nói ngắn cách xếp loại trước khi chạy. Vòng sửa chạy **theo chế độ đã
@@ -220,6 +226,95 @@ Sau khi `summary/` dựng xong, ở phiên chính:
     `testMode=review`.
   *(Quyết định của Claude.)*
 
+### 5.6 Flow theo khung tham khảo
+
+Thứ tự bước mới (thay cho thứ tự cũ):
+
+```
+setup → analysis → screens → risk → brief → architect → checklist → test-design
+→ free-qa → design → plan → plan-check → implement → review → converge → report → done
+```
+
+| Khung | Bước | Ai làm | Người duyệt (tương tác: owner · tự động: product-owner) |
+|---|---|---|---|
+| specify | analysis + brief | `code-tracer`, `ba` | duyệt brief (đã có) |
+| clarify | analysis + brief | lead hỏi | trả lời câu hỏi (đã có) |
+| plan | architect | `architect` | quyết các điểm nghiệp vụ (đã có) |
+| **checklist** | **checklist** (mới) | `spec-checker` (mới) | **duyệt kết quả soát** |
+| test | **test-design** (dời sau checklist) | `qa` | **duyệt rồi khóa** (mới) |
+| task | plan | `superpowers:writing-plans` | — |
+| analyze | plan-check | script + `plan-checker` | **duyệt plan** (mới) |
+| implement | implement + review | `dev`, `reviewer` | — |
+| **converge** | **converge** (mới, thay bước qa) | `qc` ∥ `ui-checker`, `dev` sửa | — |
+
+*Thứ tự task/analyze sau test: test-design phải đứng trước plan để plan biết
+các kịch bản đã khóa; quyết định của Claude.*
+
+**Bước architect** giữ điều kiện "khuyến nghị chạy khi…" như cũ; bỏ qua được.
+
+**Bước checklist (mới)**
+- Agent `spec-checker` (mới, `agents/spec-checker.md`, sonnet, chỉ đọc + viết
+  `WORK/spec-check.md`): soát `ticket-brief.md`, `screens.md`,
+  `architecture.md` (nếu có) theo checklist mới
+  `shared/checklists/spec-quality.md`: chỗ mơ hồ (từ không đo được: "nhanh",
+  "hợp lý"), mâu thuẫn giữa các phần, thiếu trường hợp biên (rỗng, trùng, quá
+  dài, không có quyền, lỗi mạng), thiếu trạng thái (rỗng, đang tải, lỗi), quy
+  tắc dữ liệu và quyền chưa rõ, mỗi yêu cầu có TC, mỗi TC kiểm được. Không phải
+  `ba` tự soát spec của mình.
+- Mỗi chỗ thiếu thành một câu hỏi theo "Owner question format" (mã
+  `spec-check-Q<n>`), kèm dẫn chứng.
+- Có câu hỏi → **clarify**: lead hỏi (qua `ask`), ghi `answer`, gọi `ba`
+  (MODE=brief) cập nhật brief, rồi chạy lại `spec-checker` trên phần đổi. Tối đa
+  **2 vòng**; còn thiếu sau 2 vòng → hỏi owner đi tiếp hay dừng (tự động:
+  product-owner quyết, ghi log).
+- Không còn câu hỏi → checkpoint **"Spec đã đủ để làm?"** (duyệt).
+- Đường tắt (ticket nhỏ) bỏ bước này. *(Quyết định của Claude.)*
+
+**Duyệt và khóa kịch bản test (đổi test-design)**
+- Sau khi `qa` soạn xong và `check-work --step test-design` qua: checkpoint
+  **duyệt danh sách test case** (mã, mô tả bằng lời người dùng, cách kiểm). Sửa
+  → `qa` làm lại đúng các case đó.
+- Duyệt xong → `nqt.mjs lock-tests <WORK>`: lưu hash SHA-256 của
+  `test-scenarios.md` vào `state.json` (`testsLock: { hash, at, round }`) và
+  ghi một dòng vào `qa-log.md`.
+- Mọi thay đổi kịch bản sau đó (free Q&A đổi brief, `qa` MODE=update khi
+  spec/plan đổi, vòng "đạt chưa" loại "test sai") phải qua `qa` + duyệt lại +
+  `lock-tests` lại.
+- `check-work --step converge` và `--step report`: hash hiện tại khác
+  `testsLock.hash` → báo "test-scenarios.md đổi sau khi khóa".
+- Đường tắt vẫn duyệt và khóa (rẻ, và converge cần nó).
+
+**Duyệt plan (đổi plan-check)**
+- Sau khi `plan-check` và `plan-checker` cho `pass`: checkpoint **duyệt plan**,
+  hiển thị bản rút gọn (từng task: làm gì, phục vụ TC nào, đụng file nào).
+  Yêu cầu sửa → ghi log, chạy lại `superpowers:writing-plans` với nhận xét, rồi
+  plan-check lại.
+- Đường tắt: plan ≤ 3 task do `dev` viết, vẫn qua `plan-check`; **không** có
+  checkpoint duyệt plan, để giữ đường tắt nhanh. *(Quyết định của Claude.)*
+
+**Bước converge (mới, thay bước qa)**
+Mỗi vòng `k` (tối đa `converge.maxRounds`, mặc định **3**, chỉnh trong
+`project.md`):
+1. Chạy thật: lead khởi động app (như bước qa cũ) và cài Playwright nếu cần.
+2. `qc` chạy **toàn bộ kịch bản đã khóa** theo `testMode`; song song
+   `ui-checker` (chạy thật + có UI).
+3. `qc` lập **bảng đối chiếu spec ↔ code**: mỗi TC → chỗ được cài trong code
+   (`file:dòng`) → kết quả các kịch bản của nó. TC không tìm thấy chỗ cài cũng
+   tính là chưa khớp.
+4. Mọi kịch bản đạt và mọi TC đều có chỗ cài → **khớp**, sang report.
+5. Còn thiếu → `dev` (MODE=fix) với danh sách thiếu → `reviewer` chỉ trên phần
+   sửa → vòng `k+1` (chạy lại **toàn bộ** kịch bản đã khóa, để bắt lỗi hồi quy).
+6. Hết số vòng mà chưa khớp:
+   - tương tác → hỏi: thêm 2 vòng nữa · dừng và báo cáo phần chưa khớp;
+   - tự động → dừng, báo cáo phần chưa khớp lên đầu `final-report.md` (không
+     chặn), owner thấy ở vòng "đạt chưa".
+- "Code tới khi test xanh" của khung được bảo đảm ở đây: bước implement giữ
+  nguyên (dev dùng TDD khi project bật `writeTests`), còn điều kiện xong là
+  kịch bản đã khóa đều đạt ở converge.
+- Chỉ review code (`testMode=review`): "đạt" = `qc` kết luận đạt bằng review
+  code; vòng lặp như trên.
+- Mỗi vòng ghi vào `test-results.md` → "Rounds" (vòng nào, gì thiếu, sửa gì).
+
 ## 6. Agent QA và QC
 
 - **`qa`**: chỉ còn chế độ soạn test case (`MODE=design` cũ), ghi
@@ -229,12 +324,11 @@ Sau khi `summary/` dựng xong, ở phiên chính:
   (kịch bản sai → báo lại, lead đưa về qa); thu bằng chứng; viết
   `qa-report.md` (như `MODE=run` cũ) và `summary/test-results.md` (5.3), chép ảnh
   vào `summary/img/`.
-- **"Khóa" kịch bản** trong đợt này là quy tắc trong prompt của `qc`, không có
-  script kiểm. Kịch bản bổ sung sau khi có plan (hiện `qa` chạy ở chế độ run tự
-  thêm, ghi "added after design") nay do **`qa` thêm**: ở bước kiểm thử, lead gọi
-  `qa` với `MODE=update` **trước** `qc`, chỉ khi spec/plan có đổi so với lúc
-  soạn test; sau đó `qc` chạy bộ kịch bản cuối. Khóa bằng script để cho thiết kế
-  "test trước code" sau này. *(Quyết định của Claude.)*
+- **Khóa kịch bản** bằng hash (mục 5.6). Kịch bản bổ sung sau khi có plan (hiện
+  `qa` chế độ run tự thêm, ghi "added after design") nay do **`qa` MODE=update**
+  thêm, chạy **sau plan-check, trước implement**, chỉ khi spec/plan đổi so với
+  lúc soạn test; rồi duyệt lại và `lock-tests` lại. `qc` không bao giờ sửa kịch
+  bản. *(Quyết định của Claude.)*
 - **`ui-checker`**: giữ nguyên, chạy song song với `qc` khi `testMode=run` và
   ticket có UI; `qc` gộp phần UI của nó vào `test-results.md` khi viết file —
   nếu ui-checker xong sau, lead gọi `nqt.mjs summary` (mục 7) để gộp lại.
@@ -251,8 +345,18 @@ Sau khi `summary/` dựng xong, ở phiên chính:
   `summary/qa-log.md`.
 - `nqt.mjs summary <WORK>` (mới): dựng `summary/index.md`, chép ảnh, gộp phần UI
   vào `test-results.md`; chạy được nhiều lần.
-- `check-work --step report` (mới): kiểm `qa-log.md` đầy đủ (5.3) và
-  `test-results.md` có đủ mọi TC.
+- `check-work --step report` (mới): kiểm `qa-log.md` đầy đủ (5.3),
+  `test-results.md` có đủ mọi TC, và khóa test còn nguyên.
+- `check-work --step checklist` (mới): `spec-check.md` có kết luận (`complete`
+  hoặc danh sách câu hỏi theo đúng định dạng).
+- `check-work --step converge` (mới, thay `--step qa`): khóa test còn nguyên,
+  mọi kịch bản có kết quả, có bảng đối chiếu TC ↔ code.
+- `nqt.mjs lock-tests <WORK>` (mới): lưu hash, ghi log.
+- `state.mjs` → `STEPS`: thứ tự mới (5.6): thêm `checklist`, `converge`; bỏ `qa`;
+  dời `test-design` sau `checklist`; `fast-path` và tiến độ của runner theo danh
+  sách mới. Ticket đang dở ở phiên bản cũ có bước `qa` → `start` đổi sang
+  `converge` (state cũ vẫn mở được).
+- `config`/`project.md`: `converge.maxRounds` (mặc định 3).
 - `autopilot`: session prompt gọi `nqt:task-assistant` thay cho
   `nqt:work-ticket`; nhận `--feedback <file>`; các thông báo dừng nói
   `/nqt:task-assistant` thay cho `/nqt:work-ticket`. Red line không còn là lý
@@ -266,9 +370,13 @@ Sau khi `summary/` dựng xong, ở phiên chính:
   `work-ticket/references/` (git mv).
 - Xóa `skills/work-ticket/` và `skills/auto-ticket/`.
 - `docs.mjs`: đường dẫn `GUIDES`; `BRIEFS` và `AGENT_FILES` thêm `qc`, sửa `qa`.
-- `flow.md`: bước test-design gọi `qa` kèm `testMode`; bước qa gọi `qc` (+
-  `ui-checker` khi chạy thật); bước report gọi `nqt.mjs summary`, `check-work
-  --step report`, rồi vòng 5.4; mục autopilot đổi cách xử lý red line.
+- `flow.md`: thứ tự bước mới; mục mới `checklist`, `converge`; test-design gọi
+  `qa` kèm `testMode`, rồi duyệt + `lock-tests`; plan-check thêm duyệt plan và
+  `qa` MODE=update khi cần; bỏ mục `qa`; bước report gọi `nqt.mjs summary`,
+  `check-work --step report`, rồi vòng 5.4; mục autopilot đổi cách xử lý red
+  line; `fast-path` cập nhật theo 5.6.
+- Agent mới `spec-checker.md` + checklist `shared/checklists/spec-quality.md`;
+  `docs.mjs` thêm brief và danh sách file cho `spec-checker`.
 - `product-owner.md`: red line → quyết định phương án hẹp nhất, gắn `[RED LINE]`
   thay cho trả `owner-decides`.
 - `formats.md`: `state.json` flags mới, thư mục `summary/`, định dạng `qa-log.md`
@@ -297,7 +405,13 @@ Sau khi `summary/` dựng xong, ở phiên chính:
   bằng biến môi trường trỏ tới lệnh giả, như các test hiện có dùng
   `NQT_CLAUDE_CMD`).
 - `autopilot`: session prompt gọi `nqt:task-assistant`; red line không dừng.
-- `agents.test.mjs`: có `qc`, không còn `work-ticket`/`auto-ticket`.
+- `agents.test.mjs`: có `qc`, `spec-checker`, không còn
+  `work-ticket`/`auto-ticket`.
+- `lock-tests`: lưu hash; sửa `test-scenarios.md` sau đó → `check-work --step
+  converge` báo; khóa lại sau khi duyệt → hết báo.
+- `check-work --step checklist` và `--step converge`: trường hợp đủ / thiếu.
+- `state`: thứ tự bước mới; state cũ có bước `qa` được đổi sang `converge`.
+- `autopilot`: tiến độ đếm theo danh sách bước mới.
 - `npm test` toàn bộ pass.
 
 ## 10. Để builder quyết
