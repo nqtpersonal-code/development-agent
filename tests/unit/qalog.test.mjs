@@ -41,3 +41,42 @@ test('answer without ask throws; questionText reads a work file', () => {
   assert.match(questionText(f, 'Q1'), /Học sinh vắng có phép có tính phí không\?/);
   assert.doesNotMatch(questionText(f, 'Q1'), /Đi muộn/);
 });
+
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+const nqt = (...a) => spawnSync(process.execPath, [new URL('../../plugin/scripts/nqt.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), ...a], { encoding: 'utf8' });
+
+test('CLI: ask then answer logs the answer and writes the brief', () => {
+  const w = tmp();
+  writeFileSync(join(w, 'ba.md'), '## Owner questions\n- `Q1` · **Fee** · Tính phí không?\n');
+  assert.equal(nqt('ask', w, '--from', join(w, 'ba.md'), '--q', 'Q1', '--step', 'ba').status, 0);
+  const r = nqt('answer', w, '--q', 'ba-Q1', '--a', 'không', '--by', 'product-owner', '--reason', 'ticket');
+  assert.equal(r.status, 0, r.stderr);
+  const md = readFileSync(join(w, 'summary', 'qa-log.md'), 'utf8');
+  assert.match(md, /### ba-Q1 — \*\*Fee\*\* · Tính phí không\?/);
+  assert.match(md, /Answered by: product-owner/);
+  assert.match(readFileSync(join(w, 'ticket-brief.md'), 'utf8'), /- Q1 → không/);
+});
+test('CLI: answering an unasked id (bare or prefixed) fails and writes nothing', () => {
+  const w = tmp();
+  for (const id of ['Q1', 'ba-Q1']) {
+    const r = nqt('answer', w, '--q', id, '--a', 'x');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, new RegExp(`no question ${id} in the log: run ask first`));
+  }
+  assert.equal(existsSync(join(w, 'ticket-brief.md')), false);
+  assert.equal(existsSync(join(w, 'summary', 'qa-log.json')), false);
+});
+test('CLI: a bad --by fails in answer and in state --clear-wait', () => {
+  const w = tmp();
+  assert.equal(nqt('ask', w, '--id', 'start-1', '--text', 'Hỏi?').status, 0);
+  const a = nqt('answer', w, '--q', 'start-1', '--a', 'x', '--by', 'robot');
+  assert.equal(a.status, 1);
+  assert.match(a.stderr, /bad value for --by: robot/);
+  assert.equal(existsSync(join(w, 'ticket-brief.md')), false);
+  nqt('state', w, '--init', 'p', 't');
+  nqt('state', w, '--wait', 'question', 'start-1');
+  const s = nqt('state', w, '--clear-wait', '--answer', 'x', '--by', 'robot');
+  assert.equal(s.status, 1);
+  assert.match(s.stderr, /bad value for --by: robot/);
+});

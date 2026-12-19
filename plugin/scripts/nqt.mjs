@@ -69,6 +69,12 @@ function writeJson(file, data) {
 }
 
 const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const BY = ['owner', 'product-owner', 'lead'];
+function answerer(args) {
+  const by = args.by === undefined ? (args['by-po'] ? 'product-owner' : 'owner') : args.by;
+  if (!BY.includes(by)) throw new Error(`bad value for --by: ${by}`);
+  return by;
+}
 const slash = (p) => String(p).replace(/\\/g, '/');
 
 function fetchTicketTo(ctx, ticket, out) {
@@ -141,7 +147,7 @@ const commands = {
     if (args['clear-wait']) {
       const waiting = readState(workDir)?.waitingFor;
       if (args.answer && args.answer !== true && waiting?.text) {
-        const by = typeof args.by === 'string' ? args.by : 'owner';
+        const by = answerer(args);
         for (const id of String(waiting.text).split(/[\s,]+/).filter((t) => hasQuestion(workDir, t))) logAnswer(workDir, { id, answer: String(args.answer), by });
       }
       setWaiting(workDir, null);
@@ -567,16 +573,16 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const answers = qs.map((q, i) => ({ q: String(q), a: as[i] === undefined || as[i] === true ? '' : String(as[i]) }));
     if (args.file) answers.push(...parseAnswers(readFileSync(String(args.file), 'utf8')));
     if (!answers.length || answers.some((x) => !x.a)) throw new Error('every --q needs an --a, or the file needs "Q1: answer" lines');
-    const by = typeof args.by === 'string' ? args.by : (args['by-po'] ? 'product-owner' : 'owner');
+    const by = answerer(args);
     const byPo = by === 'product-owner';
     const reason = typeof args.reason === 'string' ? args.reason : '';
     // A prefixed id (ba-Q1) must have been asked first; a bare Q1 is logged only if it was asked.
-    for (const { q } of answers) if (/-Q\d+$/.test(q) && !hasQuestion(work, q)) throw new Error(`no question ${q} in the log`);
+    for (const { q } of answers) if (!hasQuestion(work, q)) throw new Error(`no question ${q} in the log: run ask first`);
     const file = join(work, 'ticket-brief.md');
     const text = existsSync(file) ? readFileSync(file, 'utf8') : briefSkeleton();
     const briefAnswers = answers.map(({ q, a }) => ({ q: q.replace(/^.*-(Q\d+)$/, '$1'), a }));
     writeFileSync(file, addOwnerAnswers(text, briefAnswers, new Date().toISOString().slice(0, 10), { byPo }), 'utf8');
-    for (const { q, a } of answers) if (hasQuestion(work, q)) logAnswer(work, { id: q, answer: a, by, reason, redLine: Boolean(args['red-line']) });
+    for (const { q, a } of answers) logAnswer(work, { id: q, answer: a, by, reason, redLine: Boolean(args['red-line']) });
     console.log(`${byPo ? 'product-owner agent' : by} answers: ${answers.map((x) => x.q).join(', ')} added to ${slash(file)}`);
   },
   // decisions --project <p> [--except <ticket>] [--out file]: the owner's own past decisions in this

@@ -26,6 +26,7 @@ test('answer command records owner answers without the lead reading the brief', 
   const log = console.log;
   console.log = () => {};
   try {
+    for (const id of ['Q1', 'Q2', 'Q3', 'Q4']) assert.equal(await main(['ask', d, '--id', id, '--text', `question ${id}`]), 0);
     assert.equal(await main(['answer', d, '--q', 'Q1', '--a', 'yes', '--q', 'Q2', '--a', 'no']), 0);
     writeFileSync(join(d, 'a.md'), 'Q3: Hiện ở cả hai màn hình\n', 'utf8');
     assert.equal(await main(['answer', d, '--file', join(d, 'a.md')]), 0);
