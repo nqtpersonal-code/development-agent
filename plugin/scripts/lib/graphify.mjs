@@ -55,8 +55,10 @@ export function callersFromGraph(outDir, symbol) {
   const nodes = new Map((g.nodes ?? []).map((n) => [n.id, n]));
   const classOf = new Map();
   for (const e of links) if (e.relation === 'method' && nodes.has(e.source)) classOf.set(e.target, nodes.get(e.source));
-  const qualified = (n) => (classOf.has(n.id) ? `${bare(classOf.get(n.id))}.${bare(n)}` : bare(n));
-  const targets = new Set([...nodes.values()].filter((n) => qualified(n) === symbol || bare(n) === symbol).map((n) => n.id));
+  // C# method labels already carry the class ('Class.Method()'); TypeScript ones do not.
+  const qualified = (n) => (classOf.has(n.id) && !bare(n).includes('.') ? `${bare(classOf.get(n.id))}.${bare(n)}` : bare(n));
+  const last = (n) => bare(n).split('.').pop();
+  const targets = new Set([...nodes.values()].filter((n) => qualified(n) === symbol || last(n) === symbol).map((n) => n.id));
   const seen = new Set();
   const out = [];
   for (const e of links) {

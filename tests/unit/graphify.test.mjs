@@ -21,6 +21,14 @@ test('callersFromGraph with a bare method name unions every definition of that n
   assert.deepEqual(r, [{ file: 'src/fees/fees.controller.ts', symbol: 'FeesController.invoice' }]);
 });
 
+test('callersFromGraph on a real C# graph: labels already carry the class, no double prefix', () => {
+  const cs = join(real, 'csharp');
+  const want = [{ file: 'src/Clinic.Api/Controllers/AppointmentsController.cs', symbol: 'AppointmentsController.Today' }];
+  assert.deepEqual(callersFromGraph(cs, 'AppointmentRepository.TodayAsync'), want);
+  assert.deepEqual(callersFromGraph(cs, 'TodayAsync'), want);
+  assert.deepEqual(callersFromGraph(cs, 'IPatientService.GetAsync'), [{ file: 'src/Clinic.Api/Controllers/PatientsController.cs', symbol: 'PatientsController.Get' }]);
+});
+
 test('importsFromGraph lists project files a file imports, not packages', () => {
   assert.deepEqual(importsFromGraph(real, 'src/fees/fees.controller.ts'), ['src/fees/fees.service.ts']);
   assert.deepEqual(importsFromGraph(real, 'src/fees/fees.service.ts'), ['src/prisma/prisma.service.ts']);

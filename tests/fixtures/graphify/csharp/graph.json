@@ -1,0 +1,350 @@
+{
+ "nodes": [
+  {
+   "id": "src_clinic_api_controllers_appointmentscontroller_clinic_api_controllers_appointmentscontroller",
+   "label": "AppointmentsController",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Controllers/AppointmentsController.cs",
+   "source_location": "L6",
+   "metadata": {
+    "namespace": "Clinic.Api.Controllers",
+    "scope_chain": [
+     "s3:0"
+    ],
+    "type_path": "AppointmentsController"
+   },
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_controllers_appointmentscontroller_clinic_api_controllers_appointmentscontroller_today",
+   "label": "AppointmentsController.Today()",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Controllers/AppointmentsController.cs",
+   "source_location": "L14",
+   "metadata": {
+    "arity": 0,
+    "signature": "",
+    "namespace": "Clinic.Api.Controllers",
+    "scope_chain": [
+     "s3:0"
+    ]
+   },
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller",
+   "label": "PatientsController",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L7",
+   "metadata": {
+    "namespace": "Clinic.Api.Controllers",
+    "scope_chain": [
+     "s4:0"
+    ],
+    "type_path": "PatientsController"
+   },
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller_list",
+   "label": "PatientsController.List()",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L18",
+   "metadata": {
+    "arity": 0,
+    "signature": "",
+    "namespace": "Clinic.Api.Controllers",
+    "scope_chain": [
+     "s4:0"
+    ]
+   },
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller_get",
+   "label": "PatientsController.Get()",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L24",
+   "metadata": {
+    "arity": 1,
+    "signature": "int",
+    "namespace": "Clinic.Api.Controllers",
+    "scope_chain": [
+     "s4:0"
+    ]
+   },
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller_create",
+   "label": "PatientsController.Create()",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L31",
+   "metadata": {
+    "arity": 1,
+    "signature": "PatientDto",
+    "namespace": "Clinic.Api.Controllers",
+    "scope_chain": [
+     "s4:0"
+    ]
+   },
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_repositories_appointmentrepository_clinic_api_repositories_appointmentrepository",
+   "label": "AppointmentRepository",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Repositories/AppointmentRepository.cs",
+   "source_location": "L8",
+   "metadata": {
+    "namespace": "Clinic.Api.Repositories",
+    "scope_chain": [
+     "s3:0"
+    ],
+    "type_path": "AppointmentRepository"
+   },
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_repositories_appointmentrepository_clinic_api_repositories_appointmentrepository_todayasync",
+   "label": "AppointmentRepository.TodayAsync()",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Repositories/AppointmentRepository.cs",
+   "source_location": "L18",
+   "metadata": {
+    "arity": 1,
+    "signature": "DateTime",
+    "namespace": "Clinic.Api.Repositories",
+    "scope_chain": [
+     "s3:0"
+    ],
+    "unresolved_calls": [
+     {
+      "callee": "QueryAsync",
+      "receiver_type": "SqlConnection",
+      "lang": "csharp",
+      "arity": 2,
+      "line": "L21",
+      "file": "src/Clinic.Api/Repositories/AppointmentRepository.cs"
+     }
+    ]
+   },
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice",
+   "label": "IPatientService",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Services/IPatientService.cs",
+   "source_location": "L5",
+   "metadata": {
+    "namespace": "Clinic.Api.Services",
+    "scope_chain": [
+     "s2:0"
+    ],
+    "type_path": "IPatientService"
+   },
+   "_callable": true,
+   "_callable_class": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice_listasync",
+   "label": "IPatientService.ListAsync()",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Services/IPatientService.cs",
+   "source_location": "L7",
+   "metadata": {
+    "arity": 0,
+    "signature": "",
+    "namespace": "Clinic.Api.Services",
+    "scope_chain": [
+     "s2:0"
+    ]
+   },
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice_getasync",
+   "label": "IPatientService.GetAsync()",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Services/IPatientService.cs",
+   "source_location": "L8",
+   "metadata": {
+    "arity": 1,
+    "signature": "int",
+    "namespace": "Clinic.Api.Services",
+    "scope_chain": [
+     "s2:0"
+    ]
+   },
+   "_callable": true,
+   "_origin": "ast"
+  },
+  {
+   "id": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice_createasync",
+   "label": "IPatientService.CreateAsync()",
+   "file_type": "code",
+   "source_file": "src/Clinic.Api/Services/IPatientService.cs",
+   "source_location": "L9",
+   "metadata": {
+    "arity": 1,
+    "signature": "PatientDto",
+    "namespace": "Clinic.Api.Services",
+    "scope_chain": [
+     "s2:0"
+    ]
+   },
+   "_callable": true,
+   "_origin": "ast"
+  }
+ ],
+ "links": [
+  {
+   "source": "src_clinic_api_controllers_appointmentscontroller_clinic_api_controllers_appointmentscontroller",
+   "target": "src_clinic_api_controllers_appointmentscontroller_clinic_api_controllers_appointmentscontroller_today",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/Clinic.Api/Controllers/AppointmentsController.cs",
+   "source_location": "L14",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller",
+   "target": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller_list",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L18",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller",
+   "target": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller_get",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L24",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller",
+   "target": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller_create",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L31",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_repositories_appointmentrepository_clinic_api_repositories_appointmentrepository",
+   "target": "src_clinic_api_repositories_appointmentrepository_clinic_api_repositories_appointmentrepository_todayasync",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/Clinic.Api/Repositories/AppointmentRepository.cs",
+   "source_location": "L18",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice",
+   "target": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice_listasync",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/Clinic.Api/Services/IPatientService.cs",
+   "source_location": "L7",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice",
+   "target": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice_getasync",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/Clinic.Api/Services/IPatientService.cs",
+   "source_location": "L8",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice",
+   "target": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice_createasync",
+   "relation": "method",
+   "confidence": "EXTRACTED",
+   "source_file": "src/Clinic.Api/Services/IPatientService.cs",
+   "source_location": "L9",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_controllers_appointmentscontroller_clinic_api_controllers_appointmentscontroller_today",
+   "target": "src_clinic_api_repositories_appointmentrepository_clinic_api_repositories_appointmentrepository_todayasync",
+   "relation": "calls",
+   "context": "call",
+   "confidence": "INFERRED",
+   "confidence_score": 0.85,
+   "source_file": "src/Clinic.Api/Controllers/AppointmentsController.cs",
+   "source_location": "L17",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller_list",
+   "target": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice_listasync",
+   "relation": "calls",
+   "context": "call",
+   "confidence": "INFERRED",
+   "confidence_score": 0.85,
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L21",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller_get",
+   "target": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice_getasync",
+   "relation": "calls",
+   "context": "call",
+   "confidence": "INFERRED",
+   "confidence_score": 0.85,
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L27",
+   "weight": 1,
+   "_origin": "ast"
+  },
+  {
+   "source": "src_clinic_api_controllers_patientscontroller_clinic_api_controllers_patientscontroller_create",
+   "target": "src_clinic_api_services_ipatientservice_clinic_api_services_ipatientservice_createasync",
+   "relation": "calls",
+   "context": "call",
+   "confidence": "INFERRED",
+   "confidence_score": 0.85,
+   "source_file": "src/Clinic.Api/Controllers/PatientsController.cs",
+   "source_location": "L32",
+   "weight": 1,
+   "_origin": "ast"
+  }
+ ],
+ "directed": false,
+ "multigraph": false
+}
