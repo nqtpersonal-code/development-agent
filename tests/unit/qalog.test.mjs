@@ -55,7 +55,7 @@ test('CLI: ask then answer logs the answer and writes the brief', () => {
   const md = readFileSync(join(w, 'summary', 'qa-log.md'), 'utf8');
   assert.match(md, /### ba-Q1 — \*\*Fee\*\* · Tính phí không\?/);
   assert.match(md, /Answered by: product-owner/);
-  assert.match(readFileSync(join(w, 'ticket-brief.md'), 'utf8'), /- Q1 → không/);
+  assert.match(readFileSync(join(w, 'ticket-brief.md'), 'utf8'), /- ba-Q1 → không/);
 });
 test('CLI: answering an unasked id (bare or prefixed) fails and writes nothing', () => {
   const w = tmp();
@@ -88,4 +88,21 @@ test('CLI: ask --id approval-next and free-next take the next free number', () =
   assert.equal(nqt('answer', w, '--q', 'approval-2', '--a', 'ok').status, 0);
   const log = JSON.parse(readFileSync(join(w, 'summary', 'qa-log.json'), 'utf8'));
   assert.deepEqual(log.map((e) => e.id), ['approval-1', 'approval-2', 'free-1']);
+});
+test('CLI: a waiting approval keeps its id across a resume; clear-wait --answer records that id', () => {
+  const w = tmp();
+  nqt('state', w, '--init', 'p', 't');
+  assert.match(nqt('ask', w, '--id', 'approval-next', '--text', 'Duyệt brief?').stdout, /asked: approval-1 /);
+  nqt('state', w, '--wait', 'approval', 'approval-1: approve the brief');
+  // after /clear the lead re-asks with the id from waiting: ask is idempotent for an existing id
+  assert.match(nqt('ask', w, '--id', 'approval-1', '--text', 'Duyệt brief?').stdout, /asked: approval-1 /);
+  assert.equal(nqt('state', w, '--clear-wait', '--answer', 'ok', '--by', 'owner').status, 0);
+  const log = JSON.parse(readFileSync(join(w, 'summary', 'qa-log.json'), 'utf8'));
+  assert.deepEqual(log.map((e) => [e.id, e.answer]), [['approval-1', 'ok']]);
+  assert.equal(existsSync(join(w, 'ticket-brief.md')), false);
+  writeFileSync(join(w, 'ba.md'), '## Owner questions\n- `Q1` · **Fee** · Tính phí?\n- `Q2` · **Late** · Muộn?\n');
+  nqt('ask', w, '--from', join(w, 'ba.md'), '--q', 'Q1,Q2');
+  nqt('state', w, '--wait', 'question', 'ba-Q1, ba-Q2: waiting for the customer');
+  assert.equal(nqt('state', w, '--clear-wait', '--answer', 'yes', '--by', 'owner').status, 0);
+  assert.match(readFileSync(join(w, 'ticket-brief.md'), 'utf8'), /- ba-Q1 → yes .*\n- ba-Q2 → yes /);
 });

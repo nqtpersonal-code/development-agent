@@ -17,7 +17,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for ba` once: it prints every rule and 
 
 `PLUGIN`, `DATA`, `PROJECT`, `WORK`, `LANGUAGE`, `MODE` (absent = analysis
 rounds; `brief` = write the ticket brief, see below), and on later rounds the
-owner's answers (in `WORK/ticket-brief.md` → Owner answers).
+owner's answers (in `WORK/ticket-brief.md` → Owner answers), and `CORRECTIONS` (the owner's corrections at a brief or spec approval, verbatim: apply them to the brief as owner decisions).
 
 Read only: `WORK/ticket.md`, `WORK/trace/impact.md`, `DATA/projects/PROJECT/pitfalls.md`
 if present (hints), and docs the ticket links (label `[DOCS]`, may be stale —

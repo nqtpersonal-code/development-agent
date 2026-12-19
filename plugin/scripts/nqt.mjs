@@ -37,7 +37,7 @@ import { addChoice } from './lib/choices.mjs';
 import { pastDecisions, formatDecisions } from './lib/decisions.mjs';
 import { runAutopilot } from './lib/autopilot.mjs';
 import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
-import { briefSkeleton, parseAnswers, addOwnerAnswers } from './lib/brief.mjs';
+import { briefSkeleton, parseAnswers, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
 import { logQuestion, logAnswer, hasQuestion, questionText, nextId } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
 import { buildSummary } from './lib/summary.mjs';
@@ -151,7 +151,16 @@ const commands = {
       const waiting = readState(workDir)?.waitingFor;
       if (args.answer && args.answer !== true && waiting?.text) {
         const by = answerer(args);
-        for (const id of String(waiting.text).split(/[\s,]+/).filter((t) => hasQuestion(workDir, t))) logAnswer(workDir, { id, answer: String(args.answer), by });
+        // The wait text starts with the log ids: "approval-3: approve the brief" or "ba-Q1, ba-Q2: …".
+        const ids = [...new Set(String(waiting.text).split(/[\s,:;]+/).filter((t) => hasQuestion(workDir, t)))];
+        const answer = String(args.answer);
+        const briefAnswers = ids.filter(isFileQuestion).map((q) => ({ q, a: answer }));
+        if (briefAnswers.length) {
+          const file = join(workDir, 'ticket-brief.md');
+          const text = existsSync(file) ? readFileSync(file, 'utf8') : briefSkeleton();
+          writeFileSync(file, addOwnerAnswers(text, briefAnswers, new Date().toISOString().slice(0, 10), { byPo: by === 'product-owner' }), 'utf8');
+        }
+        for (const id of ids) logAnswer(workDir, { id, answer, by });
       }
       setWaiting(workDir, null);
     }
@@ -494,7 +503,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const overrides = Object.entries(cfg.agentModels);
     console.log(`agent models: each agent's own (sonnet; haiku for setup and ui-checker)${overrides.length ? `; pass model= when dispatching: ${overrides.map(([a, m]) => `${a}=${m}`).join(', ')}` : ''}`);
     // Autopilot only for this session: --auto, or NQT_AUTOPILOT=1 set by the autopilot runner. Opening the
-    // ticket normally afterwards is "with the owner" (to answer a red-line question); the flag stays only
+    // ticket normally afterwards is "with the owner" (the main session: "good enough?", feedback); the flag stays only
     // as a record that the product-owner agent answered some questions (the final report lists them).
     const auto = Boolean(args.auto) || process.env.NQT_AUTOPILOT === '1';
     if (auto) setFlag(work, 'auto', true);
@@ -595,11 +604,16 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     // A prefixed id (ba-Q1) must have been asked first; a bare Q1 is logged only if it was asked.
     for (const { q } of answers) if (!hasQuestion(work, q)) throw new Error(`no question ${q} in the log: run ask first`);
     const file = join(work, 'ticket-brief.md');
-    const text = existsSync(file) ? readFileSync(file, 'utf8') : briefSkeleton();
-    const briefAnswers = answers.map(({ q, a }) => ({ q: q.replace(/^.*-(Q\d+)$/, '$1'), a }));
-    writeFileSync(file, addOwnerAnswers(text, briefAnswers, new Date().toISOString().slice(0, 10), { byPo }), 'utf8');
+    // File questions go into the brief with their full id (ba-Q1 and spec-check-Q1 stay apart);
+    // start, approval, free Q&A and feedback answers are log-only (never the owner's precedent).
+    const briefAnswers = answers.filter(({ q }) => isFileQuestion(q));
+    if (briefAnswers.length) {
+      const text = existsSync(file) ? readFileSync(file, 'utf8') : briefSkeleton();
+      writeFileSync(file, addOwnerAnswers(text, briefAnswers, new Date().toISOString().slice(0, 10), { byPo }), 'utf8');
+    }
     for (const { q, a } of answers) logAnswer(work, { id: q, answer: a, by, reason, redLine: Boolean(args['red-line']) });
-    console.log(`${byPo ? 'product-owner agent' : by} answers: ${answers.map((x) => x.q).join(', ')} added to ${slash(file)}`);
+    const logged = slash(join(work, 'summary', 'qa-log.md'));
+    console.log(`${byPo ? 'product-owner agent' : by} answers: ${answers.map((x) => x.q).join(', ')} logged in ${logged}${briefAnswers.length ? `; ${briefAnswers.map((x) => x.q).join(', ')} added to ${slash(file)}` : ''}`);
   },
   // decisions --project <p> [--except <ticket>] [--out file]: the owner's own past decisions in this
   // project (Owner answers of every ticket, structure choices), for the product-owner agent.
@@ -682,7 +696,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   },
   // autopilot --ticket <t> [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file]:
   // runs the ticket end to end in fresh headless sessions, the product-owner agent answering for the
-  // owner, and stops when done, at a red line, at the cost cap, or when stuck.
+  // owner, red lines included (tagged, never a stop), and stops when done, at the cost cap, on an environment failure, or when stuck.
   autopilot(args) {
     const dataDir = getDataDir();
     ensureDataDir(dataDir, pluginRoot);

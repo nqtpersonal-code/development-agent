@@ -20,9 +20,41 @@ test('parseAnswers reads "Q1: answer" and "Q1 → answer" lines only', () => {
   assert.deepEqual(parseAnswers('Q1: Cho phép trùng tên\n- Q2 → no\nnote\n'), [{ q: 'Q1', a: 'Cho phép trùng tên' }, { q: 'Q2', a: 'no' }]);
 });
 
-test('parseAnswers reads logged ids too: ba-Q1, spec-check-Q2, start-1, approval-3, free-2, F1', () => {
-  const text = 'ba-Q1: có\nspec-check-Q2 → không\nstart-1: GitLab\napproval-3: duyệt\nfree-2: ok\nF1: sửa lại\nNote: not an answer\n';
-  assert.deepEqual(parseAnswers(text).map((x) => x.q), ['ba-Q1', 'spec-check-Q2', 'start-1', 'approval-3', 'free-2', 'F1']);
+test('parseAnswers reads any logged id: <prefix>-Q<n>, <prefix>-<n>, F<n>, bare Q<n>', () => {
+  const text = 'ba-Q1: có\nspec-check-Q2 → không\nsmell-1: A\nstart-1: GitLab\napproval-3: duyệt\nfree-2: ok\nF1: sửa lại\nQ4: x\nNote: not an answer\nsee: 3\n';
+  assert.deepEqual(parseAnswers(text).map((x) => x.q), ['ba-Q1', 'spec-check-Q2', 'smell-1', 'start-1', 'approval-3', 'free-2', 'F1', 'Q4']);
+});
+
+test('answer writes only file questions into the brief, with their prefix; other ids are log-only', async () => {
+  const { main } = await import('../../plugin/scripts/nqt.mjs');
+  const d = tmp();
+  const log = console.log;
+  console.log = () => {};
+  try {
+    for (const id of ['start-1', 'approval-1', 'free-1', 'F1', 'smell-1']) assert.equal(await main(['ask', d, '--id', id, '--text', `q ${id}`]), 0);
+    writeFileSync(join(d, 'a.md'), 'start-1: GitLab\napproval-1: ok\nfree-1: done\nF1: sửa\nsmell-1: A\n', 'utf8');
+    assert.equal(await main(['answer', d, '--file', join(d, 'a.md')]), 0);
+    assert.equal(existsSync(join(d, 'ticket-brief.md')), false);
+    for (const id of ['ba-Q1', 'spec-check-Q1']) assert.equal(await main(['ask', d, '--id', id, '--text', `q ${id}`]), 0);
+    assert.equal(await main(['answer', d, '--q', 'ba-Q1', '--a', 'yes', '--q', 'spec-check-Q1', '--a', 'no']), 0);
+  } finally {
+    console.log = log;
+  }
+  const brief = readFileSync(join(d, 'ticket-brief.md'), 'utf8');
+  assert.match(brief, /- ba-Q1 → yes .*\n- spec-check-Q1 → no /);
+  assert.doesNotMatch(brief, /start-1|approval-1|free-1|F1|smell-1/);
+});
+
+test('past decisions read prefixed Owner answers and skip product-owner ones', async () => {
+  const { pastDecisions } = await import('../../plugin/scripts/lib/decisions.mjs');
+  const { PO_TAG } = await import('../../plugin/scripts/lib/brief.mjs');
+  const { mkdirSync } = await import('node:fs');
+  const dataDir = tmp();
+  const w = join(dataDir, 'work', 'proj', '7');
+  mkdirSync(w, { recursive: true });
+  writeFileSync(join(w, 'ticket-brief.md'), `# Brief\n\n## 8. Owner answers\n\n- ba-Q1 → keep (2026-01-01)\n- spec-check-Q1 → show both (2026-01-01)\n- architecture-Q2 → new table (2026-01-01) ${PO_TAG}\n\n## 9. Open questions\n- none\n`, 'utf8');
+  const r = pastDecisions({ dataDir, project: 'proj', exceptTicket: '8' });
+  assert.deepEqual(r.answers.map((a) => a.answer), ['ba-Q1 → keep (2026-01-01)', 'spec-check-Q1 → show both (2026-01-01)']);
 });
 
 test('answer command records owner answers without the lead reading the brief', async () => {

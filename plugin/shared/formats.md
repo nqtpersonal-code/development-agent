@@ -141,7 +141,7 @@ under the headings is in the owner's language. An empty section says "none".
 | `qa-report.md` | qc | app-check result (run mode), per scenario pass/fail with evidence (data before/after, responses, screenshots, or `file:line` in review mode), **Spec to code** table (each TC → where it is implemented, `file:line` → its scenarios' results; no place found = not matched), Test data (created / removed, or "none"), not tested, Already in the system, per failure a proposed triage `dev` / `qa` / `unclear` |
 | `summary/test-results.md` | qc | summary table first; per TC: the user's words, how it was checked, result, evidence with image links to the original paths relative to `summary/` (e.g. `../ui/tc2/375.png`); **Rounds** section; the UI part sits between `<!-- nqt:ui:start -->` and `<!-- nqt:ui:end -->` markers written once, empty, and filled by `nqt.mjs summary` |
 | `summary/index.md`, `summary/qa-log.md`, `summary/img/` | `nqt.mjs summary` | overview, every question and answer, images copied from `ui/` and `qa/` with links rewritten (agents never copy images) |
-| `feedback-<n>.md` | orchestrator | the owner's remarks for feedback round `n`, each sorted as code wrong / test wrong / small requirement change / large change |
+| `feedback-<n>.md` | orchestrator | the owner's remarks for feedback round `n` verbatim; one checkbox item per decided point (`- [ ] <code / test / small change / large change>: …`, ticked `- [x]` once its fix is committed; ticked items are never redone); a `## Requirement changes` section of `Q<k>` bullets (logged as `feedback-<n>-Q<k>`); a last line `Reopen: <step>` |
 | `ui/` + `ui/report.json` + `ui/ui-report.md` | ui-checker | screenshots per viewport, the script report, and the findings in user language (qc's qa-report.md points to it) |
 | `final-report.md` | orchestrator | in autopilot first a **Decisions made for you** section (from `po-decisions.md`, lowest confidence first, each with what would change); what changed (natural language), TC → where implemented → which test proves it, review and QA results, not tested, **Already in the system before this ticket** (seen, not changed), Technical part: commits and diff summary |
 
@@ -154,7 +154,7 @@ under the headings is in the owner's language. An empty section says "none".
 5. Impact summary (from `trace/impact.md`, owner part), including variants
 6. Change points — table: place (user-facing name + file link) · category (`must patch` / `do not touch` / `re-check`, in English) · sibling group · owner decision
 7. Fix mode — `Refactor allowed: yes/no` (from the ticket or the owner; default no) and, per smell, the chosen option from `risk.md`
-8. Owner answers (question → answer, dated)
+8. Owner answers (`<file>-Q<n> → answer`, dated; only answers to questions from a work file — start, approval, free Q&A and feedback answers live in `summary/qa-log.md` only)
 9. Open questions — must be empty before design
 
 ## Owner questions
