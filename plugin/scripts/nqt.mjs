@@ -40,6 +40,7 @@ import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, addOwnerAnswers } from './lib/brief.mjs';
 import { logQuestion, logAnswer, hasQuestion, questionText } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
+import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
 import { runSql } from './lib/sql.mjs';
 import { appCheck } from './lib/appcheck.mjs';
@@ -635,6 +636,13 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       console.log(`port ${port}: ${r.status}${r.pid ? ` (pid ${r.pid}${r.watching ? ', reloads on change' : ''})` : ''} — ${r.advice}`);
     }
     return bad ? 1 : 0;
+  },
+  summary(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: summary <WORK>');
+    const r = buildSummary(work);
+    console.log(`summary: ${r.copied.length} image(s) copied, ${r.missing.length} missing`);
+    for (const m of r.missing.slice(0, 4)) console.log(`  missing: ${m}`);
   },
   'lock-tests'(args) {
     const work = args._[0];
