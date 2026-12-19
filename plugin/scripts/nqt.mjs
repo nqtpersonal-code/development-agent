@@ -43,6 +43,7 @@ import { setupDetect } from './lib/setup.mjs';
 import { runSql } from './lib/sql.mjs';
 import { appCheck } from './lib/appcheck.mjs';
 import { parseTicketRef } from './lib/githost.mjs';
+import { ticketAuth } from './lib/ticketauth.mjs';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 
 function projectContext(args) {
@@ -356,6 +357,18 @@ const commands = {
     const r = detectHost(remote.stdout.trim());
     console.log(JSON.stringify(r));
     return r.host === 'unknown' ? 1 : 0;
+  },
+  'ticket-auth'(args) {
+    const system = String(args.system ?? '');
+    if (system === 'manual') {
+      console.log('ticket-auth: manual (no tool)');
+      return 0;
+    }
+    if (system !== 'gitlab' && system !== 'github') throw new Error('usage: ticket-auth --system gitlab|github|manual');
+    const r = ticketAuth(system);
+    console.log(`ticket-auth: ${r.status} (${r.tool})`);
+    if (r.status !== 'ok') console.log(`login: ${r.login}`);
+    return r.status === 'ok' ? 0 : 1;
   },
   'fetch-ticket'(args) {
     if (!args.ticket || !args.out) throw new Error('usage: fetch-ticket --project p [--root dir] --ticket <id|#id|url> --out <file>');
