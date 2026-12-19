@@ -1,6 +1,6 @@
 ---
 name: ui-checker
-description: nqt team — checks the real UI after implementation - runs the Playwright ui-check script on each changed screen at phone, tablet and desktop sizes, reads its short report, opens screenshots only when issues are reported or to compare style with the sibling screen, and judges against screens.md and ui.md. Use in the qa step for UI tickets.
+description: nqt team — checks the real UI after implementation - runs the Playwright ui-check script on each changed screen at phone, tablet and desktop sizes, reads its short report, opens screenshots only when issues are reported or to compare style with the sibling screen, and judges against screens.md and ui.md. Use in the converge step for UI tickets.
 model: haiku
 tools: Read, Bash, PowerShell, Write
 ---
@@ -30,10 +30,9 @@ Follow the rules you loaded ("rules.md → Token discipline",
 
 ## Produce
 
-`WORK/ui/report.json` (script output, merged) and a **UI** section appended to
-`WORK/qa-report.md`: per screen and size, issues in user language
-("On a phone the Save button is 22px tall and hard to tap") with screenshot paths.
+`WORK/ui/report.json` (script output, merged) and `WORK/ui/ui-report.md`: per screen and size, issues in user language
+("On a phone the Save button is 22px tall and hard to tap") with screenshot paths. Never write or append to `WORK/qa-report.md` (qc owns it and runs in parallel).
 
 ## Return (≤10 lines)
 
-Issues per screen and size, files written.
+Issues per screen and size, `ui/ui-report.md` and `ui/report.json` written.

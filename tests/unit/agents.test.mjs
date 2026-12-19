@@ -79,4 +79,6 @@ test('brief-for qc and spec-checker print their work-file rows; qa no longer run
   const po = read('agents/product-owner.md');
   assert.match(po, /\[RED LINE\]/);
   assert.doesNotMatch(po, /owner-decides/);
+  assert.doesNotMatch(agentBrief(plugin, 'product-owner'), /owner-decides/);
+  assert.doesNotMatch(read('agents/ui-checker.md'), /append.*qa-report/);
 });

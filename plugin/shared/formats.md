@@ -96,8 +96,9 @@ Components (front end, back end, workers) live in `tracer/adapter.json`.
   "planCheckRounds": 0, "files": { <name>: <path> }, "updatedAt" }
 ```
 
-Steps in order: `setup, analysis, screens, risk, brief, test-design, free-qa,
-architect, design, plan, plan-check, implement, review, qa, report, done`.
+Steps in order: `setup, analysis, screens, risk, brief, architect, checklist,
+test-design, free-qa, design, plan, plan-check, implement, review, converge,
+report, done`.
 Manage it with `nqt.mjs state <work> --init <project> <ticket> | --resume | --set step=status | --flag hasUI=true | --wait kind text | --clear-wait`.
 
 ## Ticket work files (in `<work>`)
@@ -131,17 +132,17 @@ under the headings is in the owner's language. An empty section says "none".
 | `plan.md` | superpowers:writing-plans | implementation plan |
 | `plan-check.md` | plan-checker | verdict pass/revise, round, findings graded blocker / should / note, "needs owner" items |
 | `questionnaire.md` | ba (`MODE=questionnaire`) | questions the owner cannot decide alone, written for someone else in plain words: summary, per question the situation with real data, options with consequences, recommendation, and a Replies block (`Q<n>:` lines) to paste back |
-| `po-decisions.md` | product-owner (autopilot) | per question: decision, source (`[TICKET]`, `[PAST <ticket>]`, `[CODE]`, `[SAFEST]`) with quote or link, confidence, what would change if the owner chose differently; or `owner-decides` with why |
+| `po-decisions.md` | product-owner (autopilot) | per question: decision, source (`[TICKET]`, `[PAST <ticket>]`, `[CODE]`, `[SAFEST]`) with quote or link, confidence, what would change if the owner chose differently; a red line is decided too (narrowest option keeping today's behaviour) and its header carries `[RED LINE]`; nothing is left undecided |
 | `po/past-decisions.md` | `nqt.mjs decisions` | the owner's own decisions in earlier tickets of the project and the structure choices (answers given by the product-owner agent are left out) |
 | `autopilot.log` | `nqt.mjs autopilot` | one line per session the runner started: step reached, cost, why it stopped |
 | `implementation-notes.md` | dev | for a bug ticket a `## Hypotheses` section (3–5 ranked, testable causes and what each test showed); tasks done, commits per repo, self-check results, test data created and removed, contradictions with the brief, late change points |
 | `superpowers-review.md` | orchestrator | superpowers' code review of the branch: verdict and findings (≤20 lines) |
 | `review.md` | reviewer | findings (severity, business consequence, link), rules used or "no rules", Technical appendix |
-| `qa-report.md` | qc (+ ui-checker section) | app-check result (run mode), per scenario pass/fail with evidence (data before/after, responses, screenshots, or `file:line` in review mode), **Spec to code** table (each TC → where it is implemented, `file:line` → its scenarios' results; no place found = not matched), Test data (created / removed, or "none"), not tested, Already in the system, per failure a proposed triage `dev` / `qa` / `unclear` |
+| `qa-report.md` | qc | app-check result (run mode), per scenario pass/fail with evidence (data before/after, responses, screenshots, or `file:line` in review mode), **Spec to code** table (each TC → where it is implemented, `file:line` → its scenarios' results; no place found = not matched), Test data (created / removed, or "none"), not tested, Already in the system, per failure a proposed triage `dev` / `qa` / `unclear` |
 | `summary/test-results.md` | qc | summary table first; per TC: the user's words, how it was checked, result, evidence with image links to the original paths relative to `summary/` (e.g. `../ui/tc2/375.png`); **Rounds** section; the UI part sits between `<!-- nqt:ui:start -->` and `<!-- nqt:ui:end -->` markers written once, empty, and filled by `nqt.mjs summary` |
 | `summary/index.md`, `summary/qa-log.md`, `summary/img/` | `nqt.mjs summary` | overview, every question and answer, images copied from `ui/` and `qa/` with links rewritten (agents never copy images) |
 | `feedback-<n>.md` | orchestrator | the owner's remarks for feedback round `n`, each sorted as code wrong / test wrong / small requirement change / large change |
-| `ui/` + `ui/report.json` | ui-checker | screenshots per viewport and the script report |
+| `ui/` + `ui/report.json` + `ui/ui-report.md` | ui-checker | screenshots per viewport, the script report, and the findings in user language (qc's qa-report.md points to it) |
 | `final-report.md` | orchestrator | in autopilot first a **Decisions made for you** section (from `po-decisions.md`, lowest confidence first, each with what would change); what changed (natural language), TC → where implemented → which test proves it, review and QA results, not tested, **Already in the system before this ticket** (seen, not changed), Technical part: commits and diff summary |
 
 ### ticket-brief.md sections

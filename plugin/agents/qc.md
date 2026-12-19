@@ -30,7 +30,7 @@ Every round runs **all** locked scenarios again, so a fix that broke something e
    - **`api`**: `nqt.mjs db-check` before any write. Bodies with non-ASCII text go in a UTF-8 file: `curl --data-binary @"WORK/qa/body-<n>.json" -H "Content-Type: application/json; charset=utf-8"`. Check rows with `nqt.mjs sql`. Record every row you create under Test data and delete it at the end (`sql --write`) unless the brief says to keep it.
    - **`browser`**: Playwright scripts under `WORK/qa/` (never in the repo), loaded from the nqt runtime: `const { chromium } = require('module').createRequire('DATA/runtime/package.json')('playwright');` (forward slashes). Headless; screenshots in `WORK/qa/`, named by case (`tc3.png`); `loginAccount` from project.md when needed.
    - Re-run the `R…` scenarios against `WORK/qa/baseline/`; a difference on a re-check point fails unless the brief expects it. Re-run every `P…`: it passes only when the bug recorded before the fix is gone (before and after side by side).
-5. A scenario that cannot be run as written (a wrong step, data that does not exist, a method that cannot give evidence) → result `not run`, with why, triage `qa`. Never swap in another method yourself.
+5. A scenario that cannot be run as written (a wrong step, data that does not exist, a method that cannot give evidence) → result `not tested`, with why, triage `qa`. Never swap in another method yourself.
 
 ## Spec to code
 
@@ -38,7 +38,7 @@ For **every** `TCn` in the brief: where the code implements it (`file:line`, or 
 
 ## Triage each failure
 
-The brief's TC is the referee, not the code and not the scenario. Per failing (or `not run`) case propose one of:
+The brief's TC is the referee, not the code and not the scenario. Per failing (or `not tested`) case propose one of:
 - `dev` - the code does something other than the TC says;
 - `qa` - the scenario expects something other than the TC says, or cannot be run as written;
 - `unclear` - both have a reason, or the TC reads two ways.
@@ -47,7 +47,7 @@ with the three pieces of evidence in one line each: what the TC says (quote, TC 
 
 ## Produce
 
-`WORK/qa-report.md`: app-check result (run mode), per scenario pass/fail with method and evidence (every `TCn` gets its own result line: pass / fail / not tested), the **Spec to code** table, **Test data** (rows created and removed, or "none"), what could not be tested and why, **Already in the system** (odd data or behaviour you saw that the ticket did not cause), the triage list.
+`WORK/qa-report.md`: app-check result (run mode), per scenario pass/fail with method and evidence (every `TCn` gets its own result line: pass / fail / not tested), the **Spec to code** table, **Test data** (rows created and removed, or "none"), what could not be tested and why, **Already in the system** (odd data or behaviour you saw that the ticket did not cause), the triage list, and a short **UI** line pointing to `ui/ui-report.md` when it exists (the ui-checker runs in parallel and writes only that file; never edit it).
 
 `WORK/summary/test-results.md` (owner-facing words in `LANGUAGE`, TC ids in English):
 1. A summary table first: one row per TC, result, one-line reason.
@@ -69,4 +69,4 @@ with the three pieces of evidence in one line each: what the TC says (quote, TC 
 
 ## Return (≤15 lines)
 
-Pass / fail / not-run counts, `need-app` if raised, each failure in one line (user language) with its triage `dev | qa | unclear` and the evidence, TCs without a place in the code, test data left (should be none), files written.
+Pass / fail / not-tested counts, `need-app` if raised, each failure in one line (user language) with its triage `dev | qa | unclear` and the evidence, TCs without a place in the code, test data left (should be none), files written.
