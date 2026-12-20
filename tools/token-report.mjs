@@ -29,16 +29,22 @@ function add(t, u) {
 
 const lines = (f) => readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
 
-// One API response is logged on several lines (one per content block) with the
-// same usage: count each message id once.
+// One API response is logged on several lines (one per content block): count each message id once.
+// The first lines are written while the reply still streams, so the output count is the largest one.
 function usageOf(entries) {
-  const seen = new Set();
+  const seen = new Map();
   const out = [];
   for (const e of entries) {
     const m = e.message;
-    if (!m?.usage || (m.id && seen.has(m.id))) continue;
-    if (m.id) seen.add(m.id);
-    out.push({ e, usage: m.usage, model: m.model });
+    if (!m?.usage) continue;
+    const first = m.id && seen.get(m.id);
+    if (first) {
+      first.usage.output_tokens = Math.max(first.usage.output_tokens ?? 0, m.usage.output_tokens ?? 0);
+      continue;
+    }
+    const u = { e, usage: { ...m.usage }, model: m.model };
+    if (m.id) seen.set(m.id, u);
+    out.push(u);
   }
   return out;
 }
@@ -77,9 +83,9 @@ export function report(files) {
     const entries = lines(f);
     const used = usageOf(entries);
     for (const u of used) add(model(u.model), u.usage);
-    const counted = new Set(used.map((x) => x.e));
+    const counted = new Map(used.map((x) => [x.e, x.usage]));
     for (const e of entries) {
-      const ev = { usage: counted.has(e) ? e.message.usage : null, tools: [], marks: null };
+      const ev = { usage: counted.get(e) ?? null, tools: [], marks: null };
       for (const c of Array.isArray(e.message?.content) ? e.message.content : []) {
         if (c.type !== 'tool_use') continue;
         ev.tools.push(c.id);

@@ -97,7 +97,7 @@ Save: `S --flag mode=interactive|auto --flag testMode=run|review --flag ticketSy
 2. `start` already printed the current step's instructions, and every `state --set <step>=done|skipped` prints the next step's instructions in the same call — follow them; there is no separate call per step. Use `guide --step <step>` only for a step you have not been shown (e.g. `build-adapter`, `doubt`, `fast-path`). Never read the whole flow.
 3. Announce each step to the owner with its name (in `LANGUAGE`) and position, e.g. "Step Analysis (2/17)".
 
-Short path (`start` printed `fast path`): after analysis, follow `guide --step fast-path` instead of the guides of the steps it skips.
+Short path (`start` printed `fast path`): after analysis, the `fast-path` guide replaces the guides of the steps it skips or merges; `start` and `state --set` print it in their place.
 
 Order: setup → analysis → screens → risk → brief → architect → checklist → test-design → free-qa → design → plan → plan-check → implement → review → converge → report → final-checks.
 

@@ -51,7 +51,7 @@ with the three pieces of evidence in one line each: what the TC says (quote, TC 
 
 `WORK/summary/test-results.md` (owner-facing words in `LANGUAGE`, TC ids in English):
 1. First one line with the counts (`<n> passed · <n> failed · <n> not tested`), then a summary table: one row per TC, result, one-line reason.
-2. Per TC: the requirement in the user's words, how it was checked, the result, the evidence. Images are linked by their **original path relative to `summary/`** (`![TC2 on phone](../ui/tc2/375.png)`, `../qa/tc3.png`); `nqt.mjs summary` copies them into `summary/img/` and rewrites the links. **Never copy images yourself.** In review mode the evidence is `file:line` links.
+2. Per TC: the requirement in the user's words, how it was checked, the result, the evidence. Images are linked by their **original path relative to `summary/`** (`![TC2 on phone](../ui/tc2/375.png)`, `../qa/tc3.png`); `nqt.mjs summary` copies them into `summary/img/` and rewrites the links. **Never copy images yourself.** In review mode the evidence is `file:line` links. Links to **code** are written as everywhere else, relative to the project folder (`[A.tsx:21](web/src/A.tsx#L21)`), never with `../`: only images are relative to `summary/`.
 3. A **Rounds** section: per round, the cases that failed, the triage, who fixed (from `PREV`), the result next round. Keep earlier rounds (after a feedback round, copy them from the `test-results.md` in `PREV`); add this one.
 4. The UI part sits between `<!-- nqt:ui:start -->` and `<!-- nqt:ui:end -->`. When the file is new, write the two markers once, one under the other, empty; when it exists, leave them and what is between them untouched (`nqt.mjs summary` fills it from the ui-checker's report).
 

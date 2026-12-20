@@ -27,7 +27,7 @@ import { detectHost, fetchTicket } from './lib/githost.mjs';
 import { resolveProject, rememberProject } from './lib/project-id.mjs';
 import { listRepos, resolveComponents } from './lib/workspace.mjs';
 import { snapshot, compareSnapshots, detectComponents, adapterNeeded } from './lib/health.mjs';
-import { ruleSections, agentBrief, stepGuide, agentModelTiers } from './lib/docs.mjs';
+import { ruleSections, agentBrief, currentGuide, stepGuide, agentModelTiers } from './lib/docs.mjs';
 import { planCheck } from './lib/plancheck.mjs';
 import { checkWork, CHECKED_STEPS } from './lib/workcheck.mjs';
 import { findSilenced } from './lib/silenced.mjs';
@@ -203,7 +203,7 @@ const commands = {
     console.log(s.waitingFor ? `waiting: ${s.waitingFor.kind}: ${s.waitingFor.text}` : 'waiting: nothing');
     if (boundary) console.log('boundary: suggest /clear now — run state --wait clear, tell the owner how to continue, and END your turn (do not start the next step)');
     // A finished step hands over the next step's instructions in the same call.
-    else if (args.set && s.current !== before && s.current !== 'done') console.log(`\n${stepGuide(pluginRoot, s.current)}`);
+    else if (args.set && s.current !== before && s.current !== 'done') console.log(`\n${currentGuide(pluginRoot, s)}`);
   },
   // doctor [--root dir] [--install [pg|mysql2|mssql|playwright|all ...]]
   // Required: Node, git, superpowers. Runtime packages are installed one by one:
@@ -553,7 +553,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const auto = Boolean(args.auto) || process.env.NQT_AUTOPILOT === '1';
     if (auto) setFlag(work, 'auto', true);
     const flags = readState(work).flags ?? {};
-    console.log(`mode: ${auto ? `autopilot — the product-owner agent answers for the owner, red lines included; cost cap $${cfg.autopilot.maxCostUsd}` : 'with the owner'}${flags.fast ? '; fast path (small ticket)' : ''}`);
+    console.log(`mode: ${auto ? `autopilot — the product-owner agent answers for the owner, red lines included; cost cap $${Number(process.env.NQT_MAX_COST_USD) || cfg.autopilot.maxCostUsd}` : 'with the owner'}${flags.fast ? '; fast path (small ticket)' : ''}`);
     console.log(`design bias: ${cfg.designBias}${{ ask: ' (new code gets a seam for growth; the owner decides the structure choices that matter; existing logic stays untouched)', extensible: ' (new code gets a seam for growth; existing logic stays untouched)', minimal: ' (smallest change only)' }[cfg.designBias]}`);
     console.log(`choices: ${flags.mode && flags.testMode && flags.ticketSystem ? `${flags.mode} · ${flags.testMode} · ${flags.ticketSystem}` : 'missing'}`);
     const maxRounds = Math.floor(Number(cfg.project?.converge?.maxRounds));
@@ -590,7 +590,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const note = executionNote(work);
     if (note) console.log(note);
     if (offerClarify(work, s, { auto })) console.log('clarify: none yet — ask (start-0) whether to clarify this ticket together first');
-    if (s.current !== 'done') console.log(`\n${stepGuide(pluginRoot, s.current)}`);
+    if (s.current !== 'done') console.log(`\n${currentGuide(pluginRoot, readState(work), { fresh: true })}`);
   },
   guide(args) {
     const step = args.step ?? args._[0];
@@ -923,7 +923,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   'check-links'(args) {
     const work = args._[0];
     if (!work || !args.root) throw new Error('usage: check-links <WORK> --root <PROJECT_ROOT> [--file name.md ...]');
-    const files = [].concat(args.file ?? []).length ? [].concat(args.file).map(String) : ['trace/impact.md', 'ba.md', 'ticket-brief.md', 'architecture.md', 'review.md', 'qa-report.md', 'final-report.md'];
+    const files = [].concat(args.file ?? []).length ? [].concat(args.file).map(String) : ['trace/impact.md', 'ba.md', 'ticket-brief.md', 'architecture.md', 'review.md', 'qa-report.md', 'summary/test-results.md', 'final-report.md'];
     const problems = checkLinks({ work, root: resolve(String(args.root)), files });
     if (!problems.length) return void console.log('check-links: every evidence link points at a real file and line');
     console.log(`check-links: ${problems.length} link(s) that do not hold — send them back to the agent that wrote them`);

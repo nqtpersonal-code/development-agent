@@ -27,7 +27,7 @@ claude plugin update nqt@nqt-local --scope user
 claude plugin list
 ```
 
-Dòng `nqt@nqt-local` có `Scope: user` phải là **0.20.1 trở lên** và `enabled`.
+Dòng `nqt@nqt-local` có `Scope: user` phải là **0.20.2 trở lên** và `enabled`.
 
 **2. Chọn ticket cho vòng 1.** Ticket thật, nhỏ, và:
 - sửa 1 đến 3 chỗ, bạn biết rõ kết quả đúng phải thế nào;

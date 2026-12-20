@@ -1,5 +1,5 @@
 // Deterministic plan check: every acceptance criterion has a task, every
-// must-patch file is in the plan, no do-not-touch file is. Regression checks
+// must-patch file is in the plan, no do-not-touch file is changed by it. Regression checks
 // belong to QA's scenarios, not to the plan, so they are not required here.
 export const CODE_EXT = 'tsx?|jsx?|mjs|cjs|vue|svelte|cs|cshtml|razor|sql|py|java|kt|go|rb|php|html|scss|css';
 // A path with a folder (any extension), or a bare code file name.
@@ -28,11 +28,56 @@ export function changePointFiles(brief, re) {
   return [...new Set(out)];
 }
 
+// A plan may name a do-not-touch file to say it is left alone, or that its output is used; that is not
+// a change. A declared change ("Modify: …") always counts, whatever else its line says.
+const DECLARED = /^[\s>*_-]*(?:\[[ x]\]\s*)?[*_]*(?:modify|create|delete|rename|move|sửa|tạo|xoá|xóa|thêm)(?!\p{L})[^:\n]{0,40}:/iu;
+const USES = /^[\s>*_-]*(?:consumes|reads?|references?|tham chiếu|đọc)(?!\p{L})[^:\n]{0,40}:/iu;
+const LEAVE = /(?:do[\s_-]?not|don['’]t|never|must not)[\s_-]+(?:be[\s_-]+)?(?:touch|chang|modif|edit)\p{L}*|not (?:touched|changed|modified|edited)|unchanged|left (?:alone|as is)|không (?:được )?(?:đụng|sửa|đổi|thay đổi|chạm)|giữ nguyên/iu;
+const CHANGE = /(?<!\p{L})(?:modify|change|edit|update|add|rewrite|sửa|thêm|đổi)(?!\p{L})/iu;
+
+function positions(text, file) {
+  const name = file.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return [...text.matchAll(new RegExp(file.includes('/') ? name : `\\b${name}\\b`, 'g'))].map((m) => m.index);
+}
+
+// The lines of a plan, each with whether it stands under a "do not touch" title.
+function planLines(plan) {
+  let underHeading = false, underLead = false;
+  return plan.split(/\r?\n/).map((line) => {
+    const bullet = /^\s*(?:[-*+]|\d+\.)\s/.test(line);
+    if (/^#{1,6}\s/.test(line)) {
+      underHeading = LEAVE.test(line);
+      underLead = false;
+    } else if (line.trim() && !bullet) {
+      underLead = LEAVE.test(line) && /:[\s*_]*$/.test(line);
+    }
+    return { line, leave: underHeading || underLead };
+  });
+}
+
+// Does the plan change this file, as far as its text says?
+export function planChanges(plan, file) {
+  return planLines(plan).some(({ line, leave }) => {
+    if (!positions(line, file).length) return false;
+    if (DECLARED.test(line)) return true;
+    if (leave || USES.test(line)) return false;
+    return line.split(/(?<=[.;!?])\s+/).some((sentence) => {
+      const said = LEAVE.exec(sentence);
+      return positions(sentence, file).some((at) => {
+        if (!said) return true;
+        // "Change A, do not touch B": only B is left alone.
+        const end = said.index + said[0].length;
+        return CHANGE.test(at < said.index ? sentence.slice(0, said.index) : sentence.slice(end, at));
+      });
+    });
+  });
+}
+
 export function planCheck({ brief, plan, outOfScopeCriteria = [] }) {
   const inPlan = (s) => plan.includes(s) || plan.includes(s.split('/').pop());
   const uncoveredCriteria = criteriaIds(brief).filter((id) => !outOfScopeCriteria.includes(id) && !tcPattern(id).test(plan));
   const missingMustPatch = changePointFiles(brief, MUST).filter((f) => !inPlan(f));
-  const touchesForbidden = changePointFiles(brief, FORBID).filter((f) => f.includes('/') ? plan.includes(f) : new RegExp(`\\b${f.replace(/\./g, '\\.')}\\b`).test(plan));
+  const touchesForbidden = changePointFiles(brief, FORBID).filter((f) => planChanges(plan, f));
   const verdict = uncoveredCriteria.length || missingMustPatch.length || touchesForbidden.length ? 'revise' : 'pass';
   return { verdict, uncoveredCriteria, missingMustPatch, touchesForbidden };
 }

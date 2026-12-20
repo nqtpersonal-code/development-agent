@@ -107,7 +107,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     onSessionId(id); // before it starts: a runner killed at any moment leaves its trace
     const r = await runSession({
       command: claudeCommand({ claude, model, id, addDirs: [dataDir ?? join(work, '..', '..', '..')] }),
-      cwd: root, input: sessionPrompt({ ticket, project, feedback }), env: { ...process.env, NQT_AUTOPILOT: '1' }, timeoutMs: sessionTimeoutMs, onPid,
+      cwd: root, input: sessionPrompt({ ticket, project, feedback }), env: { ...process.env, NQT_AUTOPILOT: '1', NQT_MAX_COST_USD: String(maxCostUsd) }, timeoutMs: sessionTimeoutMs, onPid,
     });
     onSessionId(null);
     let meta = {};

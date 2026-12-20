@@ -238,7 +238,7 @@ const LINK_FILES = {
   analysis: ['trace/impact.md', 'ba.md'],
   brief: ['ticket-brief.md'],
   review: ['review.md'],
-  converge: ['qa-report.md'],
+  converge: ['qa-report.md', 'summary/test-results.md'],
 };
 
 // With `root` (the project folder) the evidence links in the step's files are checked too.

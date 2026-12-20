@@ -66,6 +66,20 @@ export function stepGuide(pluginRoot, step) {
   return found.join('\n\n');
 }
 
+// On the short path these steps are skipped or merged into one dispatch, so their own guides would send
+// the lead back to the full flow.
+const FAST_STEPS = ['screens', 'risk', 'architect', 'checklist', 'free-qa', 'design', 'plan', 'plan-check', 'implement'];
+const FAST_AS_USUAL = ['brief', 'test-design'];
+
+// The guide of the ticket's current step, on the path the ticket takes. `fresh`: a session that starts
+// here and has not seen the short path's instructions yet.
+export function currentGuide(pluginRoot, state, { fresh = false } = {}) {
+  const step = state.current;
+  if (state.flags?.fast && FAST_STEPS.includes(step)) return stepGuide(pluginRoot, 'fast-path');
+  const guide = stepGuide(pluginRoot, step);
+  return fresh && state.flags?.fast && FAST_AS_USUAL.includes(step) ? `${guide}\n\n${stepGuide(pluginRoot, 'fast-path')}` : guide;
+}
+
 // The work files each agent reads or writes: its brief carries only those rows of
 // the work-files table (every agent pays for every line of its brief on every turn).
 export const AGENT_FILES = {
