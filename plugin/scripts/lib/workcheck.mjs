@@ -133,8 +133,11 @@ export function decisionIds(work) {
 const cites = (text, id) => new RegExp(`(?<![\\w-])${id.replace(/[-]/g, '\\-')}(?!\\d)`, 'i').test(text);
 // The decisions a file names nowhere: each must be checked by a scenario, or listed under
 // "Decisions without a scenario" with why.
+// A decision checked in an earlier part of the ticket (history/part-<n>/) needs no new scenario.
 export function uncoveredDecisions(work, text) {
-  return decisionIds(work).filter((id) => !cites(text, id));
+  const hist = join(work, 'history');
+  const earlier = existsSync(hist) ? readdirSync(hist).filter((d) => /^part-\d+$/.test(d)).map((d) => read(work, `history/${d}/test-scenarios.md`) ?? '').join('\n') : '';
+  return decisionIds(work).filter((id) => !cites(text, id) && !cites(earlier, id));
 }
 
 const CHECKS = {

@@ -132,6 +132,8 @@ a draft → work as usual and do not mention it.
   system works today; still open → an ordinary question. An answer that adds work is a difference, not a detail.
 - It does not narrow your work: look for what it does not mention as carefully as without it.
 - A mockup shows what is on the screen and where it leads, not pixels: the project's own screens decide the style.
+- **Parts**: when it has a `Parts` section, this run works only the items of the part on its `Part now:` line. The items of later parts are left out of this run as if under "Not doing" (no requirement, scenario or code for them), and nothing of this part may make them harder later. A part that is finished stays decided: a later part builds on it.
+- **Technical direction** is the proposer's advice, not the owner's decision: the architect and the plan use it when it fits the code and choose otherwise when something fits better, saying so in one line. It is never a question, a finding or a reason to fail a check.
 
 ## Surgical changes
 

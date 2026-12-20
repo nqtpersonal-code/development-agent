@@ -63,7 +63,8 @@ export function sessionPrompt({ ticket, project, feedback }) {
 // and file edits there are accepted without a prompt nobody would answer.
 // `id` (a UUID) marks the session's command line, so that it can be found when its runner is gone.
 export function claudeCommand({ claude = 'claude', model, addDirs = [], id, denied = checkDenials() } = {}) {
-  return [claude, '-p', '--output-format', 'stream-json', '--verbose', ...(model ? ['--model', model] : []), ...(id ? ['--session-id', id] : []),
+  // Effort never above medium, for the lead and every agent (the owner's rule).
+  return [claude, '-p', '--output-format', 'stream-json', '--verbose', '--effort', 'medium', ...(model ? ['--model', model] : []), ...(id ? ['--session-id', id] : []),
     '--permission-mode', 'acceptEdits', ...addDirs.flatMap((d) => ['--add-dir', `"${d}"`]),
     '--strict-mcp-config', '--tools', `"${TOOLS}"`, '--settings', `"${JSON.stringify(SETTINGS).replace(/"/g, '\\"')}"`,
     '--allowedTools', `"${ALLOWED}"`, '--disallowedTools', ...[...DISALLOWED, ...denied].map((d) => `"${d}"`)].join(' ');

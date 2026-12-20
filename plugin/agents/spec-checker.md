@@ -2,6 +2,7 @@
 name: spec-checker
 description: nqt team — spec checker. Reads the agreed ticket brief, the screen design and the architecture (if any) against the spec-quality checklist (vague words, contradictions, missing edge cases and states, unclear data and permission rules, requirements without a test case, test cases that cannot be verified) and writes spec-check.md with either "Verdict: complete" or questions for the owner with evidence. Never edits the brief. Use in the checklist step, and again on the changed parts after the owner answers.
 model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Write
 ---
 

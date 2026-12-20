@@ -49,7 +49,7 @@ import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, plainText, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
 import { logQuestion, logAnswer, hasQuestion, questionText, nextId, readLog } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
-import { approveProposal, briefAgainstProposal, proposalGate, proposalLines, proposalProblems, runnerGate } from './lib/proposal.mjs';
+import { approveProposal, briefAgainstProposal, nextPart, proposalGate, proposalLines, proposalProblems, runnerGate } from './lib/proposal.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
@@ -882,7 +882,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   proposal(args) {
     const work = args._[0];
     const state = work && readState(work);
-    if (!state) throw new Error('usage: proposal <WORK> [--approve --q <approval id> --root <PROJECT_ROOT>] [--brief]');
+    if (!state) throw new Error('usage: proposal <WORK> [--approve --q <approval id> --root <PROJECT_ROOT>] [--brief] [--next-part --q <approval id>]');
     const unattended = process.env.NQT_AUTOPILOT === '1';
     if (args.brief) {
       const { problems } = checkWork(work, 'brief');
@@ -899,6 +899,12 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       logQuestion(work, { id, step: 'brief', text: vi ? 'Duyệt bản tóm tắt ticket?' : 'Approve the ticket brief?' });
       logAnswer(work, { id, by: 'lead', answer: vi ? 'Duyệt' : 'Approved', reason: vi ? 'Theo quy tắc: không khác gì so với đề xuất chủ dự án đã duyệt' : 'By rule: nothing departs from the proposal the owner approved' });
       console.log(`brief: approved by rule (nothing departs from the approved proposal); logged as ${id}`);
+      return;
+    }
+    if (args['next-part']) {
+      if (unattended) throw new Error('only the owner starts the next part, in their own session');
+      const r = nextPart(work, typeof args.q === 'string' ? args.q : '');
+      console.log(`part ${r.part} started (${r.items.join(', ')}): the results of the part before are in "${slash(r.dir)}" (${r.moved.length} files); the flow goes on from the analysis on the same branch`);
       return;
     }
     if (args.approve) approveProposal(work, typeof args.q === 'string' ? args.q : '', { date: new Date().toISOString().slice(0, 10), unattended });

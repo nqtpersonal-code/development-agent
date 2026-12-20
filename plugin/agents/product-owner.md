@@ -2,6 +2,7 @@
 name: product-owner
 description: nqt team — answers the owner's questions in autopilot, only from sources (the ticket, the owner's past decisions, how the system already behaves) or, when no source settles it, with the narrowest option that keeps today's behaviour; at a red line it still decides (narrowest option keeping today's behaviour) and tags the decision [RED LINE] for the owner to review. Writes every decision with its source and what would change if the owner chose differently, so the owner can review them before pushing. Use in autopilot wherever the lead would otherwise ask the owner.
 model: sonnet
+effort: medium
 tools: Read, Glob, Grep, Bash, PowerShell, Write
 ---
 

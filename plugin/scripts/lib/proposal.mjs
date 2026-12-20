@@ -2,15 +2,17 @@
 // the analysis. Once approved it is the owner's decision, so nothing here accepts it on a prompt's word:
 // the approval is an answer of the owner in the log, and it holds for exactly the text and mockups shown.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, mkdirSync, statSync, writeFileSync, cpSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { missingAnswers, readLog } from './qalog.mjs';
 import { isNone } from './facts.mjs';
-import { readState, writeState } from './state.mjs';
+import { readState, writeState, reopenFrom } from './state.mjs';
 
 export const PROPOSAL = 'proposal.md';
 const SECTIONS = ['Understanding', 'Work items', 'Mockups', 'Not doing', 'Assumptions', 'Questions'];
 const STATUS = /^Status:[^\n\r]*$/m;
+// Which part of a ticket split in parts this run works; moving on is the owner's act, not a change of what they approved.
+const PART_NOW = /^Part now:[^\n\r]*$/m;
 // An item opens its bullet, table row or heading: "### G1 · …", "- G1 · …", "| G1 | …".
 const idAtStart = (letter) => new RegExp(`^\\s*(?:[-*]\\s+|\\|\\s*|#{1,6}\\s+)[*\`]*(${letter}\\d+)\\b`);
 const uniq = (a) => [...new Set(a)];
@@ -35,14 +37,30 @@ export function readProposal(work) {
     status: (STATUS.exec(text)?.[0] ?? '').replace(/^Status:\s*/, '').trim(),
     items: uniq(ids('G').map(([id]) => id)),
     mockups: ids('M').map(([id, l]) => ({ id, file: /\]\((proposal\/mockups\/[^)]+)\)/.exec(l)?.[1] ?? null })),
+    ...parts(text),
   };
+}
+
+// "## Parts": one line per part, "- Part 1 · G1, G2 — what it delivers"; none → the ticket is one part.
+function parts(text) {
+  const body = sectionOf(text, 'Parts') ?? '';
+  const list = body.split(/\r?\n/).map((l) => /^\s*[-*]\s+[*`]*Part\s+(\d+)\b(.*)$/i.exec(l)).filter(Boolean)
+    .map((m) => ({ n: Number(m[1]), items: uniq(m[2].match(/\bG\d+\b/g) ?? []) }));
+  const now = Number(/\d+/.exec(PART_NOW.exec(text)?.[0] ?? '')?.[0] ?? (list.length ? list[0].n : 0));
+  return { parts: list, partNow: list.length ? now : null };
+}
+
+// The items this run works: those of the current part, or all of them.
+export function currentItems(p) {
+  if (!p.parts.length) return p.items;
+  return p.parts.find((x) => x.n === p.partNow)?.items ?? [];
 }
 
 const mockupFiles = (work, p) => uniq(p.mockups.filter((m) => m.file).map((m) => join(work, decodeURI(m.file))));
 
 // What the owner approves: the text without its status line, and the mockups it links.
 function fingerprint(work, p) {
-  const h = createHash('sha256').update(p.text.replace(STATUS, '').replace(/\r\n/g, '\n').trim());
+  const h = createHash('sha256').update(p.text.replace(STATUS, '').replace(/^Part now:[^\n\r]*(?:\r?\n)?/m, '').replace(/\r\n/g, '\n').trim());
   for (const f of mockupFiles(work, p)) h.update('\0').update(existsSync(f) ? readFileSync(f) : 'missing');
   return h.digest('hex');
 }
@@ -55,6 +73,13 @@ export function proposalProblems(work) {
   if (!STATUS.test(p.text)) out.push(`${PROPOSAL} has no "Status:" line`);
   if (!p.items.length) out.push(`${PROPOSAL} has no work items (G1, G2, … each opening a heading, a bullet or a table row)`);
   for (const f of p.mockups) if (f.file && !existsSync(join(work, decodeURI(f.file)))) out.push(`${PROPOSAL} links ${f.file}, which does not exist`);
+  if (p.parts.length) {
+    for (const id of p.items) {
+      const in_ = p.parts.filter((x) => x.items.includes(id)).length;
+      if (in_ !== 1) out.push(`${id} is in ${in_} parts of "Parts": every item belongs to exactly one`);
+    }
+    if (!p.parts.some((x) => x.n === p.partNow)) out.push(`${PROPOSAL} → "Part now: ${p.partNow}" names no part of "Parts"`);
+  }
   if (/^\s*[-*+#]*\s*[*`]*Q\d+\b/m.test(sectionOf(p.text, 'Questions') ?? '')) out.push(`${PROPOSAL} still has open questions: ask them, then update the proposal with the answers`);
   for (const id of missingAnswers(work).filter((x) => /^proposal-/.test(x))) out.push(`${id} was asked but has no answer`);
   return out;
@@ -116,14 +141,14 @@ export function unweighedItems(work, baText) {
   if (!approved(work)) return [];
   const lines = (sectionOf(baText, 'Proposal\\b') ?? '').split(/\r?\n/);
   const weighed = new Set(lines.filter((l) => /\b(kept|changed|question)\b/i.test(l)).map((l) => idAtStart('G').exec(l)?.[1]).filter(Boolean));
-  return readProposal(work).items.filter((id) => !weighed.has(id));
+  return currentItems(readProposal(work)).filter((id) => !weighed.has(id));
 }
 
 // The brief against the approved proposal.
 export function briefAgainstProposal(work, brief) {
   if (!approved(work)) return { problems: [], same: false };
   const diff = sectionOf(brief, 'Differences from the proposal');
-  const problems = readProposal(work).items.filter((id) => !new RegExp(`\\b${id}\\b`).test(brief)).map((id) => `${id} of the approved proposal is nowhere in ticket-brief.md: name it at the requirement that carries it, or under "Differences from the proposal"`);
+  const problems = currentItems(readProposal(work)).filter((id) => !new RegExp(`\\b${id}\\b`).test(brief)).map((id) => `${id} of the approved proposal is nowhere in ticket-brief.md: name it at the requirement that carries it, or under "Differences from the proposal"`);
   if (diff === null || !diff.trim()) problems.push('ticket-brief.md has no "Differences from the proposal" section (what departs from the approved proposal and why, or "none")');
   return { problems, same: diff !== null && Boolean(diff.trim()) && isNone(diff) };
 }
@@ -139,8 +164,50 @@ export function proposalLines(work, state, { auto = false } = {}) {
     const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
     const is = { draft: 'draft, not approved yet', changed: 'CHANGED after the owner approved it: ask again', approved: `approved by the owner (${state.proposal?.at})` }[proposalStatus(work, state)];
     out.push(`proposal: ${is}; ${count(p.items.length, 'work item')}, ${count(p.mockups.filter((m) => m.file).length, 'mockup')} — ${PROPOSAL}`);
+    if (p.parts.length) {
+      const later = p.parts.filter((x) => x.n > p.partNow);
+      out.push(`part: ${p.partNow} of ${p.parts.length} now (${currentItems(p).join(', ')}); ${later.length ? `later: ${later.map((x) => `part ${x.n} (${x.items.join(', ')})`).join(', ')} — not worked in this run` : 'the last part'}`);
+      if (later.length && ['report', 'final-checks'].every((s) => state.steps[s] === 'done')) out.push(`next part: ${later[0].n} (${later[0].items.join(', ')}) — ask the owner whether to start it now (proposal --next-part)`);
+    }
   } else if (state.flags.proposal === 'skip') out.push('proposal: none, the owner did not want one for this ticket');
   else if (!auto && undecided(work, state)) out.push('proposal: ask (start-0) — whether the owner wants to approve a proposal first');
   if (state.steps.proposal === 'pending' && existsSync(join(work, 'clarify', 'clarify.md'))) out.push('older clarify guide: clarify/clarify.md, with its mockups and study — material for the proposal, to be checked');
   return out;
+}
+
+// Work files of one part's run: moved to history/part-<n>/ when the next part starts, so that every
+// step writes its own again. The ticket, the proposal, the impact map and the Q&A log stay.
+const PART_FILES = ['ba.md', 'screens.md', 'mockup', 'risk.md', 'ticket-brief.md', 'architecture.md', 'spec-check.md',
+  'test-scenarios.md', 'questions.md', 'questionnaire.md', 'spec.md', 'plan.md', 'plan-check.md', 'implementation-notes.md',
+  'po-decisions.md', 'qa', 'superpowers-review.md', 'review.md', 'qa-report.md', 'summary/test-results.md', 'summary/img',
+  'ui', 'final-report.md', 'final-checks.json', 'checks'];
+
+// Starts the next part: the current one is finished and the owner said so (`approval`, answered by them).
+export function nextPart(work, approval) {
+  const p = readProposal(work);
+  const s = readState(work);
+  if (!p || !s) throw new Error(`no proposal or state in ${work}`);
+  if (!p.parts.length) throw new Error('the proposal is not split in parts');
+  const next = p.parts.find((x) => x.n > p.partNow);
+  if (!next) throw new Error(`part ${p.partNow} is the last part`);
+  if (!['report', 'final-checks'].every((x) => s.steps[x] === 'done')) throw new Error(`part ${p.partNow} is not finished: the report and the final checks come first`);
+  const e = readLog(work).find((x) => x.id === approval);
+  if (!e || e.answer === null || e.by !== 'owner') throw new Error(`${approval || 'the approval'} has no answer of the owner in the Q&A log: ask them first (ask --id approval-next)`);
+  const dir = join(work, 'history', `part-${p.partNow}`);
+  const moved = [];
+  for (const f of PART_FILES) {
+    const from = join(work, f);
+    if (!existsSync(from)) continue;
+    const to = join(dir, f);
+    mkdirSync(join(to, '..'), { recursive: true });
+    try { renameSync(from, to); } catch { cpSync(from, to, { recursive: true }); rmSync(from, { recursive: true, force: true, maxRetries: 3 }); }
+    moved.push(f);
+  }
+  writeFileSync(join(work, PROPOSAL), PART_NOW.test(p.text) ? p.text.replace(PART_NOW, `Part now: ${next.n}`) : p.text.replace(STATUS, (m) => `${m}\nPart now: ${next.n}`), 'utf8');
+  reopenFrom(work, 'analysis');
+  const after = readState(work);
+  Object.assign(after.flags, { architect: null, fast: null, hasUI: null });
+  after.planCheckRounds = 0;
+  writeState(work, after);
+  return { part: next.n, items: next.items, dir, moved };
 }

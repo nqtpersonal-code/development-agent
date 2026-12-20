@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmp } from '../helpers/tmp.mjs';
-import { approveProposal, briefAgainstProposal, proposalGate, proposalLines, proposalProblems, proposalStatus, readProposal, runnerGate } from '../../plugin/scripts/lib/proposal.mjs';
+import { approveProposal, briefAgainstProposal, currentItems, nextPart, proposalGate, proposalLines, proposalProblems, proposalStatus, readProposal, runnerGate } from '../../plugin/scripts/lib/proposal.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
 import { logAnswer, logQuestion, readLog } from '../../plugin/scripts/lib/qalog.mjs';
 import { agentBrief } from '../../plugin/scripts/lib/docs.mjs';
@@ -305,4 +305,52 @@ test('with an approved proposal, the steps that repeat it are skipped without as
   assert.match(g('checklist'), /Approved proposal[^\n]*checklist=skipped/);
   assert.match(g('plan-check'), /approved proposal[^\n]*the script is the check/);
   assert.match(g('design'), /Approved proposal[^\n]*skip\*\* without asking/);
+});
+
+const PARTS = '## Parts\n- Part 1 · G1 — cách tính phí\n- Part 2 · G2 — cột số buổi được trừ\n\n## Not doing';
+function partedTicket() {
+  const w = ticket();
+  put(join(w, 'proposal.md'), proposal().replace('## Not doing', PARTS));
+  age(w);
+  say(w, 'approval-1', 'Duyệt');
+  approveProposal(w, 'approval-1', day);
+  setStep(w, 'setup', 'done');
+  setStep(w, 'proposal', 'done');
+  return w;
+}
+
+test('a proposal in parts: the run works the current part only, and every item is in one part', () => {
+  const w = partedTicket();
+  const p = readProposal(w);
+  assert.deepEqual(p.parts, [{ n: 1, items: ['G1'] }, { n: 2, items: ['G2'] }]);
+  assert.equal(p.partNow, 1);
+  assert.deepEqual(currentItems(p), ['G1']);
+  assert.match(proposalLines(w, readState(w)).join('\n'), /part: 1 of 2 now \(G1\); later: part 2 \(G2\)/);
+  assert.deepEqual(briefAgainstProposal(w, '## Requirements\n- R1 (G1)\n## Differences from the proposal\nnone\n').problems, []);
+  const bad = ticket();
+  put(join(bad, 'proposal.md'), proposal().replace('## Not doing', '## Parts\n- Part 1 · G1, G2\n- Part 2 · G2\n\n## Not doing'));
+  assert.match(proposalProblems(bad).join(), /G2 is in 2 parts/);
+});
+
+test('the next part starts only after the report and final checks, on the owner\'s word, keeping the approval', () => {
+  const w = partedTicket();
+  put(join(w, 'ba.md'), '# BA part 1');
+  put(join(w, 'test-scenarios.md'), '### TC1 (Checks: proposal-Q1)');
+  put(join(w, 'final-report.md'), 'part 1 done');
+  say(w, 'approval-2', 'Làm phần 2');
+  assert.throws(() => nextPart(w, 'approval-2'), /not finished/);
+  for (const s of ['analysis', 'brief', 'test-design', 'plan', 'implement', 'review', 'converge', 'report', 'final-checks']) setStep(w, s, 'done');
+  assert.match(proposalLines(w, readState(w)).join('\n'), /next part: 2 \(G2\)/);
+  say(w, 'approval-3', 'ok', 'product-owner');
+  assert.throws(() => nextPart(w, 'approval-3'), /owner/);
+  const r = nextPart(w, 'approval-2');
+  assert.equal(r.part, 2);
+  assert.ok(existsSync(join(w, 'history', 'part-1', 'ba.md')) && !existsSync(join(w, 'ba.md')));
+  assert.ok(existsSync(join(w, 'history', 'part-1', 'final-report.md')));
+  assert.equal(proposalStatus(w), 'approved', 'moving on is not a change of the approved text');
+  assert.deepEqual(currentItems(readProposal(w)), ['G2']);
+  const s = readState(w);
+  assert.equal(s.current, 'analysis');
+  assert.equal(s.steps.proposal, 'done');
+  assert.throws(() => nextPart(w, 'approval-2'), /last part/);
 });

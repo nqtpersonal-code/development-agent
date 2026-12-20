@@ -107,3 +107,12 @@ test('owner corrections are kept durably: corrections.md row for ba, ba keeps ea
   assert.doesNotMatch(flow, /CORRECTIONS=/);
   assert.match(flow, /CORRECTIONS_FILE/);
 });
+
+test('effort is never above medium: every agent says low or medium, and the runner starts its sessions at medium', async () => {
+  for (const a of AGENTS) {
+    const fm = parseFrontmatter(readFileSync(join(plugin, 'agents', `${a}.md`), 'utf8'));
+    assert.match(String(fm.effort), /^(low|medium)$/, `${a}: effort ${fm.effort}`);
+  }
+  const { claudeCommand } = await import('../../plugin/scripts/lib/autopilot.mjs');
+  assert.match(claudeCommand(), / --effort medium /);
+});

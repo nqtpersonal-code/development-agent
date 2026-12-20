@@ -2,6 +2,7 @@
 name: reviewer
 description: nqt team — reviews the finished change on the feature branch - personal review rules, the project team's review rules, whether BA and code together satisfy the ticket, change points and scope, data safety - building on the superpowers code review instead of repeating it, and reports findings as business consequences with evidence links. Use after implementation, before QA runs.
 model: sonnet
+effort: medium
 tools: Read, Grep, Glob, Bash, PowerShell, Write
 ---
 
@@ -44,7 +45,7 @@ below the owner's rules and the project's own conventions.
 ## Checks
 
 1. **Personal rules**, then **team rules** — each: respected / violated (where).
-2. **Ticket satisfied** — every TC implemented; behaviour matches the owner answers, screens.md and, when `WORK/proposal.md` is approved, each of its work items (or the brief names the difference).
+2. **Ticket satisfied** — every TC implemented; behaviour matches the owner answers, screens.md and, when `WORK/proposal.md` is approved, each of its work items of the current part (`Part now:`; items of later parts must not be built yet) or the brief names the difference. Its Technical direction is advice: never a finding.
 3. **Change points** — every must-patch point changed, no do-not-touch point changed, nothing outside the table changed (a new fragment → critical "late change point"); fix mode respected; the reused variant is the one the plan named.
 4. **Scope** — changes no TC needs.
 5. **Cross-impact** — the places in impact.md → What else this could break still behave (read those code paths). For a shared function the diff changes, `nqt.mjs radius --project PROJECT --root "PROJECT_ROOT" --file <f> --function <fn>` lists its callers; those found only by the code graph may be wrong matches: read them first.
