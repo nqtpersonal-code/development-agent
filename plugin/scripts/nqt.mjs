@@ -49,7 +49,7 @@ import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
 import { runSql } from './lib/sql.mjs';
-import { appCheck } from './lib/appcheck.mjs';
+import { appCheck, stopApps } from './lib/appcheck.mjs';
 import { parseTicketRef } from './lib/githost.mjs';
 import { ticketAuth } from './lib/ticketauth.mjs';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -754,6 +754,17 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     }
     return bad ? 1 : 0;
   },
+  // app-stop --port <n> [--port <n>] [--root dir]: ends the app on those ports only if it runs from that folder.
+  'app-stop'(args) {
+    const ports = [].concat(args.port ?? []).map(Number).filter(Boolean);
+    if (!ports.length) throw new Error('usage: app-stop --port <n> [--port <n>] [--root <project dir>]');
+    let left = 0;
+    for (const r of stopApps({ ports, root: resolve(args.root ?? process.cwd()) })) {
+      if (!r.stopped && r.pid) left++;
+      console.log(`port ${r.port}: ${r.stopped ? `stopped (pid ${r.pid})` : `left alone${r.pid ? ` (pid ${r.pid})` : ''} — ${r.why}`}`);
+    }
+    return left ? 1 : 0;
+  },
   summary(args) {
     const work = args._[0];
     if (!work) throw new Error('usage: summary <WORK>');
@@ -878,7 +889,15 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     }
     const cfg = projectConfig(dataDir, project);
     const maxCostUsd = Number(args['max-cost']) > 0 ? Number(args['max-cost']) : cfg.autopilot.maxCostUsd;
+    const since = new Date();
+    // Sessions end without stopping what they started: close this run's apps when the run stops.
+    const closeApps = () => {
+      const fm = projectConfig(dataDir, project).project;
+      const ports = [fm.appUrl, fm.apiUrl].map((u) => Number(/:(\d+)/.exec(String(u ?? ''))?.[1])).filter(Boolean);
+      return stopApps({ ports, root, since }).filter((a) => a.stopped).map((a) => `closed the app this run started on port ${a.port} (pid ${a.pid})`);
+    };
     const r = await runAutopilot({
+      closeApps,
       root, work, ticket, dataDir, project: typeof args.project === 'string' ? args.project : undefined, maxCostUsd,
       maxSessions: Number(args['max-sessions']) > 0 ? Number(args['max-sessions']) : 12,
       model: typeof args.model === 'string' ? args.model : cfg.autopilot.model === 'inherit' ? undefined : cfg.autopilot.model,

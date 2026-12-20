@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { walkFiles } from './files.mjs';
+import { killTree } from './proc.mjs';
 
 const norm = (p) => String(p ?? '').replace(/\\/g, '/').toLowerCase();
 const ABSOLUTE = /(^|[\s"'=])([A-Za-z]:[\\/]|\/(?!\/))/;
@@ -8,11 +9,19 @@ const ABSOLUTE = /(^|[\s"'=])([A-Za-z]:[\\/]|\/(?!\/))/;
 const argsOf = (cmd) => String(cmd ?? '').trim().replace(/^("[^"]*"|\S+)/, '');
 const WATCH =/--watch|\bwatch\b|vite|webpack(-dev)?-server|next dev|nodemon|ts-node-dev|tsx watch|ng serve|dotnet watch/i;
 
+// Is `root` itself, or a path under it, named in `text`? "…/ticket-1" is not part of "…/ticket-1f".
+function inside(text, root) {
+  const t = norm(text);
+  const r = norm(root).replace(/\/+$/, '');
+  for (let i = t.indexOf(r); r && i !== -1; i = t.indexOf(r, i + 1)) if (/^(?:$|[\/\s"';])/.test(t.slice(i + r.length))) return true;
+  return false;
+}
+
 // Pure decision: is the process on the port this ticket folder's app, and is it
 // running the current code? A watching dev server reloads by itself.
 export function judgeApp({ port, owner, root, newestChange }) {
   if (!owner) return { port, status: 'free', advice: 'nothing listens on this port: start the app from this ticket folder' };
-  const inRoot = norm(owner.commandLine).includes(norm(root)) || (owner.cwd ? norm(owner.cwd).startsWith(norm(root)) : false);
+  const inRoot = inside(owner.commandLine, root) || (owner.cwd ? inside(owner.cwd, root) : false);
   // Without a cwd, a command line whose arguments hold no absolute path
   // ("node dist/main.js") cannot say which folder it runs from.
   const knowable = inRoot || owner.cwd || ABSOLUTE.test(argsOf(owner.commandLine));
@@ -54,6 +63,20 @@ export function newestChange(root) {
     } catch { /* file vanished */ }
   }
   return newest ? new Date(newest) : null;
+}
+
+// The only way an agent or the runner ends an app: a port's process is ended when it runs from
+// `root`, never one from another folder or one whose folder cannot be told. `since` keeps apps that
+// were already running before that moment.
+export function stopApps({ ports, root, since = null, check = appCheck, kill = killTree }) {
+  return ports.map((port) => {
+    const a = check({ port, root });
+    if (a.status === 'free') return { port, stopped: false, why: 'nothing listens on it' };
+    if (a.status !== 'current' && a.status !== 'stale') return { port, pid: a.pid, stopped: false, why: a.status === 'unknown' ? 'cannot tell which folder its process runs from' : 'its process was started from another folder' };
+    if (since && !(Date.parse(a.startedAt) >= since.getTime())) return { port, pid: a.pid, stopped: false, why: 'it was already running before' };
+    kill(a.pid);
+    return { port, pid: a.pid, stopped: true };
+  });
 }
 
 export function appCheck({ port, root }) {

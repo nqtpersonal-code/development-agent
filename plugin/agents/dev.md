@@ -61,7 +61,7 @@ In every mode:
 - A question for the owner → stop and return it to the lead; never ask yourself.
 - Leave the app as you found it: a self-check never stops a server or dev server you
   did not start. Need the new build running → start your own copy on a free port,
-  check, stop that copy. Note in your report which ports were running before and after.
+  check, stop that copy with `node "PLUGIN/scripts/nqt.mjs" app-stop --port <its port> --root "PROJECT_ROOT"` (start it with absolute paths; never end a process any other way). Note in your report which ports were running before and after.
 
 ## Excuses to refuse
 

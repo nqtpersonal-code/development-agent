@@ -15,7 +15,10 @@ const ALLOWED = 'Agent Skill Bash PowerShell Read Write Edit Glob Grep TodoWrite
 // The runner never lets its sessions push, publish or merge, whatever a prompt says. "*" may stand
 // in the middle of a rule and matches any text, so "git -C * push*" also refuses another
 // `git -C <dir>` command with the word push in it (a commit message): the safe side.
-const DISALLOWED = ['git push:*', 'git -C * push*', 'gh pr create:*', 'gh pr merge:*', 'glab mr create:*', 'glab mr merge:*']
+// Nor end a process: nobody is there to say whose it is. An app of the ticket's own folder is ended
+// with `nqt.mjs app-stop`, which checks that first.
+const DISALLOWED = ['git push:*', 'git -C * push*', 'gh pr create:*', 'gh pr merge:*', 'glab mr create:*', 'glab mr merge:*',
+  '*Stop-Process*', '*spps *', '*taskkill*', 'kill *', '* kill *', '*pkill *', '*killall *', '*.Kill*']
   .flatMap((c) => [`Bash(${c})`, `PowerShell(${c})`]);
 
 // Every turn of a session carries the definitions of what it could use. These sessions load only the
@@ -103,7 +106,7 @@ function runSession({ command, cwd, input, env, timeoutMs, onPid }) {
   });
 }
 
-async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
+async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, closeApps = () => [], claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
   const logFile = join(work, 'autopilot.log');
   const log = (line) => appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8');
   log(`start: ticket ${ticket}, cost cap $${maxCostUsd}, at most ${maxSessions} sessions`);
@@ -136,6 +139,8 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     if (meta.result) log(`  said: ${String(meta.result).replace(/\s+/g, ' ').slice(0, 600)}`);
     onSession(line);
     const stop = (reason, detail) => {
+      // Before the stop line, which stays the log's last one.
+      for (const l of closeApps()) log(l);
       log(`stop: ${reason}${detail ? ` — ${detail}` : ''}`);
       return { reason, detail, sessions: i, cost, step: s?.current ?? null };
     };
@@ -149,6 +154,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     if (stalled >= 2) return stop('stuck', `no step finished in the last two sessions (at ${s.current})`);
     before = s;
   }
+  for (const l of closeApps()) log(l);
   log(`stop: too-many-sessions`);
   const s = readState(work);
   return { reason: 'too-many-sessions', sessions: maxSessions, cost, step: s?.current ?? null };

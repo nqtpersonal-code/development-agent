@@ -27,6 +27,9 @@ test('questions for the tracer: found however the BA lists them, none when there
   assert.deepEqual(ids(work('### Need from tracer (không chặn ticket)\n1. Job có đọc số không?\n2. Có kiểm soát quyền không?')), ['N1', 'N2']);
   assert.deepEqual(ids(work('**Need from tracer**\n- Job có đọc số không?')), ['N1']);
   assert.deepEqual(ids(work('## Need from tracer\nKhông có kiểm soát quyền ở lớp ngoài?')), ['N1']);
+  // The heading written twice hides nothing.
+  assert.deepEqual(ids(work('## Need from tracer\n## Need from tracer\n- N1 · Job có đọc số không?')), ['N1']);
+  assert.deepEqual(ids(work('## Need from tracer\n## Need from tracer\nnone')), []);
   for (const none of ['## Need from tracer\n\nnone', '## Need from tracer\n- None.', '## Need from tracer\nKhông có.', '- Không có Need from tracer.', '']) assert.deepEqual(ids(work(none)), [], none);
 });
 

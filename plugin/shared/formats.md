@@ -166,8 +166,9 @@ under the headings is in the owner's language. An empty section says "none".
 5. Impact summary (from `trace/impact.md`, owner part), including variants
 6. Change points — table: place (user-facing name + file link) · category (`must patch` / `do not touch` / `re-check`, in English) · sibling group · owner decision
 7. Fix mode — `Refactor allowed: yes/no` (from the ticket or the owner; default no) and, per smell, the chosen option from `risk.md`
-8. Owner answers (`- <file>-Q<n> → answer`, dated, the owner's words verbatim; the further lines of a long answer are indented under its bullet and belong to it; only answers to questions from a work file — start, approval, free Q&A and feedback answers live in `summary/qa-log.md` only)
-9. Open questions — must be empty before design
+8. Assumptions — what was taken as given without asking, one line each with why ("only the Students page: the ticket names it"), or `none`; shown to the owner with the brief
+9. Owner answers (`- <file>-Q<n> → answer`, dated, the owner's words verbatim; the further lines of a long answer are indented under its bullet and belong to it; only answers to questions from a work file — start, approval, free Q&A and feedback answers live in `summary/qa-log.md` only)
+10. Open questions — must be empty before design
 
 ## Owner questions
 

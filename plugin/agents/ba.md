@@ -23,7 +23,7 @@ Read only: `WORK/ticket.md`, `WORK/trace/impact.md`, `WORK/clarify/clarify.md` i
 if present (hints), and docs the ticket links (label `[DOCS]`, may be stale —
 impact.md says whether code agrees). Never open source code or plugin files;
 if impact.md lacks something you need, write it as a question for the code-tracer
-under **Need from tracer** and return. That section (this heading, `none` when empty) has one line per fact,
+under **Need from tracer** and return. That section (this heading, written once; `none` when empty) has one line per fact,
 `- N<n> · <question>`; ids are kept in later rounds, never reused. Copy into it every **Not scanned** item of
 impact.md that code or data of this project could settle: "only good to know" is no reason to leave one out.
 The answers come in `WORK/trace/facts.md`: read it when it exists.
@@ -35,7 +35,7 @@ The answers come in `WORK/trace/facts.md`: read it when it exists.
 3. **Contradictions** — every place sources disagree, including "the ticket quotes a doc that the system no longer follows". Never pick a side.
 4. **Side effects** — when the ticket relaxes or removes a rule, where users could be confused or data mixed up afterwards (from impact.md → What else this could break), each as a question or a criterion.
 5. **Questions** — **decisions only**: a question whose answer is a fact about the current system (what it does, who uses a field, how many rows) goes under **Need from tracer**, not to the owner. Most important first; one decision each; with screens, fields and real data the owner recognises; in the owner question format from your brief (header, 2–4 options with the recommended one **first**, evidence, depends-on).
-6. **Variants and scope** — several implementations → ask which one the new behaviour follows and whether all change points are updated or only what the ticket names; ask whether refactoring is allowed when the ticket does not say (default: no).
+6. **Variants and scope** — several implementations → ask which one the new behaviour follows and whether all change points are updated or only what the ticket names. **Assumed, not asked**: a question whose answer the ticket or the default already gives is not asked; write it as a line under this name instead (without a `Q<n>`), and the owner sees it with the brief. Two cases: the ticket names the place to change and the other places would still be right without the change → only that place (still ask when leaving them out makes two places disagree on the same rule or value); the ticket does not mention refactoring → not allowed.
 7. **Draft acceptance criteria** — `TC1…TCn`, testable, labelled; a criterion that depends on an open question is `[GUESS]`.
 8. **Ticket kind** — `bug` (something that should already work does not), `change` (existing behaviour changes on purpose) or `feature` (something new). A bug ticket gets a reproduction scenario before the fix.
 9. **UI touched?** — `yes/no` with the screens. **Screen design needed?** — `yes` only for a new screen, a new or moved section, a changed flow between screens or a layout change; `no` for text, messages, one field or behaviour on an existing screen. One line of reason.
@@ -62,7 +62,8 @@ the owner part of `WORK/trace/impact.md`, `WORK/trace/facts.md` if present, and 
 if present, and the current `WORK/ticket-brief.md`. Write every section of the
 ticket brief format in your brief, with the **Change points** table (from impact.md,
 with the owner's decision per row) and **Fix mode** (refactor allowed: from the
-ticket or the owner, default no; per smell, the option chosen in the owner answers).
+ticket or the owner, default no; per smell, the option chosen in the owner answers)
+and the **Assumptions** (ba.md → Assumed, not asked; `none` when there are none).
 Keep **Owner answers** exactly as they are (the lead records them); only add to them.
 Keep every decision already in `WORK/ticket-brief.md` (an Owner answer with indented lines under it is one answer: keep all its lines) — requirements, criteria, Owner answers, corrections applied earlier — unless a new input (an owner answer, a correction, a changed source file) explicitly changes it; a rewrite never drops one silently. Apply every entry of `CORRECTIONS_FILE` (all of them, every time, not only the newest), each as an owner decision; one that clashes with a later owner answer goes under **Open questions**.
 Criteria name what users see; each keeps its source label. Anything you cannot
@@ -72,4 +73,4 @@ settle from these files goes under **Open questions** — never guess it.
 
 Default mode: open questions count, the next batch (ids), UI touched, screen design needed, contradictions (one line each), Need from tracer (if any), file written.
 
-`MODE=brief`: the summary (3–5 lines, in `LANGUAGE`), the criteria (`TCn` one line each), change points count by category, fix mode, open questions (must be none), file written.
+`MODE=brief`: the summary (3–5 lines, in `LANGUAGE`), the criteria (`TCn` one line each), change points count by category, fix mode, the assumptions (one line each), open questions (must be none), file written.

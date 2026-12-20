@@ -10,11 +10,12 @@ const isNone = (t) => !t.trim() || (NONE.test(t) && !t.includes('?'));
 const ID = /^[^\p{L}\d]*(N\d+)\b/u;
 
 function needed(ba) {
-  const m = /^(?:#{1,6}[^\n]*need from tracer[^\n]*|\*\*need from tracer:?\*\*:?([^\n]*))$/im.exec(ba);
-  if (!m) return [];
-  const rest = ba.slice(m.index + m[0].length);
-  const end = rest.search(/^(?:#{1,6}\s|\*\*[^*\n]+\*\*:?\s*$)/m);
-  const body = `${m[1] ?? ''}\n${end === -1 ? rest : rest.slice(0, end)}`;
+  // Every section with this heading: a heading written twice must not hide the questions under the second.
+  const body = [...ba.matchAll(/^(?:#{1,6}[^\n]*need from tracer[^\n]*|\*\*need from tracer:?\*\*:?([^\n]*))$/gim)].map((m) => {
+    const rest = ba.slice(m.index + m[0].length);
+    const end = rest.search(/^(?:#{1,6}\s|\*\*[^*\n]+\*\*:?\s*$)/m);
+    return `${m[1] ?? ''}\n${end === -1 ? rest : rest.slice(0, end)}`;
+  }).join('\n');
   const items = [];
   for (const line of body.split(/\r?\n/).filter((l) => l.trim())) {
     const item = /^ {0,1}(?:[-*+]|\d+[.)])\s+(.*)$/.exec(line);
