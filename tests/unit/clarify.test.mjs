@@ -196,3 +196,43 @@ test('clarify does not cap the analysis: no tool-call or question limits, and th
   assert.doesNotMatch(skill, /\bstate "WORK"|S --set|guide --step risk/);
   assert.match(readFileSync(join(plugin, 'agents', 'code-tracer.md'), 'utf8'), /DEPTH=full/);
 });
+
+// --- the offer before the main flow starts ---
+import { offerClarify } from '../../plugin/scripts/lib/clarify.mjs';
+import { newState, setStep, writeState, readState } from '../../plugin/scripts/lib/state.mjs';
+
+test('clarify is offered once, only before the analysis, and only when nothing was clarified', () => {
+  const fresh = () => { const w = tmp(); writeState(w, newState('p', '1')); return w; };
+  const offer = (w, auto = false) => offerClarify(w, readState(w), { auto });
+  const w = fresh();
+  assert.equal(offer(w), true);
+  assert.equal(offer(w, true), false, 'nobody to ask in an autopilot session');
+  logQuestion(w, { id: 'start-0', text: 'Clarify?' });
+  assert.equal(offer(w), true, 'asked but not answered (a /clear in between): ask again');
+  logAnswer(w, { id: 'start-0', answer: 'không', by: 'owner' });
+  assert.equal(offer(w), false);
+  const g = fresh(); put(join(g, 'clarify', 'clarify.md'), guide());
+  assert.equal(offer(g), false, 'a guide, even a draft');
+  const st = fresh(); put(join(st, 'clarify', 'study', 'ba.md'), BA);
+  assert.equal(offer(st), false, 'a study without a guide yet');
+  const n = fresh(); put(join(n, 'clarify', 'notes.md'), '- x\n');
+  assert.equal(offer(n), false, 'the owner already started talking');
+  const ran = fresh(); put(join(ran, 'autopilot.log'), 'start\n');
+  assert.equal(offer(ran), false, 'an automatic run works or worked on it');
+  const late = fresh(); setStep(late, 'setup', 'done');
+  assert.equal(offer(late), true);
+  setStep(late, 'analysis', 'done');
+  assert.equal(offer(late), false, 'too late: the ticket is analysed');
+});
+
+test('start prints the offer, and the skill tells the lead what to do with it', () => {
+  const data = tmp(), root = tmp();
+  put(join(data, 'work', 'sample', '1', 'ticket.md'), '# t');
+  const env = { ...process.env, NQT_DATA_DIR: data, NQT_GRAPHIFY_CMD: `"${process.execPath}"` };
+  const start = (...a) => spawnSync(process.execPath, [script, 'start', '--ticket', '1', '--project', 'sample', '--root', root, ...a], { encoding: 'utf8', env, cwd: root }).stdout;
+  const s = start();
+  if (/MISSING/.test(s)) return;
+  assert.match(s, /^clarify: none yet — ask \(start-0\)/m);
+  assert.doesNotMatch(start('--auto'), /clarify: none yet/);
+  assert.match(readFileSync(join(plugin, 'skills', 'task-assistant', 'SKILL.md'), 'utf8'), /`clarify: none yet`/);
+});

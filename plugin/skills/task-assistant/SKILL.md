@@ -36,7 +36,8 @@ Where to go next:
 - `choices: missing` → 1, then 2.
 - `choices: <mode> · <testMode> · <ticketSystem>` → tell the owner the three choices in one line (e.g. "GitLab · automatic · real run"), do not ask them again, go to 2.
 
-**`clarify guide:` printed** → a guide made with the owner is in `WORK/clarify/` ("Clarify guide" in the rules): tell the owner in one line that you found it and will weigh it, not copy it. No such line → work as usual and do not mention it.
+**`clarify guide:` printed** → a guide made with the owner is in `WORK/clarify/` ("Clarify guide" in the rules): tell the owner in one line that you found it and will weigh it, not copy it. No such line → work as usual.
+- `clarify: none yet` → before anything else, ask the question of section 1, point 0. `start` prints it only while it is worth asking (never asked, nothing clarified, ticket not analysed yet, owner present), so you never decide that yourself.
 - `clarify study:` → the full study behind the guide is in `WORK/clarify/study/`; the agents use the file of their role as a head start and check it. Files it cites changed since → say so in the `nqt:code-tracer` dispatch, with the line as printed. No step is skipped because the study has that file.
 - The agents that use it read it themselves; you do nothing more than check that `ba.md` weighed it (`check-work --step analysis` does). Show the points `ba` adjusted or rejected, with why, at Checkpoint 1.
 - `unanswered: clarify-Q<n>` → add those questions to the first batch of the analysis step and record the answers on those ids (autopilot: the product-owner).
@@ -44,19 +45,23 @@ Where to go next:
 
 ## 1. The three start questions (once per ticket)
 
-Asked **once**, in **one** AskUserQuestion call (three independent questions), recommended option first and marked "(Recommended)" in `LANGUAGE`:
+Asked **once**, in **one** AskUserQuestion call (independent questions), recommended option first and marked "(Recommended)" in `LANGUAGE`:
 
+0. **Clarify first?** — only when `start` printed `clarify: none yet`; first in the call (alone when the choices are already saved). "There is no clarify document for this ticket. Do you want to go through it one-to-one first, to give the AI more context?" — `Clarify together first` (a study of the ticket with you: how to understand it, the expected output, flows to add or change, mockups) · `Start now`. Read `WORK/ticket.md` if it exists: recommend **Clarify together first** when it is vague, reads two ways, touches several flows or screens, or changes how data or money works; otherwise, or without the text, **Start now**. Say why in half a sentence.
 1. **Ticket system** — `GitLab (glab)` · `GitHub (gh)` · `Other: paste the ticket or give a file path`. First = what `N detect-host` finds from the git remote (`host` gitlab / github); unknown → `Other` first.
 2. **Run mode** — `Interactive` (every question and checkpoint comes to you) · `Automatic` (the product-owner agent answers for you in a background run; red-line decisions are tagged for you to review first; cost cap). Recommend **Interactive** when `start` printed `project.md: missing` (first ticket in this project), else **Automatic**.
 3. **Tests** — `Run the real app` · `Code review only` (no app started, every scenario checked by reading the code). Recommend **Run** when the project facts have `runApp` or `appUrl`, else **Code review only**.
 
-Log them (rule 4): write each question's exact text, as the owner will see it, to a UTF-8 file and run `N ask "WORK" --id start-1 --text-file <f> --step start` (then `start-2`, `start-3`) **before** the call; after it, write `start-1: <answer>` (then `start-2: …`, `start-3: …`) to a UTF-8 file and run `N answer "WORK" --file <f> --by owner`.
+Log them (rule 4): write each question's exact text, as the owner will see it, to a UTF-8 file and run `N ask "WORK" --id start-1 --text-file <f> --step start` (then `start-2`, `start-3`; the clarify question is `start-0`) **before** the call; after it, write `start-1: <answer>` (then `start-2: …`, `start-3: …`) to a UTF-8 file and run `N answer "WORK" --file <f> --by owner`.
 
 Tracker chosen (GitLab/GitHub) → `N ticket-auth --system gitlab|github`:
 - `ok` → go on. If `start` printed that it could not fetch the ticket, re-run `start` now to fetch it.
 - `not-logged-in` / `missing-tool (<tool>)` → show the printed `login:` command (or what to install) in plain words, then one question: `I logged in, try again (Recommended)` · `Paste the ticket instead`. Retry → `ticket-auth` again; paste → the system is `manual`.
 
 Save: `S --flag mode=interactive|auto --flag testMode=run|review --flag ticketSystem=gitlab|github|manual`. These are read again after every `/clear` and by every runner session; they are never asked again (the run mode changes only in 2 or in the "good enough?" round).
+
+**`Clarify together first`** → when the three choices and the tracker login are settled and the ticket text is there (fetched, or asked for as in the setup step), invoke the Skill tool with `nqt:clarify-ticket` and this ticket, and follow it to its end. Then come back to this flow: run `start` again (it now prints `clarify guide:`) and go to 2 with the mode the owner chose. The clarifying filled this session, so first offer, in one line, `/clear` and `/nqt:task-assistant <ticket>` to go on in a fresh, cheaper session (automatic mode does not need it: its sessions are fresh anyway). The owner stops halfway → ask whether to start the work with what there is, or leave it for later.
+**`Start now`** → go to 2. It is not asked again for this ticket; `/nqt:clarify-ticket <ticket>` stays available.
 
 ## 2. Run mode
 
@@ -127,7 +132,7 @@ Dispatching:
 - Only you ask. Up to 4 independent questions per AskUserQuestion call; **the recommended option is always the first one**, marked "(Recommended)" in `LANGUAGE`; evidence (real data, links) in a short message just before the call; dependent questions in the next batch.
 - **Every question is logged before it is asked, and every answer is recorded** — to the owner or to the product-owner, at every step, checkpoints included. Nothing is asked that is not in `WORK/summary/qa-log.md`; `check-work --step report` refuses a report while any logged question has no answer.
   - A question from an agent's work file → `N ask "WORK" --from "WORK/<file>.md" --q Q1,Q3 --step <step>`; the ids become `<file stem>-Q<n>` (`ba-Q1`, `spec-check-Q2`, `architecture-Q1`, `risk-Q1`, `screens-Q1`, `questionnaire-Q1`).
-  - Any other question → `N ask "WORK" --id <id> --text-file <UTF-8 file with the exact words shown> --step <step>`: new checkpoints and approvals `--id approval-next` (the command prints the id it took, `approval-<n>`: use that id from then on), new free Q&A questions `--id free-next`, start questions `start-1..3`, feedback `F<n>` (n = the feedback round).
+  - Any other question → `N ask "WORK" --id <id> --text-file <UTF-8 file with the exact words shown> --step <step>`: new checkpoints and approvals `--id approval-next` (the command prints the id it took, `approval-<n>`: use that id from then on), new free Q&A questions `--id free-next`, start questions `start-0..3`, feedback `F<n>` (n = the feedback round).
   - Answers → `N answer "WORK" --q <id> --a "<answer>" --by owner|product-owner|lead [--reason "…"]` (several `--q/--a` pairs allowed); non-ASCII or multi-line answers go in a new UTF-8 file in `WORK/`: **one answer** → the file holds only its words, `--q <id> --file <f>` (recorded verbatim, the safe way for long text); **several** → each starts on its own line with `<id>: ` and runs on until the next line that starts with an id of the log, `--file <f>` alone. Never shorten or join the owner's lines. Red-line decisions add `--red-line` (one call per red-line question). `answer` itself adds file-question answers to `WORK/ticket-brief.md` → Owner answers; never open the brief to do this.
   - The owner's free-text reply (the "Other" box) is the answer, word for word, every line of it.
   - Only answers to questions from an agent's file (`ba-Q1`, `spec-check-Q2`, …) go into the brief's Owner answers (with their full id); start, approval, free Q&A, feedback and other answers stay in the Q&A log only.

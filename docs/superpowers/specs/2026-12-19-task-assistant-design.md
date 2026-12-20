@@ -510,3 +510,6 @@ Owner yêu cầu để tiết kiệm chi phí.
   agent phân tích chạy với `WORK=clarify/study/`, nên dùng được nguyên vẹn mà không
   đụng file, mã câu hỏi hay bước của luồng chính. `clarifier` gộp kết quả và câu hỏi
   của mọi agent vào guide. Luồng chính lấy bản study làm điểm xuất phát và kiểm lại.
+- **Hỏi trước khi bắt đầu:** luồng chính không thấy tài liệu clarify nào thì hỏi một
+  lần (`start-0`) có muốn tương tác 1-1 để clarify trước không. Có: chạy clarify rồi
+  quay lại luồng chính. Script `start` quyết định lúc nào hỏi.

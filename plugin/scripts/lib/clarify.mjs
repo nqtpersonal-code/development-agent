@@ -2,7 +2,7 @@
 // worked (/nqt:clarify-ticket). The main flow treats it as a reference it must weigh.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { missingAnswers } from './qalog.mjs';
+import { missingAnswers, readLog } from './qalog.mjs';
 import { briefSkeleton, ownerAnswers, setOwnerAnswers } from './brief.mjs';
 import { changesSinceStamp } from './stamp.mjs';
 
@@ -50,6 +50,15 @@ export function syncStudy(work) {
 
 const RESULTS = ['trace/impact.md', 'ba.md', 'questions.md', 'risk.md', 'screens.md', 'approaches.md', 'architecture.md', 'spec-check.md', 'test-scenarios.md'];
 export const studyFiles = (work) => RESULTS.filter((f) => existsSync(join(studyDir(work), f)));
+
+// Whether the owner is asked to clarify the ticket first: once, before the analysis is done,
+// and only when no clarifying was started (guide, study or notes) and no automatic run began.
+export function offerClarify(work, state, { auto = false } = {}) {
+  if (auto || !['setup', 'analysis'].includes(state.current)) return false;
+  if (readGuide(work) || studyFiles(work).length || existsSync(join(work, 'clarify', 'notes.md'))) return false;
+  if (existsSync(join(work, 'autopilot.log'))) return false;
+  return !readLog(work).some((e) => e.id === 'start-0' && e.answer !== null);
+}
 
 // The line about the study `start` prints: what there is to build on, and whether the code moved since.
 export function studyLine(work, root) {

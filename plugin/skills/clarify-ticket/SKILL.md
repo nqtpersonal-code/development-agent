@@ -90,4 +90,4 @@ Before asking, one last `nqt:clarifier` `MODE=update` over the whole study, so t
 Ask: **Is this how the ticket should be understood?** `Yes` · `Something to correct` (back to 3). Yes → `N clarify "WORK" --agree` (it refuses while a question has no answer, a section is missing or a listed mockup file does not exist: fix that first).
 Leaving early is fine: the guide stays `Status: draft`, and the main flow treats it as a hint.
 
-Finish in a few lines: the path of the guide, the mockups, what is still open, and that `/nqt:task-assistant <ticket>` finds guide and study by itself and checks them against the code instead of starting from nothing. Do not start that flow yourself.
+Finish in a few lines: the path of the guide, the mockups, what is still open, and that `/nqt:task-assistant <ticket>` finds guide and study by itself and checks them against the code instead of starting from nothing. Do not start that flow yourself, unless `/nqt:task-assistant` brought you here: then go back to it as it says.

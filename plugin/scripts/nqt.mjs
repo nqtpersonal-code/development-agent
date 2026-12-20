@@ -43,7 +43,7 @@ import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, plainText, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
 import { logQuestion, logAnswer, hasQuestion, questionText, nextId, readLog } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
-import { readGuide, guideProblems, agreeGuide, guideLine, syncStudy, studyLine } from './lib/clarify.mjs';
+import { readGuide, guideProblems, agreeGuide, guideLine, syncStudy, studyLine, offerClarify } from './lib/clarify.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
@@ -581,6 +581,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (guide) console.log(guide);
     const study = studyLine(work, root);
     if (study) console.log(study);
+    if (offerClarify(work, s, { auto })) console.log('clarify: none yet — ask (start-0) whether to clarify this ticket together first');
     if (s.current !== 'done') console.log(`\n${stepGuide(pluginRoot, s.current)}`);
   },
   guide(args) {
