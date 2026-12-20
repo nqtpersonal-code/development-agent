@@ -18,6 +18,17 @@ const ALLOWED = 'Agent Skill Bash PowerShell Read Write Edit Glob Grep TodoWrite
 const DISALLOWED = ['git push:*', 'git -C * push*', 'gh pr create:*', 'gh pr merge:*', 'glab mr create:*', 'glab mr merge:*']
   .flatMap((c) => [`Bash(${c})`, `PowerShell(${c})`]);
 
+// Every turn of a session carries the definitions of what it could use. These sessions load only the
+// built-in tools the flow and its agents use, and not the skills and agents they never call: about half
+// of what a session holds before it does anything. No MCP server either (the sessions were never allowed
+// to call one): they connect a few seconds in, and without ToolSearch their tools then land in front of
+// the conversation, which loses its cache and is written again at full price.
+const TOOLS = 'Agent,Skill,Bash,PowerShell,Read,Write,Edit,Glob,Grep,TodoWrite';
+const SETTINGS = {
+  disableBundledSkills: true,
+  permissions: { deny: ['claude', 'claude-code-guide', 'Plan', 'statusline-setup', 'nqt:clarifier'].map((a) => `Agent(${a})`) },
+};
+
 const doneCount = (s) => progress(s).done;
 
 export function sessionPrompt({ ticket, project, feedback }) {
@@ -37,6 +48,7 @@ export function sessionPrompt({ ticket, project, feedback }) {
 export function claudeCommand({ claude = 'claude', model, addDirs = [], id } = {}) {
   return [claude, '-p', '--output-format', 'json', ...(model ? ['--model', model] : []), ...(id ? ['--session-id', id] : []),
     '--permission-mode', 'acceptEdits', ...addDirs.flatMap((d) => ['--add-dir', `"${d}"`]),
+    '--strict-mcp-config', '--tools', `"${TOOLS}"`, '--settings', `"${JSON.stringify(SETTINGS).replace(/"/g, '\\"')}"`,
     '--allowedTools', `"${ALLOWED}"`, '--disallowedTools', ...DISALLOWED.map((d) => `"${d}"`)].join(' ');
 }
 

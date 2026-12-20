@@ -29,6 +29,7 @@ import { listRepos, resolveComponents } from './lib/workspace.mjs';
 import { snapshot, compareSnapshots, detectComponents, adapterNeeded } from './lib/health.mjs';
 import { ruleSections, agentBrief, currentGuide, stepGuide, agentModelTiers } from './lib/docs.mjs';
 import { planCheck } from './lib/plancheck.mjs';
+import { fastPathRule } from './lib/fastpath.mjs';
 import { checkWork, CHECKED_STEPS } from './lib/workcheck.mjs';
 import { findSilenced } from './lib/silenced.mjs';
 import { scanUntrusted } from './lib/untrusted.mjs';
@@ -623,6 +624,29 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (r.missingMustPatch.length) console.log(`must-patch places not in the plan: ${r.missingMustPatch.join(', ')}`);
     if (r.touchesForbidden.length) console.log(`plan touches do-not-touch places: ${r.touchesForbidden.join(', ')}`);
     return r.verdict === 'pass' ? 0 : 1;
+  },
+  // fast-path <WORK>: in autopilot, takes the short path when the analysis leaves nothing to decide about it.
+  'fast-path'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: fast-path <WORK>');
+    const state = readState(work);
+    if (!state) throw new Error(`no state.json in ${work}`);
+    if (state.flags.fast) return void console.log('fast path: already taken');
+    if (!state.flags.auto) {
+      console.log('fast path: the owner chooses it (interactive run): ask');
+      return 1;
+    }
+    const r = fastPathRule(work);
+    if (!r.ok) {
+      console.log(`fast path: not by rule — ${r.why}${r.why === 'not eligible' ? '; take the full flow, nothing to ask' : '; ask nqt:product-owner'}`);
+      return 1;
+    }
+    const vi = projectConfig(getDataDir(), state.project).language === 'vi';
+    const id = nextId(work, 'approval-next');
+    logQuestion(work, { id, step: 'analysis', text: vi ? 'Đi đường ngắn cho ticket nhỏ này, hay đi đủ các bước?' : 'Take the short path for this small ticket, or the full flow?' });
+    logAnswer(work, { id, by: 'lead', answer: vi ? 'Đường ngắn' : 'Short path', reason: vi ? 'Theo quy tắc: phân tích ghi đủ điều kiện, ít chỗ sửa, không còn câu hỏi nào cần quyết định' : 'By rule: the analysis says it is eligible, few places change, and no question is left to decide' });
+    setFlag(work, 'fast', true);
+    console.log(`fast path: taken by rule (${r.why}); logged as ${id}`);
   },
   // ask <WORK> --id <id> (--text "…" | --text-file f) [--step s]   (--id approval-next → the next free approval-<n>)
   // ask <WORK> --from <file> --q Q1,Q3 [--step s]   (ids <file stem>-Q1, ...)

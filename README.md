@@ -67,7 +67,7 @@ The first time with a project, the team detects what it can and asks you a few q
 
 **Cost cap (automatic mode):** the cap applies to each automatic run, not to the whole ticket. Continuing a stopped run, and each feedback round you send back to automatic, starts a new run with its own cap; `WORK/autopilot.log` shows what each run cost. To stop a run, ask `/nqt:task-assistant <ticket>` to stop it: the runner and its Claude session both end. If the runner was killed and its last session still works, no second one is started beside it.
 
-**Cost:** each agent has its own model, whatever model your session uses: Haiku for easy work (setup, UI checker), Opus where a mistake is expensive (code tracer, architect, reviewer, product owner), Sonnet for all the others. The lead of an automatic run uses Sonnet; in interactive mode the lead is your own session, so start it on Sonnet to save more. To change one agent, add it to `config.md`:
+**Cost:** each agent has its own model, whatever model your session uses: Haiku for easy work (setup, UI checker), Opus for the technical design (architect), Sonnet for all the others. The lead of an automatic run uses Sonnet; in interactive mode the lead is your own session, so start it on Sonnet to save more. To change one agent, add it to `config.md`:
 
 ```
 agentModels:

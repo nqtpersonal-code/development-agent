@@ -482,9 +482,8 @@ kết quả mới nhất, nó là 1 yếu tố bổ sung để giảm khả năn
 
 Owner yêu cầu để tiết kiệm chi phí.
 
-- **Model:** việc dễ dùng haiku (`setup`, `ui-checker`), việc cần chính xác cao
-  dùng opus (`code-tracer`, `architect`, `reviewer`, `product-owner`), còn lại
-  sonnet, kể cả lead của runner tự động và subagent do superpowers gọi.
+- **Model:** việc dễ dùng haiku (`setup`, `ui-checker`), thiết kế kỹ thuật
+  dùng opus (`architect`), còn lại sonnet (chủ plugin chọn, 2026-12-20), kể cả lead của runner tự động và subagent do superpowers gọi.
   `agentModels` vẫn ghi đè được. *(Agent nào vào nhóm nào: Claude quyết.)*
 - **Unit test:** project quy định thì viết lúc implement, **không chạy**. Lint và
   check kiểu cũng không chạy lúc implement và review.

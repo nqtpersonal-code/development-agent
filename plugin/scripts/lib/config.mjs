@@ -14,8 +14,8 @@ language: vi
 #   extensible = the same, decided without asking
 #   minimal    = the smallest change only
 designBias: ask
-# Model per agent, overriding the plugin's default: haiku for easy work (setup, ui-checker), opus where a mistake
-# is expensive (code-tracer, architect, reviewer, product-owner), sonnet for all the others.
+# Model per agent, overriding the plugin's default: haiku for easy work (setup, ui-checker), opus for
+# the technical design (architect), sonnet for all the others.
 # Values: haiku | sonnet | opus | inherit (= the model of your session). A project can override it in project.md.
 agentModels:
   # reviewer: opus

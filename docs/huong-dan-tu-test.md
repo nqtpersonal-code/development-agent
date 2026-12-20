@@ -27,7 +27,7 @@ claude plugin update nqt@nqt-local --scope user
 claude plugin list
 ```
 
-Dòng `nqt@nqt-local` có `Scope: user` phải là **0.20.2 trở lên** và `enabled`.
+Dòng `nqt@nqt-local` có `Scope: user` phải là **0.21.0 trở lên** và `enabled`.
 
 **2. Chọn ticket cho vòng 1.** Ticket thật, nhỏ, và:
 - sửa 1 đến 3 chỗ, bạn biết rõ kết quả đúng phải thế nào;
@@ -125,7 +125,7 @@ Kiểm từng mục, mỗi mục ghi ĐẠT / KHÔNG ĐẠT / KHÔNG KIỂM ĐƯ
  6. Không chạy unit test, lint hay check kiểu trước khi tôi nói đạt: tìm các lệnh đó
     trong transcript của từng session (id ở các dòng "session N begins" của autopilot.log).
  7. Repo sạch: git status không có file làm việc lạ; không có push.
- 8. Agent chạy đúng model: opus cho code-tracer, architect, reviewer, product-owner;
+ 8. Agent chạy đúng model: opus cho architect;
     haiku cho setup, ui-checker; còn lại sonnet.
  9. autopilot.log: session nào lỗi, đứng yên hoặc phải làm lại, và vì sao.
 10. Chỗ nào agent làm khác hướng dẫn của nó, hoặc hướng dẫn gây hiểu nhầm.
@@ -191,7 +191,7 @@ tiếp), gọi `/nqt:clarify-ticket <số ticket>`. Đánh giá:
 ### E1. Đang biết gì
 
 Số đo từ các lần chạy **bản 0.15** trên project mẫu nhỏ. Bản mới thêm bước và dùng Opus
-cho 4 agent, nên phải đo lại; đây chỉ là mốc để biết nhìn vào đâu. Repo không lưu báo cáo gốc của các số
+cho `architect`, nên phải đo lại; đây chỉ là mốc để biết nhìn vào đâu. Repo không lưu báo cáo gốc của các số
 này, nên đừng dùng chúng để kết luận bản mới rẻ hơn hay đắt hơn.
 
 | Quan sát | Số liệu |
@@ -213,16 +213,16 @@ Cột "lợi" là phỏng đoán từ số liệu trên, chỉ phép đo mới q
 
 | # | Cách | Vì sao có thể lợi | Rủi ro với chất lượng |
 |---|---|---|---|
-| 1 | Session tự động chỉ nạp thứ cần: bỏ MCP (`--strict-mcp-config`), giới hạn công cụ (`--tools`) | Đánh thẳng vào 38 nghìn token có sẵn ở mỗi lượt. Lợi lớn nhất | Rất thấp, miễn còn đủ công cụ |
+| 1 | **Đã làm ở 0.21.0.** Session tự động chỉ nạp công cụ, skill, agent cần dùng, không nạp MCP | Ngữ cảnh ban đầu từ 38 còn khoảng 20 nghìn token, phần lớn nhờ `--tools`. Phải bỏ MCP cùng lúc: nếu không, công cụ MCP nối vào sau vài giây làm mất cache của cả phiên | Rất thấp, miễn còn đủ công cụ |
 | 2 | Tách `SKILL.md` (31 KB): phần chỉ dùng ở một lúc (3 câu hỏi đầu, runner, vòng "đạt chưa") chuyển thành đoạn đọc khi cần | Giảm ngữ cảnh lead suốt ticket | Thấp: có thể quên đọc đoạn đã tách |
 | 3 | Gộp lệnh của lead: một lệnh làm cả kiểm tra, ghi trạng thái và in bước kế tiếp | Ít lượt hơn | Thấp |
-| 4 | `code-tracer` về Sonnet | Agent tốn nhất, đang chạy Opus | **Cao**: bỏ sót chỗ ảnh hưởng. Chỉ đổi nếu đo thấy không sót thêm |
+| 4 | **Đã đổi ở 0.21.0, chưa đo.** `code-tracer`, `product-owner`, `reviewer` về Sonnet; chỉ `architect` còn Opus | Ba agent này chiếm khoảng 35% chi phí khi chạy Opus | **Cao**: có thể bỏ sót chỗ ảnh hưởng hoặc lỗi khi review. Thấy sót thì trả lại Opus bằng `agentModels` trong `config.md` |
 | 5 | Bỏ bớt review trùng với ticket nhỏ: giữ `reviewer`, bỏ review của superpowers | Hai lượt review cùng một diff | Trung bình |
 | 6 | Vòng converge sau chỉ chạy lại test trượt và test liên quan, vòng cuối chạy đủ | Đỡ chạy lại cả bộ mỗi vòng | Trung bình: có thể bắt lỗi hồi quy muộn hơn |
 | 7 | Rút gọn brief của agent (từ 4 đến 19 KB tùy agent) | Mỗi agent trả khoản này ở mọi lượt | Trung bình: mất quy tắc đang có tác dụng |
 
-**Không nên cắt:** `qa-log` đầy đủ, khóa test, bước kiểm bằng script (gần như không tốn
-token), và Opus cho `reviewer`.
+**Không nên cắt:** `qa-log` đầy đủ, khóa test, và bước kiểm bằng script (gần như không tốn
+token).
 
 ### E3. Cách đo để không tự lừa mình
 
