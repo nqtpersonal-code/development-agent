@@ -117,10 +117,17 @@ export function buildGraph(projectRoot, outDir) {
   return { ok: true, outDir, note: 'graph built' };
 }
 
+// The graph with its nodes and links as clean lists, or null when there is no usable
+// graph.json (missing, not JSON, or another shape): callers then use name search only.
 function loadGraph(outDir) {
-  const f = join(outDir, 'graph.json');
-  if (!existsSync(f)) return null;
-  try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; }
+  try {
+    const g = JSON.parse(readFileSync(join(outDir, 'graph.json'), 'utf8'));
+    const list = (v) => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
+    const nodes = list(g?.nodes);
+    return nodes.length ? { nodes, links: list(g.links ?? g.edges) } : null;
+  } catch {
+    return null;
+  }
 }
 
 // Real format (graphify 0.9.131, `update . --no-cluster`): networkx node-link,
@@ -129,37 +136,54 @@ function loadGraph(outDir) {
 // class is the source of a relation 'method' edge. source_file is relative to the scan root.
 const bare = (n) => String(n?.label ?? n?.id ?? '').replace(/\(\)$/, '').replace(/^\./, '');
 
-// Returns symbols that call `symbol` ('Class.method', or a bare name for every definition of it).
-export function callersFromGraph(outDir, symbol) {
+// Reads the graph once and returns a lookup symbol -> [{ file, symbol }] of its callers
+// ('Class.method', or a bare name for every definition of it); null without a usable graph.
+export function graphLookup(outDir) {
   const g = loadGraph(outDir);
-  if (!g) return [];
-  const links = g.links ?? g.edges ?? [];
-  const nodes = new Map((g.nodes ?? []).map((n) => [n.id, n]));
+  if (!g) return null;
+  const nodes = new Map(g.nodes.map((n) => [n.id, n]));
   const classOf = new Map();
-  for (const e of links) if (e.relation === 'method' && nodes.has(e.source)) classOf.set(e.target, nodes.get(e.source));
+  const callsTo = new Map();
+  for (const e of g.links) {
+    if (!nodes.has(e.source)) continue;
+    if (e.relation === 'method') classOf.set(e.target, nodes.get(e.source));
+    if (e.relation !== 'calls') continue;
+    if (!callsTo.has(e.target)) callsTo.set(e.target, []);
+    callsTo.get(e.target).push(nodes.get(e.source));
+  }
   // C# method labels already carry the class ('Class.Method()'); TypeScript ones do not.
   const qualified = (n) => (classOf.has(n.id) && !bare(n).includes('.') ? `${bare(classOf.get(n.id))}.${bare(n)}` : bare(n));
-  const last = (n) => bare(n).split('.').pop();
-  const targets = new Set([...nodes.values()].filter((n) => qualified(n) === symbol || last(n) === symbol).map((n) => n.id));
-  const seen = new Set();
-  const out = [];
-  for (const e of links) {
-    if (e.relation !== 'calls' || !targets.has(e.target) || !nodes.has(e.source)) continue;
-    const n = nodes.get(e.source);
-    const r = { file: n.source_file ?? '', symbol: qualified(n) };
-    const k = `${r.file}|${r.symbol}`;
-    if (!seen.has(k)) { seen.add(k); out.push(r); }
+  const idsBySymbol = new Map();
+  for (const n of nodes.values()) {
+    for (const name of new Set([qualified(n), bare(n).split('.').pop()])) {
+      if (!idsBySymbol.has(name)) idsBySymbol.set(name, new Set());
+      idsBySymbol.get(name).add(n.id);
+    }
   }
-  return out;
+  return (symbol) => {
+    const out = new Map();
+    for (const id of idsBySymbol.get(symbol) ?? []) {
+      for (const n of callsTo.get(id) ?? []) {
+        const r = { file: String(n.source_file ?? ''), symbol: qualified(n) };
+        out.set(`${r.file}|${r.symbol}`, r);
+      }
+    }
+    return [...out.values()];
+  };
+}
+
+// Returns symbols that call `symbol`; [] when there is no usable graph.
+export function callersFromGraph(outDir, symbol) {
+  return graphLookup(outDir)?.(symbol) ?? [];
 }
 
 // Project files that `file` imports (path relative to the scan root); packages are left out.
 export function importsFromGraph(outDir, file) {
   const g = loadGraph(outDir);
   if (!g) return [];
-  const nodes = new Map((g.nodes ?? []).map((n) => [n.id, n]));
+  const nodes = new Map(g.nodes.map((n) => [n.id, n]));
   const out = [];
-  for (const e of g.links ?? g.edges ?? []) {
+  for (const e of g.links) {
     if (e.relation !== 'imports_from' || e.source_file !== file || String(e.target).startsWith('ref_')) continue;
     const t = nodes.get(e.target)?.source_file;
     if (t && t !== file && !out.includes(t)) out.push(t);

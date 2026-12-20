@@ -17,7 +17,7 @@ const RANK = { 'confirmed-uses-column': 3, 'related-via-table': 2, suspected: 1 
 
 const posix = (p) => p.split(sep).join('/');
 
-export function analyzeImpact({ start, schema, projectRoot, components, adapter = {}, maxDepth = 3 }) {
+export function analyzeImpact({ start, schema, projectRoot, components, adapter = {}, maxDepth = 3, graphCallers }) {
   const failed = checkAssumptions(adapter, projectRoot).filter((a) => !a.ok);
   if (failed.length) {
     return { start, places: [], routes: [], unscanned: [], notes: failed.map((a) => `adapter-assumption-failed: ${a.id}`) };
@@ -124,25 +124,31 @@ export function analyzeImpact({ start, schema, projectRoot, components, adapter 
   const seeds = [...places.values()].filter((p) => p.layer !== 'fe' && p.layer !== 'db')
     .flatMap((p) => (p.lines ?? [p.line]).map((line) => ({ abs: join(p.root, p.relFile), line, label: p.file })));
   const relOf = (c) => posix(relative(c.root, c.abs));
+  const graphPlaces = []; // added last, so they never change what name search found
+  const viaGraph = (p) => graphPlaces.push({ ...p, via: ['graph', ...p.via], certainty: 'suspected', reason: 'caller found by the code graph' });
   const reached = walkCallers({
-    seeds, beFiles, routes,
+    seeds, beFiles, routes, graphCallers, projectRoot,
     onCaller: (c) => {
       const file = fileOf(c.root, relOf(c));
       const text = beFiles.find((f) => f.abs === c.abs)?.text;
       const from = isAbsolute(c.from) ? posix(relative(projectRoot, c.from)) : c.from;
-      add({ layer: layerOf(c.root, file, text), file, line: c.line, root: c.root, relFile: relOf(c), via: [`calls ${c.fn}() in ${from}`], certainty: 'confirmed-uses-column', reason: `calls ${c.fn}()` });
+      (c.graph ? viaGraph : add)({ layer: layerOf(c.root, file, text), file, line: c.line, root: c.root, relFile: relOf(c), via: [`calls ${c.fn}() in ${from}`], certainty: 'confirmed-uses-column', reason: `calls ${c.fn}()` });
     },
   });
   if (!routes.length) notes.push('no API routes recognised in back-end code (adapter routePatterns may be needed)');
-  notes.push('caller-tracing: name-search (less precise)');
+  notes.push(graphCallers ? 'caller-tracing: name-search plus the code graph' : 'caller-tracing: name-search (less precise)');
 
   // 4. Front-end code calling the reached routes, and the screens showing it.
   const calls = [...extractApiCalls(fe, adapter), ...extractApiCalls(be, adapter, { only: /\.(cshtml|razor)$/ })];
   const links = linkCalls([...reached.values()].map((x) => x.route), calls);
   for (const { route, call } of links) {
-    const chain = reached.get(`${route.method} ${route.path}`)?.chain ?? [];
-    add({ layer: 'fe', file: fileOf(call.root, call.file), line: call.line, root: call.root, relFile: call.file, via: [`${route.method} ${route.path}`, ...chain], certainty: 'confirmed-uses-column', reason: `calls ${route.method} ${route.path}` });
+    const { chain = [], graph } = reached.get(`${route.method} ${route.path}`) ?? {};
+    (graph ? viaGraph : add)({ layer: 'fe', file: fileOf(call.root, call.file), line: call.line, root: call.root, relFile: call.file, via: [`${route.method} ${route.path}`, ...chain], certainty: 'confirmed-uses-column', reason: `calls ${route.method} ${route.path}` });
   }
+  const namePlaces = new Set(places.keys());
+  for (const p of graphPlaces) if (!namePlaces.has(p.file)) add(p);
+  const graphRoutes = [...reached].filter(([, x]) => x.graph).map(([key]) => key);
+  if (graphRoutes.length) notes.push(`routes reached only through the code graph (verify by reading the code): ${graphRoutes.join(', ')}`);
   const screens = screenMap(fe);
   for (const p of places.values()) {
     if (p.layer !== 'fe') continue;
@@ -151,10 +157,11 @@ export function analyzeImpact({ start, schema, projectRoot, components, adapter 
   }
 
   // Razor Pages are screens themselves.
-  for (const { route } of reached.values()) {
+  for (const { route, graph } of reached.values()) {
     if (route.kind !== 'razor-page') continue;
-    const place = places.get(fileOf(route.root, route.file));
-    if (place) place.screen ??= route.path;
+    const file = fileOf(route.root, route.file);
+    const place = places.get(file);
+    if (place && !(graph && namePlaces.has(file))) place.screen ??= route.path;
   }
 
   const out = [...places.values()].map(({ root, relFile, lines, ...p }) => p);

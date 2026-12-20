@@ -8,7 +8,7 @@ import { STEPS, newState, readState, writeState, setStep, setWaiting, setFlag, r
 import { scanLeaks, projectNamesFrom, fixtureNames } from './lib/leaks.mjs';
 import { walkFiles, readText, rel } from './lib/files.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { ensureGraph, GRAPHIFY_HINT } from './lib/graphify.mjs';
+import { ensureGraph, graphLookup, GRAPHIFY_HINT } from './lib/graphify.mjs';
 import { doctor, installRuntime, setAutoInstall, RUNTIME_PACKAGES } from './lib/runtime.mjs';
 import { neededDbPackages } from './lib/needs.mjs';
 import { nameVariants } from './lib/names.mjs';
@@ -66,6 +66,9 @@ function projectContext(args) {
   const confirmedLocalHosts = [].concat(fm.confirmedLocalHosts ?? []).filter(Boolean);
   return { dataDir, root, fm, adapter, components, confirmedLocalHosts, dbUrl: args.db ?? resolveDbUrl(root, fm) };
 }
+
+// Callers from the project's code graph (graph-build), or undefined: name search only.
+const projectGraph = (ctx, args) => graphLookup(join(ctx.dataDir, 'work', args.project, '_graph')) ?? undefined;
 
 function writeJson(file, data) {
   mkdirSync(dirname(file), { recursive: true });
@@ -230,7 +233,7 @@ const commands = {
     if (!args.table) throw new Error('usage: impact --project p --table t [--column c] [--root dir] [--db url] [--out file.json]');
     if (ctx.dbUrl) assertLocalDb(ctx.dbUrl, ctx.confirmedLocalHosts);
     const schema = ctx.dbUrl ? await readSchema(ctx.dbUrl, ctx.dataDir, ctx).catch((e) => (console.log(`schema: unavailable (${e.message})`), null)) : null;
-    const r = analyzeImpact({ start: { table: args.table, column: args.column }, schema, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {} });
+    const r = analyzeImpact({ start: { table: args.table, column: args.column }, schema, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {}, graphCallers: projectGraph(ctx, args) });
     if (!ctx.adapter) r.notes.push('no tracer adapter for this project yet: results use generic rules only');
     if (args.out) writeJson(args.out, r);
     for (const l of summarizeImpact(r)) console.log(l);
@@ -320,14 +323,14 @@ const commands = {
   radius(args) {
     const ctx = projectContext(args);
     if (!args.file || !args.function) throw new Error('usage: radius --project p [--root dir] --file f --function name [--out file.json]');
-    const r = blastRadius({ file: args.file, fn: args.function, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {} });
+    const r = blastRadius({ file: args.file, fn: args.function, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {}, graphCallers: projectGraph(ctx, args) });
     if (args.out) writeJson(args.out, r);
     for (const l of summarizeRadius(r)) console.log(l);
   },
   'risk-signals'(args) {
     const ctx = projectContext(args);
     if (!args.file || !args.function) throw new Error('usage: risk-signals --project p [--root dir] --file f --function name [--days 180] [--out file.json]');
-    const radius = blastRadius({ file: args.file, fn: args.function, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {} });
+    const radius = blastRadius({ file: args.file, fn: args.function, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {}, graphCallers: projectGraph(ctx, args) });
     const history = gitHistory(ctx.root, args.file, { days: Number(args.days ?? 180) });
     const roots = ctx.components.map((c) => join(ctx.root, c.root));
     const tests = testCoverage(roots, [args.function, ...radius.routes.map((r) => r.split(' ')[1])]);
@@ -391,7 +394,7 @@ const commands = {
   'risk-level'(args) {
     const ctx = projectContext(args);
     if (!args.file || !args.function) throw new Error('usage: risk-level --project p [--root dir] --file f --function name [--copies n] [--data-change] [--days 180]');
-    const radius = blastRadius({ file: args.file, fn: args.function, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {} });
+    const radius = blastRadius({ file: args.file, fn: args.function, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {}, graphCallers: projectGraph(ctx, args) });
     const history = gitHistory(ctx.root, args.file, { days: Number(args.days ?? 180) });
     let copies = args.copies !== undefined ? Number(args.copies) : null;
     if (copies === null) {

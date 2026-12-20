@@ -15,7 +15,8 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for reviewer` once: it prints every rul
 ## Inputs
 
 `PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `BASE`,
-`SP_REVIEW` (superpowers' code review of this branch, when it exists).
+`SP_REVIEW` (superpowers' code review of this branch, when it exists),
+`GRAPH=failed: <note>` (only when the code graph could not be built).
 
 Read `SP_REVIEW` first. It already covered general code quality, bugs,
 security and performance of the diff: **do not repeat those checks**; take its
@@ -46,7 +47,7 @@ below the owner's rules and the project's own conventions.
 2. **Ticket satisfied** — every TC implemented; behaviour matches the owner answers and screens.md.
 3. **Change points** — every must-patch point changed, no do-not-touch point changed, nothing outside the table changed (a new fragment → critical "late change point"); fix mode respected; the reused variant is the one the plan named.
 4. **Scope** — changes no TC needs.
-5. **Cross-impact** — the places in impact.md → What else this could break still behave (read those code paths).
+5. **Cross-impact** — the places in impact.md → What else this could break still behave (read those code paths). For a shared function the diff changes, `nqt.mjs radius --project PROJECT --root "PROJECT_ROOT" --file <f> --function <fn>` lists its callers; those found only by the code graph may be wrong matches: read them first.
 6. **Data safety** — changes to stored data that lose or corrupt rows, missing defaults/backfill, irreversible steps; test data from implementation-notes removed.
 7. **Pitfalls and patterns** — known traps respected.
 8. **Tests policy** — `writeTests: no` → no test files, frameworks or scripts added; `yes` → tests in the project's style.
@@ -79,7 +80,7 @@ below the owner's rules and the project's own conventions.
 
 ## Produce `WORK/review.md`
 
-- **Owner part**: findings by severity (critical / important / minor), each as a business consequence with real data and a link; rules used.
+- **Owner part**: findings by severity (critical / important / minor), each as a business consequence with real data and a link; rules used; with `GRAPH=failed`, a **Not scanned** line: callers were searched by name only, so one reached indirectly may be missing.
 - **Technical appendix**: the same findings with file:line, cause and suggested fix; "From the code review" list.
 
 ## Return (≤15 lines)

@@ -30,9 +30,10 @@ already saved the ticket in `WORK/ticket.md` and created `state.json`.
 2. **Local DB guard**: `nqt.mjs db-check --project PROJECT --root "PROJECT_ROOT"`. Non-zero, or several candidate connections → return `need-owner: db-host` with the options; do not continue to step 4.
 3. **Tracer adapter**: no `DATA/projects/PROJECT/tracer/adapter.json` → `nqt.mjs tracer-need --project PROJECT --root "PROJECT_ROOT"` (saves an automatic adapter when generic rules suffice); `NEEDED` → return `need-adapter` with its reasons. Present → `nqt.mjs tracer-check …` and `nqt.mjs tracer-health …`; failed assumptions or drift → `need-adapter-update` with the details.
 4. **Branch** — in every repo from setup-detect: clean working tree (else `need-owner: dirty-tree` with the repo and `git status --short`). `git fetch` is allowed. Create or switch to `branchPattern` (default `feature/{ticket}-{slug}`, slug from the ticket title, ASCII, ≤40 chars) from `origin/<baseBranch>` if it exists, else local `<baseBranch>` (`baseBranch` may be a map per repo). Never push.
-5. **Reachability**: `nqt.mjs sql --project PROJECT --root "PROJECT_ROOT" --query "select 1 as ok"`; if the ticket touches UI, `nqt.mjs app-check --port <app port> --root "PROJECT_ROOT"` (report `other-folder`/`stale`/`free` in one line; do not start long-running servers unless `runApp` is known).
-6. `node "PLUGIN/scripts/nqt.mjs" state "WORK" --set setup=done` only when steps 1–5 succeeded.
+5. **Code graph** (after the branch, so it matches the ticket's code): `nqt.mjs graph-build --project PROJECT --root "PROJECT_ROOT"`; give it up to 10 minutes. `built` or `reused` → nothing to report. `failed` never blocks setup: return its line as `graph: failed: <note>`.
+6. **Reachability**: `nqt.mjs sql --project PROJECT --root "PROJECT_ROOT" --query "select 1 as ok"`; if the ticket touches UI, `nqt.mjs app-check --port <app port> --root "PROJECT_ROOT"` (report `other-folder`/`stale`/`free` in one line; do not start long-running servers unless `runApp` is known).
+7. `node "PLUGIN/scripts/nqt.mjs" state "WORK" --set setup=done` only when steps 1–4 and 6 succeeded.
 
 ## Return (≤15 lines, technical)
 
-`status: ok | need-owner | need-adapter | need-adapter-update`, project facts that changed, open questions (owner question format), branch name, reachability, files written.
+`status: ok | need-owner | need-adapter | need-adapter-update`, project facts that changed, open questions (owner question format), branch name, `graph: failed: <note>` when the code graph failed (one line), reachability, files written.

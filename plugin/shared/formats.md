@@ -24,7 +24,7 @@
 │   └── tracer/{adapter.json,tests.json}
 └── work/<project>/
     ├── _questions/<YYYY-MM-DD>.md   /nqt:ask-system logs
-    ├── _graph/                      optional Graphify output
+    ├── _graph/                      code graph (`graph-build`): an extra source of callers
     └── <ticket>/                    one ticket's work files (below)
 ```
 

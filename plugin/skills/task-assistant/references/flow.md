@@ -22,6 +22,7 @@ Run each `check-work` at its own step, as written below: it compares the work fi
    - `need-owner: db-host` → ask which connection is the ticket's local DB (options from its list, recommended first); it records the answer; re-dispatch.
    - `need-owner: dirty-tree` → show the changed files in plain words; ask: stop, or continue on the current branch.
    - `need-adapter` / `need-adapter-update` → `guide --step build-adapter`, then re-dispatch setup.
+   - `graph: failed: <note>` → not a blocker: keep the line for the analysis dispatch.
    - project facts it could not settle → one batch with the question tool (a "Technical part" moment: say so); it records the answers.
 3. `S --set setup=done`, then `guide --step analysis`.
 
@@ -36,7 +37,7 @@ Goal: `DATA/projects/<p>/tracer/adapter.json` + `tests.json` that pass.
 ## analysis
 
 1. From `ticket.md`, pick start points (tables/columns, screens, API paths). Unclear → dispatch `nqt:code-tracer` with `TASK=find start points` first.
-2. Dispatch `nqt:code-tracer` with the start points. On `split-suggestion`, dispatch one per branch (`BRANCH=<name>`) **in parallel**, then one `nqt:code-tracer` with `TASK=merge`; `conflict` items go to the owner at Checkpoint 1.
+2. Dispatch `nqt:code-tracer` with the start points; when setup returned `graph: failed`, add `GRAPH=failed: <note>` (it goes under **Not scanned**). On `split-suggestion`, dispatch one per branch (`BRANCH=<name>`) **in parallel**, then one `nqt:code-tracer` with `TASK=merge`; `conflict` items go to the owner at Checkpoint 1.
 3. Dispatch `nqt:ba`.
    Then `N check-work "WORK" --step analysis --root "PROJECT_ROOT"` — problems → re-dispatch the same agent once with the problem list; still problems → tell the owner what is missing.
 4. `S --flag hasUI=true|false` from ba.md ("UI touched").
@@ -102,7 +103,8 @@ When the owner doubts a conclusion at any step: dispatch **one** fresh `nqt:code
 
 ## review
 
-1. Dispatch `nqt:reviewer` with `BASE` (from project.md; `origin/<baseBranch>` if present) and `SP_REVIEW=WORK/superpowers-review.md` when it exists.
+1. `N graph-build --project PROJECT --root "PROJECT_ROOT"` first, so callers come from the changed code (rebuilt only when the code changed; give it up to 10 minutes). `graph: failed` does not stop the review: pass `GRAPH=failed: <note>` to the reviewer, which notes it under **Not scanned**.
+   Then dispatch `nqt:reviewer` with `BASE` (from project.md; `origin/<baseBranch>` if present) and `SP_REVIEW=WORK/superpowers-review.md` when it exists.
    Then `N check-work "WORK" --step review --root "PROJECT_ROOT"` — problems → re-dispatch the same agent once with the problem list; still problems → tell the owner what is missing.
 2. Critical/important findings → show them in plain words; fix them through `nqt:dev` with `MODE=fix` (see `guide --step implement`, "Fixes"), then re-run the reviewer once on those findings only. Minor → list in the report.
 3. `S --set review=done`.
