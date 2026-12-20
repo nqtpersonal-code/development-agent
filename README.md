@@ -16,6 +16,7 @@ superpowers), reviews, tests and reports. It never pushes.
 
 - Claude Code, Node.js 20+ (24 recommended), Git.
 - The **superpowers** plugin installed.
+- **Graphify** (required): the team builds a map of the project's code with it before every ticket, as one more check against missing something. Install: `pip install --user graphifyy==0.9.131` (if pip reports an SSL certificate error, add `--use-feature=truststore`). It needs Python 3.11.5 or newer, below 3.15 (what the package declares). It runs on this machine only: no code is sent out. It does not have to be on your PATH (the plugin also looks where `pip install --user` puts it); to use another command, set `NQT_GRAPHIFY_CMD`.
 - `gh` / `glab` (optional; without them you paste the ticket text).
 
 Nothing else is required up front. The helper libraries are installed one by one, only when a project needs them: a project on SQL Server gets the SQL Server driver, one on PostgreSQL gets the PostgreSQL driver, and the browser for UI checks is downloaded the first time a ticket with screens reaches its test rounds.
@@ -50,10 +51,12 @@ Open Claude Code **in the ticket's project folder**, then:
 
 | Command | What it does |
 |---|---|
-| `/nqt:task-assistant <ticket>` | works a whole ticket (issue number, with or without `#`, or the issue link) — the only command for it. The first time, it asks three questions and remembers them for the ticket: where the ticket lives (GitLab, GitHub, or pasted in), **interactive** (you answer every question and approve each checkpoint) or **automatic** (a background run where a product-owner agent answers from the ticket, your earlier decisions and how the system already works, within a cost cap: $10 by default, or `max $5` in the command; red-line decisions are tagged and listed first for you to review), and whether tests run the real app or are checked by **code review only**. Every question and answer lands in the ticket's `summary/` folder with readable test results; at the end it asks whether the result is good enough and reworks what you comment on. Never pushes |
+| `/nqt:task-assistant <ticket>` | works a whole ticket (issue number, with or without `#`, or the issue link) — the only command for it. The first time, it asks three questions and remembers them for the ticket: where the ticket lives (GitLab, GitHub, or pasted in), **interactive** (you answer every question and approve each checkpoint) or **automatic** (a background run where a product-owner agent answers every question itself, from the ticket, your earlier decisions and how the system already works, within a cost cap: $10 by default, or `max $5` in the command; it does not stop at red lines such as bulk data changes, money calculations, permissions or personal data: it picks the narrowest option that keeps today's behaviour, tags it `[RED LINE]` and lists those first for you to review before you push), and whether tests run the real app or are checked by **code review only**. Every question and answer lands in the ticket's `summary/` folder with readable test results; at the end it asks whether the result is good enough and reworks what you comment on. If a session stops or you run `/clear`, run the command again: it continues where the ticket stopped. Never pushes |
 | `/nqt:ask-system` | answers questions about the current system |
 | `/nqt:retro <ticket>` | lessons learned after a ticket (best in a fresh session) |
 | `/nqt:add-pattern <folder>` | adds a best-practice pattern pack to the library |
+
+**Upgrading:** the older ticket commands are replaced by `/nqt:task-assistant`; a ticket already in progress continues with it.
 
 The project name comes from the folder's `git remote`: every ticket folder cloned from the same repo shares one project profile. To use another name (for example to group the front-end and back-end repos under one profile), put it before the ticket: `/nqt:task-assistant shop 123`; the name is remembered.
 
@@ -162,6 +165,8 @@ Everything stays outside the plugin and outside the project repos, in `~/.nqt/` 
 │   └── tracer/               adapter.json, tests.json (code-tracing config)
 └── work/<project>/<ticket>/  everything produced while working a ticket
     (ticket brief, test scenarios, reports, screenshots…)
+    └── summary/              index.md (overview), qa-log.md (every question and answer),
+                              test-results.md, img/ (screenshots)
 ```
 
 `project.md` only ever records file names and variable/key names for the
