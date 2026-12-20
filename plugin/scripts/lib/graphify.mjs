@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, readdirSync, cpSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { listRepos } from './workspace.mjs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const LLM_ENV = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'DEEPSEEK_API_KEY', 'KIMI_API_KEY', 'MOONSHOT_API_KEY', 'OPENAI_BASE_URL', 'ANTHROPIC_BASE_URL'];
@@ -99,31 +99,22 @@ export function ensureGraph(projectRoot, outDir, { build = buildGraph } = {}) {
   }
 }
 
-// Builds a code-only graph and keeps the output outside the project repo.
-// Graphify writes graphify-out/ in the project; it is moved to outDir and the
-// folder name is added to .git/info/exclude (never .gitignore).
+// Builds a code-only graph straight into outDir (outside the project): Graphify
+// honours GRAPHIFY_OUT, so nothing is created in the project and a graphify-out/
+// the project already has is never touched.
 export function buildGraph(projectRoot, outDir) {
   const cmd = graphifyCommand();
   if (!cmd) return { ok: false, outDir, note: `graphify not installed - install it with: ${GRAPHIFY_HINT}` };
   // `update --no-cluster` is the code-only build: no LLM, no network. Keys are still stripped so nothing can be sent out.
-  const env = { ...process.env };
+  const env = { ...process.env, GRAPHIFY_OUT: resolve(outDir) };
   for (const k of LLM_ENV) delete env[k];
-  const produced = join(projectRoot, 'graphify-out');
-  const existedBefore = existsSync(produced);
-  const r = spawnSync(`${cmd} update . --no-cluster`, { shell: true, cwd: projectRoot, encoding: 'utf8', stdio: 'pipe', env });
-  if (r.status !== 0 || !existsSync(produced)) {
-    if (!existedBefore) rmSync(produced, { recursive: true, force: true });
-    return { ok: false, outDir, note: `graphify failed: ${(r.stderr || '').slice(0, 200)}${existedBefore ? ' (graphify-out/ existed before this run and was left alone)' : ''}` };
-  }
   mkdirSync(outDir, { recursive: true });
-  for (const f of readdirSync(produced)) cpSync(join(produced, f), join(outDir, f), { recursive: true });
-  if (!existedBefore) rmSync(produced, { recursive: true, force: true });
-  const exclude = join(projectRoot, '.git', 'info', 'exclude');
-  if (existsSync(join(projectRoot, '.git'))) {
-    const cur = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
-    if (!cur.split(/\r?\n/).includes('graphify-out/')) appendFileSync(exclude, `${cur.endsWith('\n') || !cur ? '' : '\n'}graphify-out/\n`);
-  }
-  return { ok: true, outDir, note: existedBefore ? 'graph built (graphify-out/ existed before this run and was left alone)' : 'graph built' };
+  const r = spawnSync(`${cmd} update . --no-cluster`, { shell: true, cwd: projectRoot, encoding: 'utf8', stdio: 'pipe', env });
+  const graph = join(outDir, 'graph.json');
+  let valid = false;
+  try { JSON.parse(readFileSync(graph, 'utf8')); valid = true; } catch { /* missing or not JSON */ }
+  if (r.status !== 0 || !valid) return { ok: false, outDir, note: `graphify failed: ${(r.stderr || '').slice(0, 200)}` };
+  return { ok: true, outDir, note: 'graph built' };
 }
 
 function loadGraph(outDir) {

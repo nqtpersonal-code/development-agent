@@ -9,10 +9,10 @@ import { tmp } from '../helpers/tmp.mjs';
 const nqt = fileURLToPath(new URL('../../plugin/scripts/nqt.mjs', import.meta.url));
 const run = (args, env) => spawnSync(process.execPath, [nqt, ...args], { encoding: 'utf8', env: { ...process.env, ...env } });
 
-// A fake graphify: --version exits 0; `update` writes graphify-out/graph.json in the cwd.
+// A fake graphify: --version exits 0; `update` writes graph.json into GRAPHIFY_OUT.
 function fakeGraphify() {
   const f = join(tmp(), 'fake-graphify.mjs');
-  writeFileSync(f, "import { mkdirSync, writeFileSync } from 'node:fs';\nif (process.argv[2] === 'update') { mkdirSync('graphify-out', { recursive: true }); writeFileSync('graphify-out/graph.json', '{\"nodes\":[],\"links\":[]}'); }\nprocess.exit(0);\n");
+  writeFileSync(f, "import { mkdirSync, writeFileSync } from 'node:fs';\nif (process.argv[2] === 'update') { const o = process.env.GRAPHIFY_OUT; mkdirSync(o, { recursive: true }); writeFileSync(o + '/graph.json', '{\"nodes\":[],\"links\":[]}'); }\nprocess.exit(0);\n");
   return `"${process.execPath}" "${f}"`;
 }
 
