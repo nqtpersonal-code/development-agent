@@ -25,7 +25,9 @@ export function architectRule(work) {
   const variants = said(ba, 'Variants');
   if (data === null || variants === null) return { ready: false, why: ['ba.md → Technical design does not say "Data change: yes|no" and "Variants: yes|no"'] };
   const points = impact.split(/\r?\n/).filter((l) => l.trim().startsWith('|') && MUST.test(l)).length;
-  const parts = new Set(changePointFiles(impact, MUST).map((f) => f.split(/[\\/]/)[0]));
+  // A part is the top folder of a linked path (api, web, …); the bare file name a link shows
+  // as its text (`classes.service.ts`) names no part and would count every file as one.
+  const parts = new Set(changePointFiles(impact, MUST).filter((f) => /[\\/]/.test(f)).map((f) => f.split(/[\\/]/)[0]));
   const run = [];
   if (data) run.push('it changes how data is stored or existing data');
   if (variants) run.push('the new behaviour has two or more variants');

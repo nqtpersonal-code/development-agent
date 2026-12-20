@@ -21,6 +21,15 @@ test('a new page with a read-only call skips the technical design', () => {
   assert.match(r.why[0], /2 must-patch place\(s\), 2 part\(s\)/);
 });
 
+test('links that show only the file name count by their folder, not as one part each', () => {
+  const w = work();
+  const files = ['api/src/a/a.service.ts', 'api/src/b/b.controller.ts', 'api/src/app.module.ts', 'web/src/P.tsx'];
+  put(join(w, 'trace', 'impact.md'), `## Change points\n| place | category |\n|---|---|\n${files.map((f) => `| [${f.split('/').at(-1)}](${f}#L1) | must patch |`).join('\n')}\n`);
+  const r = architectRule(w);
+  assert.equal(r.run, false, r.why.join());
+  assert.match(r.why[0], /2 part\(s\)/);
+});
+
 test('it runs for data, variants, size, spread, a full smell or a difference from the proposal', () => {
   assert.match(architectRule(work({ data: 'yes' })).why.join(), /data/);
   assert.match(architectRule(work({ variants: 'yes' })).why.join(), /variants/);
