@@ -6,7 +6,7 @@ import { join } from 'node:path';
 // one ends as "Answer: …" or as "Cannot tell: …", and the latter is told to the owner in the report.
 const read = (work, f) => (existsSync(join(work, f)) ? readFileSync(join(work, f), 'utf8') : '');
 const NONE = /^[^\p{L}]*(?:none|nothing|n\/a|không(?:\s+có)?)(?![\p{L}])/iu;
-const isNone = (t) => !t.trim() || (NONE.test(t) && !t.includes('?'));
+export const isNone = (t) => !t.trim() || (NONE.test(t) && !t.includes('?'));
 const ID = /^[^\p{L}\d]*(N\d+)\b/u;
 
 function needed(ba) {

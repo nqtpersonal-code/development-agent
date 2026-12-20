@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { archiveResults } from './history.mjs';
 
 export const STEPS = [
-  'setup', 'analysis', 'screens', 'risk', 'brief', 'architect', 'checklist', 'test-design', 'free-qa',
+  'setup', 'proposal', 'analysis', 'screens', 'risk', 'brief', 'architect', 'checklist', 'test-design', 'free-qa',
   'design', 'plan', 'plan-check', 'implement', 'review', 'converge', 'report', 'final-checks', 'done',
 ];
 // "done" only says that nothing is left: it is not counted as a step.
@@ -23,7 +23,8 @@ export function newState(project, ticket) {
     current: 'setup',
     steps: Object.fromEntries(STEPS.map((s) => [s, 'pending'])),
     waitingFor: null,
-    flags: { hasUI: null, architect: null, fast: null, auto: null, mode: null, testMode: null, ticketSystem: null },
+    flags: { hasUI: null, architect: null, fast: null, auto: null, mode: null, testMode: null, ticketSystem: null, proposal: null },
+    proposal: null,
     testsLock: null,
     rounds: { checklist: 0, converge: 0, feedback: 0 },
     planCheckRounds: 0,
@@ -45,6 +46,9 @@ export function migrateState(s) {
   if (old.converge === undefined && finished) steps.converge = 'skipped';
   // 0.17 ended at the report: a ticket finished then does not reopen for the final checks.
   if (old['final-checks'] === undefined && finished) steps['final-checks'] = 'skipped';
+  // 0.21 had no proposal: a ticket already analysed does not go back to it.
+  if (old.proposal === undefined && (finished || settled('analysis'))) steps.proposal = 'skipped';
+  s.proposal ??= null;
   s.steps = steps;
   const d = newState(s.project, s.ticket);
   s.flags = { ...d.flags, ...(s.flags ?? {}) };
@@ -97,6 +101,8 @@ export function reopenFrom(workDir, step) {
   const archived = archiveResults(workDir, step, STEPS);
   for (const x of STEPS.slice(STEPS.indexOf(step))) s.steps[x] = 'pending';
   for (const x of ['checklist', 'converge']) if (STEPS.indexOf(x) >= STEPS.indexOf(step)) s.rounds[x] = 0;
+  // A new proposal needs a new approval.
+  if (STEPS.indexOf(step) <= STEPS.indexOf('proposal')) s.proposal = null;
   s.waitingFor = null;
   s.current = step;
   return { ...writeState(workDir, s), archived };
@@ -122,8 +128,9 @@ export function resumeState(workDir) {
 }
 
 // fast: the owner chose the short path for a small ticket; auto: autopilot (product-owner answers).
+// proposal: whether the owner wants to approve a proposal before the work (start-0).
 const FLAGS = ['hasUI', 'architect', 'fast', 'auto'];
-const CHOICES = { mode: ['interactive', 'auto'], testMode: ['run', 'review'], ticketSystem: ['gitlab', 'github', 'manual'] };
+const CHOICES = { proposal: ['make', 'skip'], mode: ['interactive', 'auto'], testMode: ['run', 'review'], ticketSystem: ['gitlab', 'github', 'manual'] };
 
 export function setFlag(workDir, flag, value) {
   if (CHOICES[flag]) {

@@ -20,7 +20,7 @@ change points with smells (from `WORK/trace/impact.md` → Change points and Var
 
 Follow the rules you loaded ("rules.md → Preserve the scene",
 "rules.md → One business rule, many implementations", "rules.md → Commands"),
-the `risk.md` format in your brief, `WORK/ba.md`,
+the `risk.md` format in your brief, `WORK/ba.md` (with `STAGE=proposal` it does not exist yet: read `WORK/proposal.md` and write `WORK/proposal/risk.md` instead of `WORK/risk.md`; without it, a `WORK/proposal/risk.md` is your own earlier result: confirm it, do not measure again),
 `WORK/trace/impact.md`, `DATA/projects/PROJECT/pitfalls.md`.
 
 ## For each smell

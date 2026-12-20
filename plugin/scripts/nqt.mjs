@@ -37,14 +37,14 @@ import { checkLinks } from './lib/links.mjs';
 import { lintRepo } from './lib/lintchanged.mjs';
 import { addChoice } from './lib/choices.mjs';
 import { pastDecisions, formatDecisions } from './lib/decisions.mjs';
-import { runAutopilot } from './lib/autopilot.mjs';
+import { runAutopilot, checkDenials } from './lib/autopilot.mjs';
 import { runnerStatus, stopRunner } from './lib/runnerlock.mjs';
 import { lastHistory } from './lib/history.mjs';
 import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, plainText, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
 import { logQuestion, logAnswer, hasQuestion, questionText, nextId, readLog } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
-import { readGuide, guideProblems, agreeGuide, guideLine, syncStudy, studyLine, offerClarify, executionNote } from './lib/clarify.mjs';
+import { approveProposal, briefAgainstProposal, proposalGate, proposalLines, proposalProblems, runnerGate } from './lib/proposal.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
@@ -168,14 +168,16 @@ const commands = {
       if (!ids.length || unknown.length) throw new Error(`${unknown.join(', ') || `"${waiting.text}"`} is not in the log, so the answer was not recorded and the wait was kept: log the question with ask, record the answer with answer --q <id>, then --clear-wait`);
       answered = ids;
     }
-    for (const pair of [].concat(args.set ?? [])) {
-      const [step, status] = String(pair).split('=');
-      setStep(workDir, step, status);
-      if (CLEAR_AFTER.includes(step) && ['done', 'skipped'].includes(status)) boundary = true;
-    }
     for (const pair of [].concat(args.flag ?? [])) {
       const [flag, value] = String(pair).split('=');
       setFlag(workDir, flag, value);
+    }
+    for (const pair of [].concat(args.set ?? [])) {
+      const [step, status] = String(pair).split('=');
+      const refused = step === 'proposal' ? proposalGate(workDir, readState(workDir), status) : null;
+      if (refused) throw new Error(refused);
+      setStep(workDir, step, status);
+      if (CLEAR_AFTER.includes(step) && ['done', 'skipped'].includes(status)) boundary = true;
     }
     if (args.reopen) {
       const { dir, files } = reopenFrom(workDir, String(args.reopen)).archived;
@@ -569,7 +571,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (old) console.log(`results before the last reopen: "${slash(old)}"`);
     console.log(ticketLine);
     // Before implementation, warn when the code under the analysed places changed since the analysis.
-    const BEFORE_CODE = ['brief', 'architect', 'checklist', 'test-design', 'free-qa', 'design', 'plan', 'plan-check'];
+    const BEFORE_CODE = ['analysis', 'brief', 'architect', 'checklist', 'test-design', 'free-qa', 'design', 'plan', 'plan-check'];
     if (BEFORE_CODE.includes(s.current)) {
       const since = changesSinceStamp(work, root);
       for (const r of since.repos) {
@@ -584,13 +586,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (facts.length) console.log(`project facts: ${facts.join('; ')}`);
     const files = existsSync(work) ? readdirSync(work).filter((f) => f !== 'state.json') : [];
     console.log(`work files: ${files.join(', ') || 'none yet'}`);
-    const guide = guideLine(work);
-    if (guide) console.log(guide);
-    const study = studyLine(work, root);
-    if (study) console.log(study);
-    const note = executionNote(work);
-    if (note) console.log(note);
-    if (offerClarify(work, s, { auto })) console.log('clarify: none yet — ask (start-0) whether to clarify this ticket together first');
+    for (const l of proposalLines(work, readState(work), { auto })) console.log(l);
     if (s.current !== 'done') console.log(`\n${currentGuide(pluginRoot, readState(work), { fresh: true })}`);
   },
   guide(args) {
@@ -658,7 +654,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (args.from) {
       if (args.id !== undefined || args.text !== undefined || args['text-file'] !== undefined) throw new Error('ask takes either --from with --q, or --id with --text / --text-file');
       const from = String(args.from);
-      if (/[\\/]clarify[\\/]study[\\/]/.test(resolve(from))) throw new Error('a question found in clarify/study is asked from clarify/clarify.md (nqt:clarifier puts it there): its own id would collide with the same id of the main flow');
+      if (/[\\/]proposal[\\/][^\\/]+$/.test(resolve(from))) throw new Error('a question found while preparing the proposal is asked from proposal.md (nqt:proposer puts it there): its own id would collide with the same id of a later step');
       const stem = basename(from).replace(/\.[^.]*$/, '');
       for (const q of String(args.q ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
         logQuestion(work, { id: `${stem}-${q}`, text: questionText(from, q), step });
@@ -676,7 +672,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   },
   answer(args) {
     const work = args._[0];
-    if (!work) throw new Error('usage: answer <WORK> (--q ba-Q1 --a "answer")... | --file answers.txt ("<id>: <answer>", each over as many lines as it needs) | --q ba-Q1 --file answer.txt (the whole file is the answer) [--by owner|product-owner|lead] [--reason "…"] [--red-line]');
+    if (!work) throw new Error('usage: answer <WORK> (--q ba-Q1 --a "answer")... | --file answers.txt ("<id>: <answer>", each over as many lines as it needs) | --q ba-Q1 --file answer.txt (the whole file is the answer) [--by owner|product-owner|lead] [--reason "…"] [--red-line] [--differs]');
     const qs = [].concat(args.q ?? []);
     const as = [].concat(args.a ?? []);
     const fileText = args.file ? readFileSync(String(args.file), 'utf8') : null;
@@ -712,7 +708,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       const text = existsSync(file) ? readFileSync(file, 'utf8') : briefSkeleton();
       writeFileSync(file, addOwnerAnswers(text, briefAnswers, new Date().toISOString().slice(0, 10), { byPo }), 'utf8');
     }
-    for (const { q, a } of answers) logAnswer(work, { id: q, answer: a, by, reason, redLine: Boolean(args['red-line']) });
+    for (const { q, a } of answers) logAnswer(work, { id: q, answer: a, by, reason, redLine: Boolean(args['red-line']), differs: Boolean(args.differs) });
     const logged = slash(join(work, 'summary', 'qa-log.md'));
     console.log(`${byPo ? 'product-owner agent' : by} answers: ${answers.map((x) => x.q).join(', ')} logged in ${logged}${briefAnswers.length ? `; ${briefAnswers.map((x) => x.q).join(', ')} added to ${slash(file)}` : ''}`);
     for (const n of notes) console.log(n);
@@ -796,23 +792,36 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     }
     return r.checks.some((c) => c.status === 'fail') ? 1 : 0;
   },
-  // clarify <WORK> [--agree] [--sync] [--root dir]: the state of the clarify guide and its study; --agree marks the guide
-  // agreed (dated) once nothing is open; --sync copies the ticket, the owner's answers and notes into clarify/study.
-  clarify(args) {
+  // proposal <WORK>: its state and what is missing.
+  // proposal <WORK> --approve --q <id>: approves it on the owner's answer <id>, given after they saw this version.
+  // proposal <WORK> --brief: approves the brief by rule when it does not depart from the approved proposal.
+  proposal(args) {
     const work = args._[0];
-    if (!work) throw new Error('usage: clarify <WORK> [--sync] [--agree] [--root dir]');
-    if (args.sync) console.log(`study: ${slash(syncStudy(work))} has the ticket, the owner's answers and the notes`);
-    const study = studyLine(work, resolve(args.root ?? process.cwd()));
-    if (study) console.log(study);
-    if (!readGuide(work)) {
-      console.log('clarify guide: none yet (clarify/clarify.md)');
-      return args.sync ? 0 : 1;
+    const state = work && readState(work);
+    if (!state) throw new Error('usage: proposal <WORK> [--approve --q <approval id> --root <PROJECT_ROOT>] [--brief]');
+    const unattended = process.env.NQT_AUTOPILOT === '1';
+    if (args.brief) {
+      const { problems } = checkWork(work, 'brief');
+      if (problems.length) {
+        console.log(`brief: not ready — ${problems.join('; ')}`);
+        return 1;
+      }
+      if (!briefAgainstProposal(work, readFileSync(join(work, 'ticket-brief.md'), 'utf8')).same) {
+        console.log('brief: needs its approval as usual — there is no approved proposal, or the brief departs from it (show what differs first)');
+        return 1;
+      }
+      const vi = projectConfig(getDataDir(), state.project).language === 'vi';
+      const id = nextId(work, 'approval-next');
+      logQuestion(work, { id, step: 'brief', text: vi ? 'Duyệt bản tóm tắt ticket?' : 'Approve the ticket brief?' });
+      logAnswer(work, { id, by: 'lead', answer: vi ? 'Duyệt' : 'Approved', reason: vi ? 'Theo quy tắc: không khác gì so với đề xuất chủ dự án đã duyệt' : 'By rule: nothing departs from the proposal the owner approved' });
+      console.log(`brief: approved by rule (nothing departs from the approved proposal); logged as ${id}`);
+      return;
     }
-    if (args.agree) agreeGuide(work, new Date().toISOString().slice(0, 10));
-    console.log(guideLine(work));
-    const note = executionNote(work);
-    if (note) console.log(note);
-    const problems = guideProblems(work);
+    if (args.approve) approveProposal(work, typeof args.q === 'string' ? args.q : '', { date: new Date().toISOString().slice(0, 10), unattended });
+    // The impact map behind it was read from the code as it is now.
+    if (args.approve && args.root) stampCode(work, resolve(String(args.root)));
+    for (const l of proposalLines(work, readState(work))) console.log(l);
+    const problems = proposalProblems(work);
     for (const p of problems) console.log(`  - ${p}`);
     return problems.length ? 1 : 0;
   },
@@ -865,7 +874,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     ensureDataDir(dataDir, pluginRoot);
     const root = resolve(args.root ?? process.cwd());
     const ticketRef = String(args.ticket ?? args._[0] ?? '');
-    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file] [--stop]');
+    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file] [--skip-proposal] [--stop]');
     if (args.feedback !== undefined && (args.feedback === true || !existsSync(resolve(String(args.feedback))))) throw new Error(`--feedback needs a file that exists${args.feedback === true ? '' : ` (no ${args.feedback})`}`);
     if (typeof args.project === 'string') rememberProject({ root, dataDir, project: args.project });
     const found = resolveProject({ root, dataDir, explicit: typeof args.project === 'string' ? args.project : undefined });
@@ -888,6 +897,22 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       copyFileSync(resolve(args['ticket-file']), join(work, 'ticket.md'));
     }
     const cfg = projectConfig(dataDir, project);
+    if (args['skip-proposal']) {
+      // The owner's own words on the command line are their answer to start-0.
+      if (!readState(work)) writeState(work, newState(project, ticket));
+      if (readState(work).steps.proposal === 'pending') {
+        const vi = cfg.language === 'vi';
+        logQuestion(work, { id: 'start-0', step: 'start', text: vi ? 'Ticket này có cần đề xuất để bạn duyệt trước không?' : 'Does this ticket need a proposal for you to approve first?' });
+        logAnswer(work, { id: 'start-0', by: 'owner', answer: vi ? 'Không cần' : 'No', reason: '--skip-proposal' });
+        setFlag(work, 'proposal', 'skip');
+        setStep(work, 'proposal', 'skipped');
+      }
+    }
+    const held = runnerGate(work, readState(work));
+    if (held) {
+      console.log(`autopilot: need-proposal — ${held}; open /nqt:task-assistant ${ticket} to see and approve it (or run again with --skip-proposal if the owner wants none)`);
+      return 1;
+    }
     const maxCostUsd = Number(args['max-cost']) > 0 ? Number(args['max-cost']) : cfg.autopilot.maxCostUsd;
     const since = new Date();
     // Sessions end without stopping what they started: close this run's apps when the run stops.
@@ -898,6 +923,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     };
     const r = await runAutopilot({
       closeApps,
+      denied: checkDenials(cfg.project),
       root, work, ticket, dataDir, project: typeof args.project === 'string' ? args.project : undefined, maxCostUsd,
       maxSessions: Number(args['max-sessions']) > 0 ? Number(args['max-sessions']) : 12,
       model: typeof args.model === 'string' ? args.model : cfg.autopilot.model === 'inherit' ? undefined : cfg.autopilot.model,

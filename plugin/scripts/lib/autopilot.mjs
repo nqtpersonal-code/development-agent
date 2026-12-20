@@ -1,3 +1,4 @@
+import { sessionProgress } from './progress.mjs';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -21,6 +22,19 @@ const DISALLOWED = ['git push:*', 'git -C * push*', 'gh pr create:*', 'gh pr mer
   '*Stop-Process*', '*spps *', '*taskkill*', 'kill *', '* kill *', '*pkill *', '*killall *', '*.Kill*']
   .flatMap((c) => [`Bash(${c})`, `PowerShell(${c})`]);
 
+// Unit tests, lint and type checks wait for the owner's "good enough", so no automatic session runs
+// them: the commands project.md names for the final checks are refused, however they are wrapped.
+// A part that also starts the app (`runApp`: a build that type-checks) has to stay allowed.
+export function checkDenials({ runTests, runChecks, runApp } = {}) {
+  const parts = [runTests, runChecks]
+    .filter((c) => typeof c === 'string' && c.trim() && c.trim().toLowerCase() !== 'none')
+    .flatMap((c) => c.split(/&&|\|\||;/))
+    .map((c) => c.trim().replace(/["()]+/g, '*'))
+    .filter((c) => c && !/^cd\s/.test(c) && !String(runApp ?? '').includes(c));
+  return [...new Set([...parts, 'nqt.mjs* lint-changed', 'nqt.mjs* final-checks'])]
+    .flatMap((c) => [`Bash(*${c}*)`, `PowerShell(*${c}*)`]);
+}
+
 // Every turn of a session carries the definitions of what it could use. These sessions load only the
 // built-in tools the flow and its agents use, and not the skills and agents they never call: about half
 // of what a session holds before it does anything. No MCP server either (the sessions were never allowed
@@ -29,7 +43,7 @@ const DISALLOWED = ['git push:*', 'git -C * push*', 'gh pr create:*', 'gh pr mer
 const TOOLS = 'Agent,Skill,Bash,PowerShell,Read,Write,Edit,Glob,Grep,TodoWrite';
 const SETTINGS = {
   disableBundledSkills: true,
-  permissions: { deny: ['claude', 'claude-code-guide', 'Plan', 'statusline-setup', 'nqt:clarifier'].map((a) => `Agent(${a})`) },
+  permissions: { deny: ['claude', 'claude-code-guide', 'Plan', 'statusline-setup', 'nqt:proposer'].map((a) => `Agent(${a})`) },
 };
 
 const doneCount = (s) => progress(s).done;
@@ -48,11 +62,11 @@ export function sessionPrompt({ ticket, project, feedback }) {
 // ticket's work files live in the nqt data folder, so that folder is added (`--add-dir`)
 // and file edits there are accepted without a prompt nobody would answer.
 // `id` (a UUID) marks the session's command line, so that it can be found when its runner is gone.
-export function claudeCommand({ claude = 'claude', model, addDirs = [], id } = {}) {
-  return [claude, '-p', '--output-format', 'json', ...(model ? ['--model', model] : []), ...(id ? ['--session-id', id] : []),
+export function claudeCommand({ claude = 'claude', model, addDirs = [], id, denied = checkDenials() } = {}) {
+  return [claude, '-p', '--output-format', 'stream-json', '--verbose', ...(model ? ['--model', model] : []), ...(id ? ['--session-id', id] : []),
     '--permission-mode', 'acceptEdits', ...addDirs.flatMap((d) => ['--add-dir', `"${d}"`]),
     '--strict-mcp-config', '--tools', `"${TOOLS}"`, '--settings', `"${JSON.stringify(SETTINGS).replace(/"/g, '\\"')}"`,
-    '--allowedTools', `"${ALLOWED}"`, '--disallowedTools', ...DISALLOWED.map((d) => `"${d}"`)].join(' ');
+    '--allowedTools', `"${ALLOWED}"`, '--disallowedTools', ...[...DISALLOWED, ...denied].map((d) => `"${d}"`)].join(' ');
 }
 
 // One runner per ticket: the lock is held from the first session to whatever stop comes.
@@ -77,9 +91,9 @@ export async function runAutopilot(opts) {
   }
 }
 
-// One headless session: { status, stdout, stderr, timedOut }. Ended with everything it started
+// One headless session: { status, stdout (its end only), stderr, timedOut }; `onData` gets all it prints. Ended with everything it started
 // when it takes longer than `timeoutMs`.
-function runSession({ command, cwd, input, env, timeoutMs, onPid }) {
+function runSession({ command, cwd, input, env, timeoutMs, onPid, onData }) {
   return new Promise((done) => {
     const child = spawn(command, { shell: true, cwd, env, stdio: 'pipe', detached: process.platform !== 'win32' });
     let stdout = '', stderr = '', timedOut = false, ended = false;
@@ -98,7 +112,7 @@ function runSession({ command, cwd, input, env, timeoutMs, onPid }) {
     }, timeoutMs);
     child.on('error', (e) => { stderr += e.message; end(null); });
     child.on('close', (code) => end(code));
-    child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });
+    child.stdout.setEncoding('utf8').on('data', (d) => { onData(d); stdout = (stdout + d).slice(-4000); });
     child.stderr.setEncoding('utf8').on('data', (d) => { stderr += d; });
     child.stdin.on('error', () => {}); // the session ended before it read its prompt
     if (child.pid) onPid(child.pid);
@@ -106,7 +120,7 @@ function runSession({ command, cwd, input, env, timeoutMs, onPid }) {
   });
 }
 
-async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, closeApps = () => [], claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
+async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, denied, closeApps = () => [], claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
   const logFile = join(work, 'autopilot.log');
   const log = (line) => appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8');
   log(`start: ticket ${ticket}, cost cap $${maxCostUsd}, at most ${maxSessions} sessions`);
@@ -120,17 +134,14 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     const id = randomUUID();
     log(`session ${i} begins: ${id}`); // names its transcript, for tools/token-report.mjs --log
     onSessionId(id); // before it starts: a runner killed at any moment leaves its trace
+    const progress = sessionProgress(log);
     const r = await runSession({
-      command: claudeCommand({ claude, model, id, addDirs: [dataDir ?? join(work, '..', '..', '..')] }),
-      cwd: root, input: sessionPrompt({ ticket, project, feedback }), env: { ...process.env, NQT_AUTOPILOT: '1', NQT_MAX_COST_USD: String(maxCostUsd) }, timeoutMs: sessionTimeoutMs, onPid,
+      command: claudeCommand({ claude, model, id, denied, addDirs: [dataDir ?? join(work, '..', '..', '..')] }),
+      cwd: root, input: sessionPrompt({ ticket, project, feedback }), env: { ...process.env, NQT_AUTOPILOT: '1', NQT_MAX_COST_USD: String(maxCostUsd) }, timeoutMs: sessionTimeoutMs, onPid, onData: progress.push,
     });
     onSessionId(null);
-    let meta = {};
-    try {
-      meta = JSON.parse(r.stdout);
-    } catch {
-      meta = { is_error: true, result: r.timedOut ? `the session took longer than ${Math.round(sessionTimeoutMs / 60000)} minutes and was ended` : (r.stderr || r.stdout || `exit ${r.status}`).slice(0, 300) };
-    }
+    const meta = progress.end()
+      ?? { is_error: true, result: r.timedOut ? `the session took longer than ${Math.round(sessionTimeoutMs / 60000)} minutes and was ended` : (r.stderr || r.stdout || `exit ${r.status}`).slice(0, 300) };
     cost += Number(meta.total_cost_usd) || 0;
     const s = readState(work);
     const line = `session ${i}: step ${s?.current ?? '?'} (${s ? doneCount(s) : 0}/${STEPS.length - 1} done), cost so far $${cost.toFixed(2)}`;

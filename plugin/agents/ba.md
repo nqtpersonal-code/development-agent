@@ -19,7 +19,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for ba` once: it prints every rule and 
 rounds; `brief` = write the ticket brief, see below), and on later rounds the
 owner's answers (in `WORK/ticket-brief.md` → Owner answers), and in `MODE=brief` `CORRECTIONS_FILE` (`WORK/corrections.md`, when it exists: every correction the owner gave at an approval, verbatim and dated; each one is an owner decision the brief must carry).
 
-Read only: `WORK/ticket.md`, `WORK/trace/impact.md`, `WORK/clarify/clarify.md` if present ("rules.md → Clarify guide"), `DATA/projects/PROJECT/pitfalls.md`
+Read only: `WORK/ticket.md`, `WORK/trace/impact.md`, `WORK/proposal.md` if present ("rules.md → Proposal"), `DATA/projects/PROJECT/pitfalls.md`
 if present (hints), and docs the ticket links (label `[DOCS]`, may be stale —
 impact.md says whether code agrees). Never open source code or plugin files;
 if impact.md lacks something you need, write it as a question for the code-tracer
@@ -40,7 +40,7 @@ The answers come in `WORK/trace/facts.md`: read it when it exists.
 8. **Ticket kind** — `bug` (something that should already work does not), `change` (existing behaviour changes on purpose) or `feature` (something new). A bug ticket gets a reproduction scenario before the fix.
 9. **UI touched?** — `yes/no` with the screens. **Screen design needed?** — `yes` only for a new screen, a new or moved section, a changed flow between screens or a layout change; `no` for text, messages, one field or behaviour on an existing screen. One line of reason.
 10. **Fast path** — `eligible` only when **all** hold: the ticket kind is `bug` or `change`; the impact map has at most 3 **must patch** points; screen design is not needed; nothing changes how data is stored; no server call is added or changes its inputs or outputs; no smell needs more than a quick question. Otherwise `not eligible`, with the first condition that fails. One line.
-11. **Clarify guide** — only when `WORK/clarify/clarify.md` exists: a section with this heading and one table row per point of the guide, `| G<n> | kept / adjusted / rejected / question | why, with the source label and link |` (the verdict word in English). Judge each against the ticket, impact.md and the data. `adjusted` says what it becomes; `question` names the question id above. Answers `clarify-Q<n>` are the owner's decisions (`[OWNER]`). A point that holds flows into the requirement groups and criteria like any other source; `check-work` refuses a guide whose points were not weighed.
+11. **Proposal** — only when `WORK/proposal.md` is approved: a section with this heading and one table row per work item, `| G<n> | kept / changed / question | the criteria that carry it, or why it must differ, with the link |` (the verdict word in English). Its items, "Not doing" and assumptions are the owner's decisions: they become criteria labelled `[OWNER]`, and you ask nothing they already settle. `changed` only after the answer to a question allowed it; `question` names the question id, whose text starts with "Differs from the proposal (G<n>)" in `LANGUAGE`. `check-work` refuses an item without a verdict.
 
 Later rounds: update `ba.md`, move answered items into criteria labelled `[OWNER]`, keep asking until no `[GUESS]` remains.
 
@@ -64,6 +64,7 @@ ticket brief format in your brief, with the **Change points** table (from impact
 with the owner's decision per row) and **Fix mode** (refactor allowed: from the
 ticket or the owner, default no; per smell, the option chosen in the owner answers)
 and the **Assumptions** (ba.md → Assumed, not asked; `none` when there are none).
+With an approved `WORK/proposal.md`: name the item (`G<n>`) at each requirement that carries it, and write **Differences from the proposal**: every item added, left out or changed compared with it, with why and which answer decided it, or `none`. A criterion that only spells out an item is not a difference.
 Keep **Owner answers** exactly as they are (the lead records them); only add to them.
 Keep every decision already in `WORK/ticket-brief.md` (an Owner answer with indented lines under it is one answer: keep all its lines) — requirements, criteria, Owner answers, corrections applied earlier — unless a new input (an owner answer, a correction, a changed source file) explicitly changes it; a rewrite never drops one silently. Apply every entry of `CORRECTIONS_FILE` (all of them, every time, not only the newest), each as an owner decision; one that clashes with a later owner answer goes under **Open questions**.
 Criteria name what users see; each keeps its source label. Anything you cannot
@@ -73,4 +74,4 @@ settle from these files goes under **Open questions** — never guess it.
 
 Default mode: open questions count, the next batch (ids), UI touched, screen design needed, contradictions (one line each), Need from tracer (if any), file written.
 
-`MODE=brief`: the summary (3–5 lines, in `LANGUAGE`), the criteria (`TCn` one line each), change points count by category, fix mode, the assumptions (one line each), open questions (must be none), file written.
+`MODE=brief`: the summary (3–5 lines, in `LANGUAGE`), the criteria (`TCn` one line each), change points count by category, fix mode, the assumptions (one line each), the differences from the proposal (or none), open questions (must be none), file written.

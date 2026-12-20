@@ -5,7 +5,7 @@ import { checkLinks } from './links.mjs';
 import { lockStatus } from './testlock.mjs';
 import { missingAnswers } from './qalog.mjs';
 import { finalCheckProblems } from './finalchecks.mjs';
-import { unweighedPoints } from './clarify.mjs';
+import { briefAgainstProposal, unweighedItems } from './proposal.mjs';
 import { factStatus } from './facts.mjs';
 
 // Definition of done for each step's work files, checked by script so an agent
@@ -142,8 +142,8 @@ const CHECKS = {
       if (!/screen design needed/i.test(ba)) p.push('ba.md does not say whether screen design is needed');
       if (!/ticket kind/i.test(ba)) p.push('ba.md does not give the ticket kind (bug / change / feature)');
       if (!/fast path/i.test(ba)) p.push('ba.md does not say whether the short path is eligible (Fast path: eligible / not eligible, with why)');
-      const open = unweighedPoints(work, ba);
-      if (open.length) p.push(`ba.md → "Clarify guide" has no verdict (kept / adjusted / rejected / question, with why) for ${open.join(', ')} of clarify/clarify.md`);
+      const open = unweighedItems(work, ba);
+      if (open.length) p.push(`ba.md → "Proposal" has no verdict (kept / changed / question) for ${open.join(', ')} of the proposal the owner approved`);
       for (const f of factStatus(work).open) p.push(`${f.id} of ba.md → "Need from tracer" has no answer in trace/facts.md: ${f.text.slice(0, 160)} — send it to nqt:code-tracer (TASK=facts), not back to the BA`);
     }
   },
@@ -159,6 +159,7 @@ const CHECKS = {
     }
     const open = section(brief, /open questions/);
     if (open && open.split(/\r?\n/).some((l) => /^\s*[-*\d]/.test(l) && !/\b(none|n\/a)\b|không có/i.test(l))) p.push('ticket-brief.md still has open questions');
+    p.push(...briefAgainstProposal(work, brief).problems);
   },
   'test-design'(work, p) {
     const scenarios = needFile(work, 'test-scenarios.md', p);

@@ -18,7 +18,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for spec-checker` once: it prints every
 
 `PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `ROUND` (1 or 2), and in round 2 `CHANGED` (the sections the brief changed after the owner's answers).
 
-Read `WORK/ticket-brief.md`, `WORK/screens.md` and `WORK/architecture.md` when they exist, `WORK/clarify/clarify.md` when it exists ("rules.md → Clarify guide"), and `PLUGIN/shared/checklists/spec-quality.md` (the checklist). An expected output or out-of-scope point of the guide that the brief neither covers nor drops on purpose (`ba.md` → Clarify guide gives the verdicts) is a miss. Round 2: check only `CHANGED` and whether the earlier answers are now consistent everywhere they apply. Use `Grep` on the code only to confirm a fact before you ask about it (for example that an edge case is already handled today), never to design anything.
+Read `WORK/ticket-brief.md`, `WORK/screens.md` and `WORK/architecture.md` when they exist, `WORK/proposal.md` when it is approved ("rules.md → Proposal"), and `PLUGIN/shared/checklists/spec-quality.md` (the checklist). A work item or "Not doing" line of the proposal that the brief neither carries nor names under "Differences from the proposal" is a miss. Round 2: check only `CHANGED` and whether the earlier answers are now consistent everywhere they apply. Use `Grep` on the code only to confirm a fact before you ask about it (for example that an edge case is already handled today), never to design anything.
 
 ## Do
 

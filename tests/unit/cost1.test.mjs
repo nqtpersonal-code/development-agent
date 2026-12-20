@@ -38,7 +38,7 @@ test('a runner session loads only the tools its agents use, without the skills a
   assert.ok(denied.includes('Agent(Plan)'));
   // Every agent the flow names, and the general-purpose ones superpowers dispatches, stay available.
   const flow = ['SKILL.md', 'references/flow.md', 'references/superpowers-bridge.md'].map((f) => readFileSync(join(plugin, 'skills/task-assistant', f), 'utf8')).join('\n');
-  for (const [, a] of flow.matchAll(/`(nqt:[\w-]+)`/g)) if (a !== 'nqt:clarify-ticket') assert.ok(!denied.includes(`Agent(${a})`), a);
+  for (const [, a] of flow.matchAll(/`(nqt:[\w-]+)`/g)) if (a !== 'nqt:proposer') assert.ok(!denied.includes(`Agent(${a})`), a);
   assert.ok(!denied.includes('Agent(general-purpose)'));
   // A server that connects late would add its tools in front of the whole conversation and lose its cache.
   assert.ok(argv.includes('--strict-mcp-config') && !argv.includes('--mcp-config'), 'no MCP server');

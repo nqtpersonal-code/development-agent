@@ -44,12 +44,13 @@ export function logQuestion(work, { id, text, step = '', at = nowIso() }) {
   return entry;
 }
 
-export function logAnswer(work, { id, answer, by, reason = '', redLine = false, at = nowIso() }) {
+export function logAnswer(work, { id, answer, by, reason = '', redLine = false, differs = false, at = nowIso() }) {
   const entries = readLog(work);
   const e = entries.find((x) => x.id === id);
   if (!e) throw new Error(`no question ${id} in the log`);
   if (e.answer !== null) e.revisions.push({ answer: e.answer, by: e.by, reason: e.reason, redLine: e.redLine, at: e.answeredAt });
-  Object.assign(e, { answer, by, reason, redLine: Boolean(redLine), answeredAt: at });
+  // differs: it departs from the proposal the owner approved, so they read it right after the red lines.
+  Object.assign(e, { answer, by, reason, redLine: Boolean(redLine), differs: Boolean(differs), answeredAt: at });
   save(work, entries);
   return e;
 }
@@ -83,12 +84,13 @@ export function questionText(file, q) {
 }
 
 export function renderLog(entries) {
-  const sorted = [...entries].sort((a, b) => (b.redLine ? 1 : 0) - (a.redLine ? 1 : 0) || String(a.askedAt).localeCompare(String(b.askedAt)));
+  const rank = (e) => (e.redLine ? 2 : e.differs ? 1 : 0);
+  const sorted = [...entries].sort((a, b) => rank(b) - rank(a) || String(a.askedAt).localeCompare(String(b.askedAt)));
   const body = sorted.map((e) => {
     const lines = [`### ${e.id} — ${e.text}`, `- Step: ${e.step || '-'}`];
     if (e.answer === null) lines.push('- Answer: (not answered yet)');
     else {
-      lines.push(`- Answer: ${underBullet(e.answer)}`, `- Answered by: ${e.by}${e.redLine ? ' [RED LINE]' : ''}`);
+      lines.push(`- Answer: ${underBullet(e.answer)}`, `- Answered by: ${e.by}${e.redLine ? ' [RED LINE]' : ''}${e.differs ? ' [DIFFERS FROM THE PROPOSAL]' : ''}`);
       if (e.reason) lines.push(`- Reason / source: ${underBullet(e.reason)}`);
       for (const r of e.revisions) lines.push(`- Earlier answer (${String(r.at).slice(0, 10)}): ${underBullet(r.answer)} (${r.by})`);
     }

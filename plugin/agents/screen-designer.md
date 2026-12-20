@@ -16,12 +16,12 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for screen-designer` once: it prints ev
 ## Inputs
 
 `PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `MOCKUP`
-(`yes`/`no`, default `no`); or `MODE=clarify` with `MOCKUPS` (ids): see the end.
+(`yes`/`no`, default `no`); or `MODE=proposal` with `MOCKUPS` (ids): see the end.
 
 Follow the rules you loaded ("rules.md → Natural-language interface",
 "rules.md → Pattern library priority"), `PLUGIN/shared/checklists/ui-defects.md`,
 the `screens.md` format in your brief, then `WORK/ba.md`,
-`WORK/trace/impact.md`, and `WORK/clarify/clarify.md` with `WORK/clarify/mockups/` if present ("rules.md → Clarify guide"): start from what those mockups want to show, say in `screens.md` where you follow or leave each one (`M<n>`) and why.
+`WORK/trace/impact.md`, and `WORK/proposal.md` with `WORK/proposal/mockups/` if approved ("rules.md → Proposal"): the owner agreed to those screens, so `screens.md` describes them in detail and adds what a picture does not say (fields, messages, phone layout). Where one cannot be followed, or a screen is missing from them, say so first in your return, with the `M<n>` and why: "differs from the proposal".
 
 ## Steps
 
@@ -36,11 +36,11 @@ the `screens.md` format in your brief, then `WORK/ba.md`,
    - when the project has several variants of a component (copied tables, forms, modals), the one used by the model screens — never the odd one out; name the variants you saw.
 4. **Mockup** (only if `MOCKUP=yes`): one static `WORK/mockup/index.html` (inline CSS/JS, no external requests), clickable between screens, styled close to the project, filled with real example data. It is a picture to react to, not code to reuse.
 
-## MODE=clarify — pictures for the clarify guide
+## MODE=proposal — the mockups the owner approves
 
-Read `WORK/clarify/clarify.md`, `WORK/clarify/notes.md`, the study (`WORK/clarify/study/screens.md`, `ba.md`, `trace/impact.md`, those that exist), the pictures in `WORK/clarify/mockups/` and `ui.md`; without `ui.md`, study the existing screens closest to each mockup as deeply as needed to look like them. Write no `screens.md` in this mode.
-Draw each id in `MOCKUPS` as one static `WORK/clarify/mockups/<id>.html` (inline CSS/JS, no external requests; links between the files where one screen leads to another), close to the project's look, readable on a phone and on a desktop, with example data close to real rows but with invented names; mark on the page what is new compared with today. Then put `[mockups/<id>.html](mockups/<id>.html)` in that row's file column of `clarify.md`, and change nothing else there.
-Return (≤8 lines): the files, what each shows, anything in the guide that did not work on a screen.
+Read `WORK/proposal.md`, `WORK/proposal/notes.md`, `WORK/trace/impact.md`, the pictures in `WORK/proposal/mockups/` and `ui.md`; without `ui.md`, study the existing screens closest to each mockup. Write no `screens.md` in this mode.
+Draw each id in `MOCKUPS` as one static `WORK/proposal/mockups/<id>.html` (inline CSS/JS, no external requests; links between the files where one screen leads to another), close to the project's look, readable on a phone and on a desktop, with example data close to real rows but with invented names; mark on the page what is new compared with today. A redraw replaces the file. Then put `[mockup](proposal/mockups/<id>.html)` in that row's file column of `proposal.md`, and change nothing else there.
+Return (≤8 lines): the files, what each shows, anything in the proposal that did not work on a screen.
 
 ## Return (≤15 lines)
 

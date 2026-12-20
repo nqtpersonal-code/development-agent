@@ -174,7 +174,7 @@ function runnerSetup() {
   const env = { ...process.env, NQT_DATA_DIR: dataDir, NQT_CLAUDE_CMD: `node "${join(root, 'fake.cjs')}"`, FAKE_WORK: work };
   assert.equal(spawnSync(process.execPath, [script, 'init'], { env }).status, 0);
   const start = () => new Promise((ok) => {
-    const c = spawn(process.execPath, [script, 'autopilot', '--ticket', '7', '--project', 'alpha', '--root', root], { env });
+    const c = spawn(process.execPath, [script, 'autopilot', '--ticket', '7', '--project', 'alpha', '--root', root, '--skip-proposal'], { env });
     let out = '';
     c.stdout.on('data', (d) => { out += d; });
     c.stderr.on('data', (d) => { out += d; });

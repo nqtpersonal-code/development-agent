@@ -117,25 +117,20 @@ on it. Before calling the change small, look for:
 
 Each finding becomes a change point or a question for the owner.
 
-## Clarify guide
+## Proposal
 
-`WORK/clarify/clarify.md`, when it exists, is a guide made with the owner before this
-ticket was analysed: how to read the ticket, the expected output, flows to add or
-change, mockups. It may be missing; then work as usual and do not mention it.
-Behind it, `WORK/clarify/study/` can hold the full study it was made from, one file per role, with the names that role uses
-(`trace/impact.md`, `ba.md`, `screens.md`, `architecture.md`, `risk.md`, `spec-check.md`, `test-scenarios.md`).
-- It is a **reference, not a requirement**. It was written before this analysis and the
-  code may have changed since, so it can be wrong or incomplete. Check each point against the ticket, the
-  code and the data, and reason about it: keep it, adjust it or reject it, with the
-  evidence. Never follow a point only because the guide says it, and never drop one silently.
-- **The study file of your own role is your head start**: read it first, confirm what it claims at its links instead of finding it all again, complete what is missing, and write your own file as always — never copy it unread, never present its findings as checked when you did not check them. Its question ids (`Q<n>`) and scenarios are not those of this ticket's run.
-- It never narrows your work: look for what it does not mention as carefully as without it.
-- The owner's own words in it (answers `clarify-Q<n>`, also in the brief's Owner answers;
-  quotes in `WORK/clarify/notes.md`) **are** decisions of the owner: do not ask them again. If code
-  or data shows one cannot hold, or it contradicts the ticket, that is a question for the owner, with the evidence.
-- A mockup shows intent (what is on the screen, where it leads), not pixels: the
-  project's own screens decide the style.
-- `Status: draft` means the owner has not confirmed it: weigh it as a hint only.
+`WORK/proposal.md`, when its status is `approved`, is what the owner agreed to before the
+work started: work items `G<n>`, mockups `M<n>`, what is not done, assumptions. No such file, or
+a draft → work as usual and do not mention it.
+- An approved item, "Not doing" line or assumption is a **decision of the owner** (`[OWNER]`), like their
+  answers `proposal-Q<n>` and their words in `WORK/proposal/notes.md`. Never ask about it again, never drop or widen it silently.
+- **Something has to differ** (the code or data shows an item cannot hold, another screen must change too, an
+  item must be added or left out) → it is a question, marked "differs from the proposal" with the item id and the
+  evidence. The owner answers it; in an automatic run the product-owner does.
+- **Something the proposal does not mention** → settle it from what the owner did say, then from how the
+  system works today; still open → an ordinary question. An answer that adds work is a difference, not a detail.
+- It does not narrow your work: look for what it does not mention as carefully as without it.
+- A mockup shows what is on the screen and where it leads, not pixels: the project's own screens decide the style.
 
 ## Surgical changes
 

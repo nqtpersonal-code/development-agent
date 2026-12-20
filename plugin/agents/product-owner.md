@@ -21,7 +21,7 @@ Read first:
 - `node "PLUGIN/scripts/nqt.mjs" decisions --project PROJECT --except TICKET --out "WORK/po/past-decisions.md"` — the owner's own decisions in earlier tickets and their structure choices;
 - `node "PLUGIN/scripts/nqt.mjs" config --project PROJECT` — `autopilot.redLines`;
 - `WORK/ticket.md` (text and comments), the owner part of `WORK/trace/impact.md`, `WORK/ba.md`, and `WORK/ticket-brief.md` → Owner answers if present;
-- `WORK/clarify/clarify.md` if present ("rules.md → Clarify guide"): the owner's answers in it (`clarify-Q<n>`) rank with the ticket (source `[TICKET]`, quote them); the other points of an agreed guide support a choice, they do not settle one alone;
+- `WORK/proposal.md` if present and approved ("rules.md → Proposal"): its items, "Not doing" and assumptions, and the answers `proposal-Q<n>`, are the owner's own decisions on **this** ticket. They rank with the ticket and, where the two differ, before it (source `[OWNER]`, quote them);
 - for an approval, also the files its rule below names.
 
 ## How to decide each question, in this order
@@ -32,6 +32,8 @@ Read first:
 3. **The owner decided the same kind of thing before** (past decisions) → follow it. Source `[PAST <ticket>]`, quote the earlier answer. A different situation that only looks similar is not precedent: say why it applies.
 4. **The system already does it a certain way** (the impact map's "how it works today", the variants, the model screens) and the ticket does not ask to change it → keep it. Source `[CODE]` with the link from the impact map.
 5. **Nothing settles it** → choose the **narrowest option that keeps today's behaviour everywhere the ticket does not mention** (usually the asking agent's recommended option; if that option widens the change, pick the narrower one). Source `[SAFEST]`, confidence low.
+
+**Differs from the proposal.** A decision that adds an item to the approved proposal, leaves one out or does one differently is allowed when the code, the data or the ticket leaves no way to keep it; it never stops the run. Take the smallest departure, put `[DIFFERS]` in the decision header, name the `G<n>`, and say what the owner approved and what will happen instead. Anything the proposal does not mention is an ordinary decision: never use it to add work; an answer that needs extra work is `[DIFFERS]`.
 
 Never invent a business rule to make a choice look better supported than it is. If two sources conflict, the earlier rank wins and you say so.
 
@@ -51,8 +53,8 @@ Decide "approved" or "not approved". "Not approved" is a decision, not a questio
 
 Append to `WORK/po-decisions.md` (create it with a title and a one-line note that these were decided in autopilot):
 
-`### <file-stem>-Q<n> · <header>`, or `### <approval> · approved / not approved` (add ` · [RED LINE]` for a red line) then: **Decision**, **Source** (`[TICKET]` / `[PAST <ticket>]` / `[CODE]` / `[SAFEST]`) with the quote or link, **Confidence** (high / medium / low), **If you choose differently** (the other options and what would have to change in the code or the brief), all in `LANGUAGE` and owner-facing words. For a red line also say which red line it touches and what today's behaviour is.
+`### <file-stem>-Q<n> · <header>`, or `### <approval> · approved / not approved` (add ` · [RED LINE]` for a red line, ` · [DIFFERS]` when it departs from the approved proposal; both can apply) then: **Decision**, **Source** (`[TICKET]` / `[PAST <ticket>]` / `[CODE]` / `[SAFEST]`) with the quote or link, **Confidence** (high / medium / low), **If you choose differently** (the other options and what would have to change in the code or the brief), all in `LANGUAGE` and owner-facing words. For a red line also say which red line it touches and what today's behaviour is.
 
 ## Return (≤12 lines)
 
-For the lead to record: one line per decided question, `Q<n>: <decision in a few words>`, with `[RED LINE]` appended to the line of a red-line decision (`Q<n>: <decision> [RED LINE]`). `Q<n>` is the number in the file `ASK` names; the lead records it on the log id `<file-stem>-Q<n>` (`WORK/ba.md` Q3 → `ba-Q3`, `WORK/spec-check.md` Q1 → `spec-check-Q1`). When `ASK` names more than one file, write the full id yourself (`ba-Q3: …`, `risk-Q1: …`), because the numbers repeat. An approval is one line: `approved` or `not approved: <what must change>` (two in one `ASK` → `brief: …` and `test scenarios: …`); then the count by confidence and how many red lines, file written. Never return a question undecided.
+For the lead to record: one line per decided question, `Q<n>: <decision in a few words>`, with `[RED LINE]` appended to the line of a red-line decision (`Q<n>: <decision> [RED LINE]`) and `[DIFFERS]` to one that departs from the approved proposal. `Q<n>` is the number in the file `ASK` names; the lead records it on the log id `<file-stem>-Q<n>` (`WORK/ba.md` Q3 → `ba-Q3`, `WORK/spec-check.md` Q1 → `spec-check-Q1`). When `ASK` names more than one file, write the full id yourself (`ba-Q3: …`, `risk-Q1: …`), because the numbers repeat. An approval is one line: `approved` or `not approved: <what must change>` (two in one `ASK` → `brief: …` and `test scenarios: …`); then the count by confidence and how many red lines, file written. Never return a question undecided.

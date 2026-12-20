@@ -76,7 +76,7 @@ test('rounds are counted in the state, so a new session goes on from the last on
 });
 
 test('the step count leaves out "done", which is not a step', () => {
-  assert.match(nqt('state', ticket(), '--set', 'setup=done').stdout, /\(1\/17 done\)/);
+  assert.match(nqt('state', ticket(), '--set', 'setup=done').stdout, /\(1\/18 done\)/);
 });
 
 test('start prints a whole number of converge rounds whatever project.md says', () => {

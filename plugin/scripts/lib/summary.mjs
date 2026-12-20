@@ -120,13 +120,14 @@ export function buildSummary(work) {
     `- asked: ${log.length}`,
     `- answered: ${log.filter((e) => e.answer != null && e.answer !== '').length}`,
     `- red-line: ${log.filter((e) => e.redLine).length}`,
+    `- different from the approved proposal: ${log.filter((e) => e.differs).length}`,
     '',
     '## Files',
     '',
     '- [Questions and answers](qa-log.md)',
     '- [Test results](test-results.md)',
     '- [Final report](../final-report.md)',
-    ...(existsSync(join(work, 'clarify', 'clarify.md')) ? ['- [Clarify guide](../clarify/clarify.md)'] : []),
+    ...(existsSync(join(work, 'proposal.md')) ? ['- [Proposal](../proposal.md)'] : []),
     '',
   ].join('\n');
   writeFileSync(join(sumDir, 'index.md'), index, 'utf8');

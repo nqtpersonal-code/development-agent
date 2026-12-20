@@ -8,7 +8,7 @@ vừa đo.
 |---|---|---|
 | 1 | Chạy tự động một ticket nhỏ, Claude tự chấm | Không |
 | 2 | Chạy tương tác một ticket khác | Có |
-| 3 | Clarify một ticket phức tạp | Có |
+| 3 | Duyệt đề xuất cho một ticket phức tạp | Có |
 | 4 | Tối ưu token | Chỉ lúc chốt |
 
 Làm xong vòng nào thì sửa lỗi của vòng đó rồi mới sang vòng sau.
@@ -27,7 +27,7 @@ claude plugin update nqt@nqt-local --scope user
 claude plugin list
 ```
 
-Dòng `nqt@nqt-local` có `Scope: user` phải là **0.21.1 trở lên** và `enabled`.
+Dòng `nqt@nqt-local` có `Scope: user` phải là **0.22.0 trở lên** và `enabled`.
 
 **2. Chọn ticket cho vòng 1.** Ticket thật, nhỏ, và:
 - sửa 1 đến 3 chỗ, bạn biết rõ kết quả đúng phải thế nào;
@@ -104,7 +104,7 @@ PHẦN 1 - CHẠY
 1. Gọi skill: /nqt:task-assistant <số ticket> max $8
 2. Các câu hỏi lúc bắt đầu tôi trả lời trước ở đây, đừng hỏi lại tôi, nhưng vẫn ghi
    vào log như skill yêu cầu:
-   - Clarify trước? -> Bắt đầu luôn
+   - Cần đề xuất để duyệt trước? -> Không
    - Hệ thống ticket -> Khác, dùng file ở trên
    - Chế độ -> Tự động
    - Kiểm thử -> Chỉ review code
@@ -175,14 +175,14 @@ Một ticket khác, bản sao khác (`C:\nqt-test\ticket-2`), có màn hình cà
 Xong thì chạy `/nqt:retro <số ticket>` trong phiên mới (cùng `NQT_DATA_DIR`) để nó tự rút
 kinh nghiệm.
 
-## D. Vòng 3: clarify
+## D. Vòng 3: đề xuất
 
-Chọn một ticket phức tạp, đặt `NQT_DATA_DIR` là `C:\nqt-test\data-3` (giữ nguyên cho cả bước chạy
-tiếp), gọi `/nqt:clarify-ticket <số ticket>`. Đánh giá:
+Chọn một ticket phức tạp, có màn hình mới càng tốt. Đặt `NQT_DATA_DIR` là `C:\nqt-test\data-3`, gọi
+`/nqt:task-assistant <số ticket>` và chọn **có đề xuất**. Đánh giá:
 
-- Nó có phát hiện điều bạn chưa nghĩ tới không. Đây là lý do luồng này tồn tại.
-- Note `clarify/execution.md` có đúng thứ bạn đã thống nhất và dùng được không.
-- Chạy tiếp `/nqt:task-assistant`: nó có hỏi lại câu bạn đã trả lời không.
+- Đề xuất đọc có nhanh không, có sót việc nào không, ví dụ trước/sau có đúng không.
+- Góp ý ít nhất một vòng: nó chỉ đổi đúng phần bạn nói, và hỏi duyệt lại.
+- Sau khi duyệt: BA có hỏi lại điều đã chốt không, code có đúng mockup không.
 
 ---
 
@@ -262,6 +262,6 @@ Làm lần lượt từng cách một, không gộp nhiều thay đổi vào m�
 - Mở phiên bằng `claude --model sonnet`: ở chế độ tương tác, lead chính là phiên của bạn.
 - Gõ `/clear` khi nó gợi ý, rồi gọi lại lệnh. Tiến độ không mất.
 - Ticket nhỏ thì nhận **đường tắt** khi được hỏi.
-- Đừng clarify ticket đơn giản: bước đó tốn gần bằng cả phần phân tích.
+- Ticket nhỏ và rõ ràng thì chọn **không cần đề xuất** ở câu hỏi đầu phiên.
 - Chạy tự động thì luôn đặt giới hạn, ví dụ `max $5`. Giới hạn tính cho **từng lần chạy**;
   chạy tiếp hoặc làm lại sẽ có giới hạn mới. Nó được kiểm tra sau mỗi session, nên có thể vượt một ít.

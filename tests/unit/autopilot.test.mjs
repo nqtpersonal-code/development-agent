@@ -32,7 +32,10 @@ function setup(mode) {
   const fake = join(dir, 'fake-claude.cjs');
   writeFileSync(fake, FAKE);
   const work = join(dir, 'work');
-  writeState(work, newState('p', '7'));
+  // The proposal is settled in the owner's session, before any runner starts.
+  const s = newState('p', '7');
+  s.steps.proposal = 'skipped';
+  writeState(work, s);
   process.env.FAKE_WORK = work;
   process.env.FAKE_MODE = mode;
   process.env.FAKE_ORDER = JSON.stringify(STEPS);
@@ -45,12 +48,12 @@ test('runs fresh sessions until the ticket is done, and logs each one', async ()
   const r = await runAutopilot({ root, work, ticket: '7', claude, onSession: (l) => lines.push(l) });
   assert.equal(r.reason, 'finished');
   // The runner's work ends at the report; the final checks wait for the owner's "good enough".
-  assert.equal(r.sessions, Math.ceil((STEPS.indexOf('report') + 1) / 4));
+  assert.equal(r.sessions, Math.ceil(STEPS.indexOf('report') / 4));
   assert.equal(r.cost, 0.5 * r.sessions);
   assert.equal(readState(work).current, 'final-checks');
   assert.equal(lines.length, r.sessions);
-  assert.match(lines[0], new RegExp(`\\(4/${STEPS.length - 1} done\\)`));
-  assert.equal(STEPS.length, 18);
+  assert.match(lines[0], new RegExp(`\\(5/${STEPS.length - 1} done\\)`));
+  assert.equal(STEPS.length, 19);
 });
 
 test('stops when a session leaves a question for the owner', async () => {
@@ -74,7 +77,7 @@ test('stops at the cost cap, when stuck, and on a failed session', async () => {
 
 test('sessions run the skill in autopilot and can never push or open a pull request', () => {
   const cmd = claudeCommand({ model: 'sonnet', addDirs: ['C:/data/nqt'] });
-  assert.match(cmd, /-p --output-format json --model sonnet --permission-mode acceptEdits --add-dir "C:\/data\/nqt"/);
+  assert.match(cmd, /-p --output-format stream-json --verbose --model sonnet --permission-mode acceptEdits --add-dir "C:\/data\/nqt"/);
   for (const d of ['Bash(git push:*)', 'PowerShell(git push:*)', 'Bash(gh pr create:*)', 'Bash(glab mr create:*)']) assert.ok(cmd.includes(`"${d}"`), d);
   assert.match(sessionPrompt({ ticket: '7', project: 'shop' }), /nqt:task-assistant" and args "shop 7 --auto"/);
 });

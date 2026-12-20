@@ -33,7 +33,7 @@ function setup(code = SLOW) {
   process.env.PIDS = pids;
   const sessions = () => (existsSync(pids) ? readFileSync(pids, 'utf8').trim().split('\n').map(Number) : []);
   const env = { ...process.env, NQT_DATA_DIR: data, NQT_CLAUDE_CMD: `"${process.execPath}" "${fake}"`, PIDS: pids };
-  const args = ['autopilot', '--ticket', '7', '--project', 'sample', '--root', data];
+  const args = ['autopilot', '--ticket', '7', '--project', 'sample', '--root', data, '--skip-proposal'];
   return { data, work, sessions, env, args, claude: env.NQT_CLAUDE_CMD, cli: (...a) => spawnSync(process.execPath, [script, ...args, ...a], { env, encoding: 'utf8', cwd: data }) };
 }
 

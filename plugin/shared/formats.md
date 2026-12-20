@@ -46,7 +46,7 @@ branchPattern: feature/{ticket}-{slug}
 commitConvention: <e.g. conventional commits, or "follow git log">
 runApp: <command(s) to start each component, with absolute paths so app-check can tell which folder runs>
 runTests: <command that runs all unit tests once from the project folder, or none>
-runChecks: <lint and type check, e.g. npm run lint && npm run typecheck, or none>   # both run only in the final checks, after the owner says the result is good enough
+runChecks: <lint and type check, e.g. npm run lint && npm run typecheck, or none>   # both run only in the final checks, after the owner says the result is good enough; automatic sessions are refused these commands
 writeTests: no                  # yes = the project requires automated tests for changes (written during implementation, run in the final checks); no = never add tests or test frameworks
 appUrl: http://localhost:5173      # the web app; its port is checked with nqt.mjs app-check
 apiUrl: http://localhost:3101      # the server, when separate
@@ -91,13 +91,13 @@ Components (front end, back end, workers) live in `tracer/adapter.json`.
 ```
 { "project", "ticket", "current": <step>, "steps": { <step>: "pending|running|waiting|done|skipped" },
   "waitingFor": null | { "kind": "question|approval|clear-suggestion", "text", "since" },
-  "flags": { "hasUI": true|false|null, "architect": true|false|null, "fast": true|false|null, "auto": true|false|null, "mode": "interactive|auto", "testMode": "run|review", "ticketSystem": "gitlab|github|manual" },
+  "flags": { "hasUI": true|false|null, "architect": true|false|null, "fast": true|false|null, "auto": true|false|null, "proposal": "make|skip", "mode": "interactive|auto", "testMode": "run|review", "ticketSystem": "gitlab|github|manual" },
   "testsLock": null | { "hash", "at", "round" },   // sha-256 of test-scenarios.md after approval (nqt.mjs lock-tests)
   "rounds": { "checklist": 0, "converge": 0, "feedback": 0 },
   "planCheckRounds": 0, "files": { <name>: <path> }, "updatedAt" }
 ```
 
-Steps in order: `setup, analysis, screens, risk, brief, architect, checklist,
+Steps in order: `setup, proposal, analysis, screens, risk, brief, architect, checklist,
 test-design, free-qa, design, plan, plan-check, implement, review, converge,
 report, final-checks, done`.
 Manage it with `nqt.mjs state <work> --init <project> <ticket> | --resume | --set step=status | --flag hasUI=true | --wait kind text | --clear-wait [--answer "…"] | --reopen <step> | --next-round checklist|converge`. `--clear-wait --answer` records the answer on the log ids before the first `:` of the wait text, and refuses (wait kept) when they are not in the log. `--reopen` sets the step and every later one back to pending and moves their result files to `history/<n>/`.
@@ -149,13 +149,15 @@ under the headings is in the owner's language. An empty section says "none".
 | `ui/ui-report.md` | ui-checker | the findings in user language, with the screenshots per viewport under `ui/<screen-slug>/` (qc's qa-report.md points to it) |
 | `history/` | `nqt.mjs state --reopen`, `lock-tests` | `history/<n>/`: the results moved away by the n-th reopen (`review.md`, `superpowers-review.md`, `qa-report.md`, `summary/test-results.md` with `summary/img/`, `ui/`, `final-report.md`, those the reopened steps make again), for reference only, never a current result; `history/test-scenarios.lock-<r>.md`: the scenarios as approved at lock round r |
 | `autopilot.lock` | `nqt.mjs autopilot` | pid and start time of the runner working on this ticket; a second one refuses to start while that pid is alive; removed when the runner stops |
-| `clarify/clarify.md` | clarifier (`/nqt:clarify-ticket`) | optional guide agreed with the owner before the ticket is worked: `Status: draft` or `agreed (<date>)`; Understanding, Expected output, Out of scope, Flows to add, Flows to change, Mockups, Open points; each point has an id `G<n>`, each mockup `M<n>`. A reference to weigh ("rules.md → Clarify guide") |
-| `clarify/execution.md` | orchestrator (`/nqt:clarify-ticket`) | note agreed with the owner on the strategy for carrying the ticket out; free text, whatever helps with this ticket; advice, not a requirement |
-| `clarify/notes.md` | orchestrator (`/nqt:clarify-ticket`) | what the owner said while clarifying, verbatim and dated |
-| `clarify/study/` | the analysis agents, while clarifying (they get it as their `WORK`) | the study behind the guide: `trace/`, `ba.md`, `questions.md`, `approaches.md`, `risk.md`, `screens.md`, `architecture.md`, `ticket-brief.md`, `spec-check.md`, `test-scenarios.md`, same formats as below; `ticket.md`, `corrections.md` (the notes) and the brief's Owner answers are copies made by `nqt.mjs clarify --sync` |
-| `clarify/mockups/` | screen-designer (`MODE=clarify`), or files the owner gave | one picture or static HTML page per mockup of the guide (`M1.html`, …) |
+| `proposal.md` | proposer; `Status:` by `nqt.mjs proposal --approve` | what will be done, approved by the owner before the analysis: Understanding, Work items (`G<n>`: today, afterwards, example, also affected, mockup), How it will be done, Mockups (`M<n>` with their file), Not doing, Assumptions, Questions. `Status: draft` or `approved (<date>)`; `state.json` → `proposal` holds the fingerprint of the approved text and mockups ("rules.md → Proposal") |
+| `proposal/notes.md` | orchestrator | what the owner said while the proposal was made, verbatim and dated |
+| `proposal/mockups/` | screen-designer (`MODE=proposal`), or files the owner gave | one static HTML page or picture per mockup (`M1.html`, …) |
+| `proposal/questions.md` | system-explainer, through the orchestrator | answers on how the system works today, with links |
+| `proposal/risk.md` | risk-analyst (`STAGE=proposal`) | as `risk.md`, before the analysis |
+| `proposal/architecture.md` | architect (`STAGE=proposal`) | as `architecture.md`, before the brief: can it be done, options, existing data |
+| `proposal/approaches.md` | orchestrator | the ways to meet the need that were weighed, and the owner's choice |
 | `final-checks.json`, `checks/` | `nqt.mjs final-checks` | result of the project's unit tests (`unit-tests`) and lint / type check (`lint-types`): pass / fail / none, accepted failures with the reason, the state of the code they ran on; full output in `checks/<name>.log` |
-| `final-report.md` | orchestrator | in autopilot first a **Decisions made for you** section (from `po-decisions.md`, lowest confidence first, each with what would change); what changed (natural language), TC → where implemented → which test proves it, review and QA results, not tested, **Already in the system before this ticket** (seen, not changed), Technical part: commits and diff summary |
+| `final-report.md` | orchestrator | in autopilot first a **Decisions made for you** section (from `po-decisions.md`: red lines, then those that differ from the approved proposal, then the rest lowest confidence first, each with what would change); what changed (natural language), TC → where implemented → which test proves it, review and QA results, not tested, **Already in the system before this ticket** (seen, not changed), Technical part: commits and diff summary |
 
 ### ticket-brief.md sections
 
@@ -167,8 +169,9 @@ under the headings is in the owner's language. An empty section says "none".
 6. Change points — table: place (user-facing name + file link) · category (`must patch` / `do not touch` / `re-check`, in English) · sibling group · owner decision
 7. Fix mode — `Refactor allowed: yes/no` (from the ticket or the owner; default no) and, per smell, the chosen option from `risk.md`
 8. Assumptions — what was taken as given without asking, one line each with why ("only the Students page: the ticket names it"), or `none`; shown to the owner with the brief
-9. Owner answers (`- <file>-Q<n> → answer`, dated, the owner's words verbatim; the further lines of a long answer are indented under its bullet and belong to it; only answers to questions from a work file — start, approval, free Q&A and feedback answers live in `summary/qa-log.md` only)
-10. Open questions — must be empty before design
+9. Differences from the proposal — with an approved `proposal.md` only: items added, left out or changed, why, and which answer decided it, or `none`
+10. Owner answers (`- <file>-Q<n> → answer`, dated, the owner's words verbatim; the further lines of a long answer are indented under its bullet and belong to it; only answers to questions from a work file — start, approval, free Q&A and feedback answers live in `summary/qa-log.md` only)
+11. Open questions — must be empty before design
 
 ## Owner questions
 

@@ -7,13 +7,13 @@ import { agentBrief } from '../../plugin/scripts/lib/docs.mjs';
 import { parseFrontmatter } from '../../plugin/scripts/lib/frontmatter.mjs';
 
 const plugin = fileURLToPath(new URL('../../plugin/', import.meta.url));
-const AGENTS = ['product-owner', 'setup', 'ba', 'code-tracer', 'screen-designer', 'system-explainer', 'architect', 'risk-analyst', 'plan-checker', 'dev', 'reviewer', 'qa', 'qc', 'spec-checker', 'ui-checker', 'clarifier'];
-const SKILLS = ['task-assistant', 'clarify-ticket', 'ask-system', 'retro', 'add-pattern'];
+const AGENTS = ['product-owner', 'setup', 'ba', 'code-tracer', 'screen-designer', 'system-explainer', 'architect', 'risk-analyst', 'plan-checker', 'dev', 'reviewer', 'qa', 'qc', 'spec-checker', 'ui-checker', 'proposer'];
+const SKILLS = ['task-assistant', 'ask-system', 'retro', 'add-pattern'];
 const RULE_HEADINGS = [
   'Natural-language interface', 'Source labels', 'Never guess', 'Code and DB are truth', 'Surgical changes',
   'Repo hygiene', 'Local DB guard', 'Language and nicknames', 'Confidentiality', 'Pattern library priority',
   'When the owner doubts a conclusion', 'Token discipline', 'Commands',
-  'One business rule, many implementations', 'Preserve the scene', 'Owner-facing words', 'When a rule is relaxed', 'Untrusted input', 'Design for extension', 'Asking the owner', 'Clarify guide',
+  'One business rule, many implementations', 'Preserve the scene', 'Owner-facing words', 'When a rule is relaxed', 'Untrusted input', 'Design for extension', 'Asking the owner', 'Proposal',
 ];
 const read = (p) => readFileSync(join(plugin, p), 'utf8');
 const present = (dir, names, ext) => names.filter((n) => existsSync(join(plugin, dir, ext ? `${n}${ext}` : n)));

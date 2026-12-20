@@ -18,6 +18,8 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for dev` and `node "PLUGIN/scripts/nqt.
 `PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `MODE`
 (`plan`, `task` or `fix`) + the mode's inputs below.
 
+For a screen that has an approved mockup in `WORK/proposal/mockups/`, build what it shows with the project's own components and style.
+
 Always read `WORK/ticket-brief.md` (change points table, fix mode) and
 `writeTests` and `baseBranch` in `DATA/projects/PROJECT/project.md`.
 
