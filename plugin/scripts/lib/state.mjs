@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { archiveResults } from './history.mjs';
 
 export const STEPS = [
   'setup', 'analysis', 'screens', 'risk', 'brief', 'architect', 'checklist', 'test-design', 'free-qa',
@@ -30,6 +31,12 @@ export function migrateState(s) {
   const old = s.steps ?? {};
   const steps = {};
   for (const st of STEPS) steps[st] = old[st] ?? (st === 'converge' ? old.qa : undefined) ?? 'pending';
+  // 0.16 had no checklist: a ticket whose tests are already designed does not go back to it,
+  // and a finished ticket stays finished.
+  const settled = (st) => ['done', 'skipped'].includes(old[st]);
+  const finished = old.report === 'done' || old.done === 'done';
+  if (old.checklist === undefined && (finished || settled('test-design'))) steps.checklist = 'skipped';
+  if (old.converge === undefined && finished) steps.converge = 'skipped';
   s.steps = steps;
   const d = newState(s.project, s.ticket);
   s.flags = { ...d.flags, ...(s.flags ?? {}) };
@@ -74,14 +81,16 @@ export function setStep(workDir, step, status, patch = {}) {
   return writeState(workDir, s);
 }
 
-// Reopen a finished step: it and every later step go back to pending.
+// Reopen a finished step: it and every later step go back to pending, and their result files
+// move to WORK/history/<n>/ so that no gate passes on an old result.
 export function reopenFrom(workDir, step) {
   if (!STEPS.includes(step)) throw new Error(`unknown step: ${step}`);
   const s = load(workDir);
+  const archived = archiveResults(workDir, step, STEPS);
   for (const x of STEPS.slice(STEPS.indexOf(step))) s.steps[x] = 'pending';
   s.waitingFor = null;
   s.current = step;
-  return writeState(workDir, s);
+  return { ...writeState(workDir, s), archived };
 }
 
 // Called when a run resumes: a clear-suggestion has done its job once the

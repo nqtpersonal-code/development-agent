@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readState, writeState } from './state.mjs';
+import { keepLockedScenarios } from './history.mjs';
 import { logQuestion, logAnswer } from './qalog.mjs';
 
 const FILE = 'test-scenarios.md';
@@ -21,6 +22,7 @@ export function lockTests(work) {
   const round = (state.testsLock?.round ?? 0) + 1;
   const lock = { hash, at: new Date().toISOString(), round };
   writeState(work, { ...state, testsLock: lock });
+  keepLockedScenarios(work, FILE, round);
   const id = `lock-${round}`;
   logQuestion(work, { id, text: 'Test scenarios locked', step: 'test-design' });
   logAnswer(work, { id, answer: 'locked', by: 'lead' });

@@ -16,13 +16,14 @@ test('addOwnerAnswers appends under Owner answers and keeps the sections after i
   assert.match(addOwnerAnswers('# Brief\n', [{ q: 'Q1', a: 'x' }], 'd'), /## Owner answers\n\n- Q1 → x \(d\)\n$/);
 });
 
-test('parseAnswers reads "Q1: answer" and "Q1 → answer" lines only', () => {
-  assert.deepEqual(parseAnswers('Q1: Cho phép trùng tên\n- Q2 → no\nnote\n'), [{ q: 'Q1', a: 'Cho phép trùng tên' }, { q: 'Q2', a: 'no' }]);
+test('parseAnswers reads "Q1: answer" and "Q1 → answer"; later lines belong to the answer above', () => {
+  assert.deepEqual(parseAnswers('Q1: Cho phép trùng tên\n- Q2 → no\nnote\n', ['Q1', 'Q2']), [{ q: 'Q1', a: 'Cho phép trùng tên' }, { q: 'Q2', a: 'no\nnote' }]);
 });
 
 test('parseAnswers reads any logged id: <prefix>-Q<n>, <prefix>-<n>, F<n>, bare Q<n>', () => {
   const text = 'ba-Q1: có\nspec-check-Q2 → không\nsmell-1: A\nstart-1: GitLab\napproval-3: duyệt\nfree-2: ok\nF1: sửa lại\nQ4: x\nNote: not an answer\nsee: 3\n';
-  assert.deepEqual(parseAnswers(text).map((x) => x.q), ['ba-Q1', 'spec-check-Q2', 'smell-1', 'start-1', 'approval-3', 'free-2', 'F1', 'Q4']);
+  const ids = ['ba-Q1', 'spec-check-Q2', 'smell-1', 'start-1', 'approval-3', 'free-2', 'F1', 'Q4'];
+  assert.deepEqual(parseAnswers(text, ids).map((x) => x.q), ids);
 });
 
 test('answer writes only file questions into the brief, with their prefix; other ids are log-only', async () => {

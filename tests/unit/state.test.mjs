@@ -84,8 +84,8 @@ test('migrateState turns a 0.16 state into the new order', () => {
   const s = migrateState(structuredClone(old));
   assert.equal(s.steps.converge, 'running');
   assert.equal(s.steps.qa, undefined);
-  assert.equal(s.steps.checklist, 'pending');
-  assert.equal(s.current, 'checklist');
+  assert.equal(s.steps.checklist, 'skipped');
+  assert.equal(s.current, 'converge');
   assert.deepEqual([s.flags.mode, s.flags.testMode, s.flags.ticketSystem, s.testsLock], [null, null, null, null]);
 });
 test('string flags are validated', () => {

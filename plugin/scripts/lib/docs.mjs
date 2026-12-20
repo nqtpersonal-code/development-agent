@@ -64,10 +64,10 @@ export const AGENT_FILES = {
   architect: ['trace/impact.md', 'trace/related.json', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md'],
   'risk-analyst': ['ba.md', 'trace/impact.md', 'risk.md'],
   reviewer: ['trace/impact.md', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'superpowers-review.md', 'review.md'],
-  'product-owner': ['ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'architecture.md', 'ticket-brief.md', 'po-decisions.md'],
+  'product-owner': ['ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'architecture.md', 'ticket-brief.md', 'corrections.md', 'spec-check.md', 'test-scenarios.md', 'history/', 'spec.md', 'plan.md', 'plan-check.md', 'qa-report.md', 'po-decisions.md'],
   dev: ['ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md'],
   qa: ['trace/impact.md', 'trace/related.json', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md'],
-  qc: ['trace/impact.md', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'qa-report.md', 'ui/report.json', 'summary/test-results.md'],
+  qc: ['trace/impact.md', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'qa-report.md', 'ui/report.json', 'summary/test-results.md', 'history/'],
   'spec-checker': ['ticket-brief.md', 'screens.md', 'architecture.md', 'spec-check.md'],
 };
 

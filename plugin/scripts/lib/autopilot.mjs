@@ -1,7 +1,8 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { STEPS, readState } from './state.mjs';
+import { acquireRunnerLock } from './runnerlock.mjs';
 
 // Autopilot runner: one fresh headless Claude Code session per leg of the ticket
 // (a leg ends at a /clear boundary), so no session drags the whole ticket's context.
@@ -9,8 +10,11 @@ import { STEPS, readState } from './state.mjs';
 // waits for the owner (an open question), passes the cost cap, makes no progress, or fails.
 
 const ALLOWED = 'Agent Skill Bash PowerShell Read Write Edit Glob Grep TodoWrite';
-// The runner never lets its sessions push or publish, whatever a prompt says.
-const DISALLOWED = ['Bash(git push:*)', 'PowerShell(git push:*)', 'Bash(gh pr create:*)', 'PowerShell(gh pr create:*)', 'Bash(glab mr create:*)', 'PowerShell(glab mr create:*)'];
+// The runner never lets its sessions push, publish or merge, whatever a prompt says. "*" may stand
+// in the middle of a rule and matches any text, so "git -C * push*" also refuses another
+// `git -C <dir>` command with the word push in it (a commit message): the safe side.
+const DISALLOWED = ['git push:*', 'git -C * push*', 'gh pr create:*', 'gh pr merge:*', 'glab mr create:*', 'glab mr merge:*']
+  .flatMap((c) => [`Bash(${c})`, `PowerShell(${c})`]);
 
 const doneCount = (s) => STEPS.filter((x) => ['done', 'skipped'].includes(s.steps?.[x])).length;
 
@@ -33,8 +37,18 @@ export function claudeCommand({ claude = 'claude', model, addDirs = [] } = {}) {
     '--allowedTools', `"${ALLOWED}"`, '--disallowedTools', ...DISALLOWED.map((d) => `"${d}"`)].join(' ');
 }
 
-export function runAutopilot({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, claude = process.env.NQT_CLAUDE_CMD || 'claude', onSession = () => {} }) {
-  mkdirSync(work, { recursive: true });
+// One runner per ticket: the lock is held from the first session to whatever stop comes.
+export function runAutopilot(opts) {
+  const lock = acquireRunnerLock(opts.work);
+  if (!lock.ok) return { reason: 'already-running', detail: `pid ${lock.pid}, since ${lock.startedAt}`, sessions: 0, cost: 0, step: readState(opts.work)?.current ?? null };
+  try {
+    return runSessions(opts);
+  } finally {
+    lock.release();
+  }
+}
+
+function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, claude = process.env.NQT_CLAUDE_CMD || 'claude', onSession = () => {} }) {
   const logFile = join(work, 'autopilot.log');
   const log = (line) => appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8');
   log(`start: ticket ${ticket}, cost cap $${maxCostUsd}, at most ${maxSessions} sessions`);

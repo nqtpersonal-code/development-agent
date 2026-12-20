@@ -37,9 +37,11 @@ import { lintRepo } from './lib/lintchanged.mjs';
 import { addChoice } from './lib/choices.mjs';
 import { pastDecisions, formatDecisions } from './lib/decisions.mjs';
 import { runAutopilot } from './lib/autopilot.mjs';
+import { runnerStatus } from './lib/runnerlock.mjs';
+import { lastHistory } from './lib/history.mjs';
 import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
-import { briefSkeleton, parseAnswers, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
-import { logQuestion, logAnswer, hasQuestion, questionText, nextId } from './lib/qalog.mjs';
+import { briefSkeleton, parseAnswers, plainText, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
+import { logQuestion, logAnswer, hasQuestion, questionText, nextId, readLog } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
@@ -81,6 +83,17 @@ function answerer(args) {
   const by = args.by === undefined ? (args['by-po'] ? 'product-owner' : 'owner') : args.by;
   if (!BY.includes(by)) throw new Error(`bad value for --by: ${by}`);
   return by;
+}
+// The log ids a wait text starts with ("ba-Q1, ba-Q2: …"): only the part before the first ":",
+// so ids mentioned in the explanation never receive the answer.
+function waitingIds(work, text) {
+  const [head, rest] = String(text).split(/:([\s\S]*)/);
+  const words = head.split(/[\s,;]+/).filter(Boolean);
+  const idLike = (t) => hasQuestion(work, t) || /^(?:[A-Za-z][\w-]*-Q?\d+|[FQ]\d+)$/.test(t);
+  const end = words.findIndex((t) => !idLike(t));
+  // Without a ":" only the run of ids the text opens with counts.
+  const ids = [...new Set(rest === undefined && end !== -1 ? words.slice(0, end) : words.filter(idLike))];
+  return { ids, unknown: ids.filter((id) => !hasQuestion(work, id)) };
 }
 const slash = (p) => String(p).replace(/\\/g, '/');
 
@@ -140,6 +153,16 @@ const commands = {
     if (args.resume) resumeState(workDir);
     const before = readState(workDir)?.current;
     let boundary = false;
+    // Checked before anything changes: an answer that would be recorded nowhere keeps its wait.
+    let answered = [];
+    if (args['clear-wait'] && args.answer !== undefined) {
+      if (args.answer === true || !String(args.answer).trim()) throw new Error('--answer needs the answer text');
+      const waiting = readState(workDir)?.waitingFor;
+      if (!waiting?.text) throw new Error('nothing is waiting, so this answer would be recorded nowhere: use answer --q <id> --a "…"');
+      const { ids, unknown } = waitingIds(workDir, waiting.text);
+      if (!ids.length || unknown.length) throw new Error(`${unknown.join(', ') || `"${waiting.text}"`} is not in the log, so the answer was not recorded and the wait was kept: log the question with ask, record the answer with answer --q <id>, then --clear-wait`);
+      answered = ids;
+    }
     for (const pair of [].concat(args.set ?? [])) {
       const [step, status] = String(pair).split('=');
       setStep(workDir, step, status);
@@ -149,22 +172,22 @@ const commands = {
       const [flag, value] = String(pair).split('=');
       setFlag(workDir, flag, value);
     }
-    if (args.reopen) reopenFrom(workDir, String(args.reopen));
+    if (args.reopen) {
+      const { dir, files } = reopenFrom(workDir, String(args.reopen)).archived;
+      console.log(dir ? `old results moved to ${slash(dir)}/: ${files.join(', ')}` : 'old results: none to move');
+    }
     if (args.wait) setWaiting(workDir, { kind: args.wait, text: args._.slice(1).join(' ') });
     if (args['clear-wait']) {
-      const waiting = readState(workDir)?.waitingFor;
-      if (args.answer && args.answer !== true && waiting?.text) {
+      if (answered.length) {
         const by = answerer(args);
-        // The wait text starts with the log ids: "approval-3: approve the brief" or "ba-Q1, ba-Q2: …".
-        const ids = [...new Set(String(waiting.text).split(/[\s,:;]+/).filter((t) => hasQuestion(workDir, t)))];
         const answer = String(args.answer);
-        const briefAnswers = ids.filter(isFileQuestion).map((q) => ({ q, a: answer }));
+        const briefAnswers = answered.filter(isFileQuestion).map((q) => ({ q, a: answer }));
         if (briefAnswers.length) {
           const file = join(workDir, 'ticket-brief.md');
           const text = existsSync(file) ? readFileSync(file, 'utf8') : briefSkeleton();
           writeFileSync(file, addOwnerAnswers(text, briefAnswers, new Date().toISOString().slice(0, 10), { byPo: by === 'product-owner' }), 'utf8');
         }
-        for (const id of ids) logAnswer(workDir, { id, answer, by });
+        for (const id of answered) logAnswer(workDir, { id, answer, by });
       }
       setWaiting(workDir, null);
     }
@@ -530,6 +553,10 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     console.log(runtimeLine);
     console.log(`project.md: ${existsSync(join(dataDir, 'projects', project, 'project.md')) ? 'present' : 'missing (setup will detect it)'}`);
     console.log(`step: ${s.current} (${done}/${STEPS.length} done); waiting: ${s.waitingFor ? `${s.waitingFor.kind}: ${s.waitingFor.text}` : 'nothing'}`);
+    const runner = runnerStatus(work);
+    console.log(`runner: ${runner.running ? `running (pid ${runner.pid}, since ${runner.startedAt})` : 'not running'}`);
+    const old = lastHistory(work);
+    if (old) console.log(`results before the last reopen: "${slash(old)}"`);
     console.log(ticketLine);
     // Before implementation, warn when the code under the analysed places changed since the analysis.
     const BEFORE_CODE = ['brief', 'architect', 'checklist', 'test-design', 'free-qa', 'design', 'plan', 'plan-check'];
@@ -607,12 +634,29 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   },
   answer(args) {
     const work = args._[0];
-    if (!work) throw new Error('usage: answer <WORK> (--q Q1|ba-Q1 --a "answer")... | --file answers.txt [--by owner|product-owner|lead] [--reason "…"] [--red-line]');
+    if (!work) throw new Error('usage: answer <WORK> (--q ba-Q1 --a "answer")... | --file answers.txt ("<id>: <answer>", each over as many lines as it needs) | --q ba-Q1 --file answer.txt (the whole file is the answer) [--by owner|product-owner|lead] [--reason "…"] [--red-line]');
     const qs = [].concat(args.q ?? []);
     const as = [].concat(args.a ?? []);
-    const answers = qs.map((q, i) => ({ q: String(q), a: as[i] === undefined || as[i] === true ? '' : String(as[i]) }));
-    if (args.file) answers.push(...parseAnswers(readFileSync(String(args.file), 'utf8')));
-    if (!answers.length || answers.some((x) => !x.a)) throw new Error('every --q needs an --a, or the file needs "Q1: answer" lines');
+    const fileText = args.file ? readFileSync(String(args.file), 'utf8') : null;
+    const notes = [];
+    let answers;
+    if (fileText !== null && qs.length === 1 && !as.length) answers = [{ q: String(qs[0]), a: plainText(fileText) }];
+    else {
+      answers = qs.map((q, i) => ({ q: String(q), a: as[i] === undefined || as[i] === true ? '' : String(as[i]) }));
+      if (fileText !== null) {
+        const log = readLog(work);
+        const recorded = new Map(log.filter((e) => e.answer !== null).map((e) => [e.id, e.answer]));
+        let fromFile = parseAnswers(fileText, log.map((e) => e.id), { onStray: (id, q) => notes.push(`note: a line starts with ${id}, which ${log.some((e) => e.id === id) ? 'already has its answer in this file' : 'is not in the log'}: kept as part of the answer to ${q}`) });
+        // Next to open questions, a line starting with an answered id may be a quote inside an answer.
+        if (fromFile.some((x) => !recorded.has(x.q))) {
+          fromFile = fromFile.filter((x) => recorded.get(x.q) !== x.a);
+          const again = fromFile.find((x) => recorded.has(x.q));
+          if (again) throw new Error(`${again.q} already has an answer and nothing was recorded: to correct it, record it alone with --q ${again.q} --file <its text>; if that line belongs to the answer above it, record that one alone the same way`);
+        }
+        answers.push(...fromFile);
+      }
+    }
+    if (!answers.length || answers.some((x) => !x.a)) throw new Error('every --q needs an --a, or the file needs "<id>: answer" lines (one --q with --file: the whole file is the answer)');
     const by = answerer(args);
     const byPo = by === 'product-owner';
     const reason = typeof args.reason === 'string' ? args.reason : '';
@@ -629,6 +673,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     for (const { q, a } of answers) logAnswer(work, { id: q, answer: a, by, reason, redLine: Boolean(args['red-line']) });
     const logged = slash(join(work, 'summary', 'qa-log.md'));
     console.log(`${byPo ? 'product-owner agent' : by} answers: ${answers.map((x) => x.q).join(', ')} logged in ${logged}${briefAnswers.length ? `; ${briefAnswers.map((x) => x.q).join(', ')} added to ${slash(file)}` : ''}`);
+    for (const n of notes) console.log(n);
   },
   // decisions --project <p> [--except <ticket>] [--out file]: the owner's own past decisions in this
   // project (Owner answers of every ticket, structure choices), for the product-owner agent.
@@ -688,9 +733,14 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const r = checkWork(work, String(step), { root });
     // The analysis is checked against the code as it is now: remember which code that was.
     if (String(step) === 'analysis' && root) stampCode(work, root);
-    if (!r.problems.length) return void console.log(`check-work ${r.step}: complete`);
+    const warn = () => r.warnings.forEach((w) => console.log(`warning: ${w}`));
+    if (!r.problems.length) {
+      console.log(`check-work ${r.step}: complete`);
+      return void warn();
+    }
     console.log(`check-work ${r.step}: ${r.problems.length} problem(s) — send them back to the agent that wrote the files`);
     for (const x of r.problems.slice(0, 12)) console.log(`  - ${x}`);
+    warn();
     return 1;
   },
   silenced(args) {
@@ -741,6 +791,10 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       feedback: typeof args.feedback === 'string' ? slash(resolve(args.feedback)) : undefined,
       onSession: (line) => console.log(`  ${line}`),
     });
+    if (r.reason === 'already-running') {
+      console.log(`autopilot: already running on this ticket (${r.detail}) — no second runner started; progress: ${slash(join(work, 'autopilot.log'))}`);
+      return 1;
+    }
     const next = {
       finished: `done — read "${slash(join(work, 'final-report.md'))}" (decisions made for you come first), then review the diff and push yourself`,
       'needs-owner': `waiting for you: ${r.detail} — open /nqt:task-assistant ${ticket} to answer`,

@@ -9,17 +9,39 @@ const readJson = (f, fallback) => {
   try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return fallback; }
 };
 
+// ui/report.json is { screens: [<ui-check result>, …] } (formats.md); one bare result or a bare
+// array is read too. Anything else is null: never reported as a screen without issues.
+function uiScreens(f) {
+  let rep;
+  try {
+    rep = JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
+  } catch {
+    return null;
+  }
+  const screens = Array.isArray(rep) ? rep : Array.isArray(rep?.screens) ? rep.screens : Array.isArray(rep?.issues) ? [rep] : null;
+  return screens?.length ? screens : null;
+}
+
 function uiBlock(work, sumDir) {
   const f = join(work, 'ui', 'report.json');
   if (!existsSync(f)) return null;
-  const rep = readJson(f, null);
-  if (!rep) return null;
-  const lines = [START, '## UI check', '', `${rep.url ?? ''}: ${(rep.issues ?? []).length} issue(s)`, ''];
-  for (const i of rep.issues ?? []) lines.push(`- [${i.viewport}] ${i.type} ${i.selector} - ${i.detail}`);
-  if ((rep.issues ?? []).length) lines.push('');
-  for (const s of rep.screenshots ?? []) {
-    const abs = isAbsolute(s) ? s : resolve(work, 'ui', s);
-    lines.push(`![${basename(abs)}](${slash(relative(sumDir, abs))})`);
+  const lines = [START, '## UI check', ''];
+  const screens = uiScreens(f);
+  if (!screens) lines.push('ui/report.json holds no screen result that could be read: treat the screens as not checked (see ui/ui-report.md).', '');
+  for (const [n, s] of (screens ?? []).entries()) {
+    const name = s?.url ?? `screen ${n + 1}`;
+    if (!Array.isArray(s?.issues)) {
+      lines.push(`${name}: its result in ui/report.json could not be read: treat this screen as not checked`, '');
+      continue;
+    }
+    lines.push(`${name}: ${s.issues.length} issue(s)`, '');
+    for (const i of s.issues) lines.push(typeof i === 'string' ? `- ${i}` : `- [${i?.viewport}] ${i?.type} ${i?.selector} - ${i?.detail}`);
+    if (s.issues.length) lines.push('');
+    for (const shot of [].concat(s.screenshots ?? []).filter((x) => typeof x === 'string')) {
+      const abs = isAbsolute(shot) ? shot : resolve(work, 'ui', shot);
+      lines.push(`![${basename(abs)}](${slash(relative(sumDir, abs))})`);
+    }
+    if (n < screens.length - 1) lines.push('');
   }
   lines.push(END);
   return lines.join('\n');

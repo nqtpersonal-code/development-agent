@@ -87,6 +87,40 @@ function lockProblems(work, p) {
   else if (!intact) p.push('test-scenarios.md changed after it was locked: changes go through qa and a new approval, then lock-tests');
 }
 
+// The scenarios test-scenarios.md defines: an id that opens a line, a list item or a table row,
+// or the first id in a heading. Ids only mentioned in the text (or a room "P205") do not count.
+const SCENARIO = '(?:TC\\d+|[PXR]\\d{1,2})[a-z]?\\b';
+export function scenarioIds(text) {
+  const opening = new RegExp(`^[\\s*_\`\\[(]*(${SCENARIO}(?:\\s*[,/&+]\\s*${SCENARIO})*)`);
+  const ids = [];
+  for (const line of text.split(/\r?\n/)) {
+    const head = /^\s*#{1,6}\s+(.*)$/.exec(line);
+    if (head) {
+      const m = new RegExp(`\\b${SCENARIO}`).exec(head[1]);
+      if (m) ids.push(m[0]);
+      continue;
+    }
+    let body = line.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '');
+    if (/^\s*\|/.test(line)) {
+      const cells = line.split('|').slice(1).map((c) => c.trim());
+      body = /^\d*$/.test(cells[0]) ? cells[1] ?? '' : cells[0];
+    }
+    const m = opening.exec(body);
+    if (m) ids.push(...m[1].match(new RegExp(SCENARIO, 'g')));
+  }
+  return [...new Set(ids)];
+}
+
+// pass / fail / … as a line of qa-report.md gives it for `id`: the table cell that opens with a
+// result, else the first result word after the id.
+const RESULT_WORD = /không đạt|chưa đạt|chưa kiểm|\b(?:pass(?:ed)?|fail(?:ed)?|not tested|cannot verify)\b|đạt/i;
+const FAILED = /^(?:không đạt|chưa đạt|fail)/i;
+function resultIn(line, id) {
+  const cell = /^\s*\|/.test(line) && line.split('|').map((c) => c.replace(/^[^\p{L}]+/u, '')).find((c) => RESULT_WORD.exec(c)?.index === 0);
+  const text = cell || line.slice(line.search(tcPattern(id)) + id.length);
+  return RESULT_WORD.exec(text)?.[0] ?? null;
+}
+
 const CHECKS = {
   analysis(work, p) {
     const impact = needFile(work, 'trace/impact.md', p);
@@ -154,16 +188,25 @@ const CHECKS = {
     const t = needFile(work, 'spec-check.md', p);
     if (t && !/^\s*\W*verdict\W*:/im.test(t) && !/\bQ\d+\b/.test(t)) p.push('spec-check.md has no verdict (write "Verdict: complete" or the questions)');
   },
-  converge(work, p) {
+  converge(work, p, warnings) {
     lockProblems(work, p);
     const report = needFile(work, 'qa-report.md', p);
     if (!report) return;
-    const lines = report.split(/\r?\n/);
-    for (const id of criteriaIds(read(work, 'ticket-brief.md') ?? '')) {
+    // A scenario named in the Spec to code table is not a result of that scenario.
+    const toCode = section(report, /spec[\s_-]*to[\s_-]*code/) ?? '';
+    const lines = report.replace(toCode, () => '').split(/\r?\n/);
+    const criteria = criteriaIds(read(work, 'ticket-brief.md') ?? '');
+    const failing = [];
+    for (const id of new Set([...criteria, ...scenarioIds(read(work, 'test-scenarios.md') ?? '')])) {
       const hit = lines.filter((l) => tcPattern(id).test(l));
+      const result = hit.find((l) => RESULT.test(l));
       if (!hit.length) p.push(`${id} is not in qa-report.md`);
-      else if (!hit.some((l) => RESULT.test(l))) p.push(`${id} has no result (pass / fail / not tested) in qa-report.md`);
+      else if (!result) p.push(`${id} has no result (pass / fail / not tested) in qa-report.md`);
+      else if (FAILED.test(resultIn(result, id) ?? '')) failing.push(id);
     }
+    const notFound = criteria.filter((id) => toCode.split(/\r?\n/).some((l) => tcPattern(id).test(l) && /not found|không tìm thấy/i.test(l)));
+    // Allowed (the rounds may end at their limit), but never unseen.
+    if (failing.length || notFound.length) warnings.push(`failing: ${failing.join(', ') || 'none'}; not found in the code: ${notFound.join(', ') || 'none'} — go on only when the round limit was reached and it was decided to stop; they go first in the final report`);
     if (!heading(report, /spec[\s_-]*to[\s_-]*code/)) p.push("qa-report.md has no \"Spec to code\" table (each TC → where it is implemented → its scenarios' results)");
     if (!heading(report, /test data/)) p.push('qa-report.md has no "Test data" section (created / removed, or "none")');
   },
@@ -190,7 +233,8 @@ export function checkWork(work, step, { root } = {}) {
   const check = CHECKS[step];
   if (!check) throw new Error(`no check for step "${step}" (have: ${CHECKED_STEPS.join(', ')})`);
   const problems = [];
-  check(work, problems);
+  const warnings = [];
+  check(work, problems, warnings);
   if (root && LINK_FILES[step]) problems.push(...checkLinks({ work, root, files: LINK_FILES[step] }));
-  return { step, problems };
+  return { step, problems, warnings };
 }

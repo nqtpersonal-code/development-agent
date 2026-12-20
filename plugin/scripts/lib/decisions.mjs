@@ -11,10 +11,13 @@ function ownerAnswers(text) {
   if (!head) return [];
   const rest = text.slice(head.index + head[0].length);
   const end = rest.search(/^## /m);
-  return (end === -1 ? rest : rest.slice(0, end)).split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => /^-\s*\S/.test(l) && !l.includes(PO_TAG))
-    .map((l) => l.replace(/^-\s*/, ''));
+  // One entry per top-level bullet; the indented lines under it are the rest of that answer.
+  const entries = [];
+  for (const l of (end === -1 ? rest : rest.slice(0, end)).split(/\r?\n/)) {
+    if (/^-\s*\S/.test(l)) entries.push(l.replace(/^-\s*/, ''));
+    else if (entries.length) entries[entries.length - 1] += `\n${l}`;
+  }
+  return entries.map((e) => e.trimEnd()).filter((e) => !e.includes(PO_TAG));
 }
 
 export function pastDecisions({ dataDir, project, exceptTicket }) {

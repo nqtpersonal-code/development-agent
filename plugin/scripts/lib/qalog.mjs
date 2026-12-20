@@ -2,6 +2,7 @@
 // Stored in WORK/summary/qa-log.json, rendered to qa-log.md after every write.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { underBullet } from './brief.mjs';
 
 const jsonPath = (work) => join(work, 'summary', 'qa-log.json');
 const mdPath = (work) => join(work, 'summary', 'qa-log.md');
@@ -66,9 +67,9 @@ export function renderLog(entries) {
     const lines = [`### ${e.id} — ${e.text}`, `- Step: ${e.step || '-'}`];
     if (e.answer === null) lines.push('- Answer: (not answered yet)');
     else {
-      lines.push(`- Answer: ${e.answer}`, `- Answered by: ${e.by}${e.redLine ? ' [RED LINE]' : ''}`);
-      if (e.reason) lines.push(`- Reason / source: ${e.reason}`);
-      for (const r of e.revisions) lines.push(`- Earlier answer (${String(r.at).slice(0, 10)}): ${r.answer} (${r.by})`);
+      lines.push(`- Answer: ${underBullet(e.answer)}`, `- Answered by: ${e.by}${e.redLine ? ' [RED LINE]' : ''}`);
+      if (e.reason) lines.push(`- Reason / source: ${underBullet(e.reason)}`);
+      for (const r of e.revisions) lines.push(`- Earlier answer (${String(r.at).slice(0, 10)}): ${underBullet(r.answer)} (${r.by})`);
     }
     return lines.join('\n');
   });

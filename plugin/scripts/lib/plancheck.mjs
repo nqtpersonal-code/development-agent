@@ -16,9 +16,12 @@ export function criteriaIds(brief) {
   return [...new Set([...section.matchAll(/\bTC\d+\b/g)].map((m) => m[0]))];
 }
 
+// A table quoted in an owner's answer is not a change point.
+const OWNER_ANSWERS = /^##[^\n]*Owner answers[^\n]*\n[\s\S]*?(?=^## |(?![\s\S]))/im;
+
 export function changePointFiles(brief, re) {
   const out = [];
-  for (const line of brief.split(/\r?\n/)) {
+  for (const line of brief.replace(OWNER_ANSWERS, '').split(/\r?\n/)) {
     if (!line.trim().startsWith('|') || !re.test(line)) continue;
     for (const m of line.matchAll(FILE_RE)) out.push(m[1]);
   }
