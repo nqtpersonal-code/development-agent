@@ -21,7 +21,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for qa` once: it prints every rule and 
 
 `TEST_MODE=review`: the app is not started, so every scenario is `Verify by: code` (one shared line says why), and `P…` and `R…` are written as reasoning on the code (what causes the bug, why, which lines change after the fix) instead of baselines from a running app. Reading the local DB (read only) stays allowed, for real rows in preconditions and to show the bug is in the data. `check-work --step test-design` accepts such a `P1`.
 
-From `WORK/ticket-brief.md`, `WORK/screens.md`, `WORK/trace/impact.md`, and `WORK/trace/related.json` if present (its `required` tables are the ones that may need test rows):
+From `WORK/ticket-brief.md`, `WORK/screens.md`, `WORK/trace/impact.md`, and `WORK/trace/related.json` if present (its `required` tables are the ones that may need test rows). `WORK/clarify/clarify.md`, if present, shows what the owner expects to see ("rules.md → Clarify guide"); scenarios test the brief, so an expected output the brief does not cover is reported to the lead, not turned into a scenario:
 - For each `TCn` at least one scenario: preconditions with **real rows** (`nqt.mjs sql --project PROJECT --root "PROJECT_ROOT" --query "…"`), steps as a user performs them, expected result on screen **and** in data.
 - Cross-impact scenarios `X1…` for every place in impact.md → What else this could break, including screens where users could no longer tell records apart after a relaxed rule.
 - One scenario per **must patch** change point, through that point's own screen or server call.

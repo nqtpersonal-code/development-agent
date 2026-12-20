@@ -21,6 +21,7 @@ Read first:
 - `node "PLUGIN/scripts/nqt.mjs" decisions --project PROJECT --except TICKET --out "WORK/po/past-decisions.md"` — the owner's own decisions in earlier tickets and their structure choices;
 - `node "PLUGIN/scripts/nqt.mjs" config --project PROJECT` — `autopilot.redLines`;
 - `WORK/ticket.md` (text and comments), the owner part of `WORK/trace/impact.md`, `WORK/ba.md`, and `WORK/ticket-brief.md` → Owner answers if present;
+- `WORK/clarify/clarify.md` if present ("rules.md → Clarify guide"): the owner's answers in it (`clarify-Q<n>`) rank with the ticket (source `[TICKET]`, quote them); the other points of an agreed guide support a choice, they do not settle one alone;
 - for an approval, also the files its rule below names.
 
 ## How to decide each question, in this order

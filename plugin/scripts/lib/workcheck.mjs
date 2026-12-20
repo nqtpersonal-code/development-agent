@@ -5,6 +5,7 @@ import { checkLinks } from './links.mjs';
 import { lockStatus } from './testlock.mjs';
 import { missingAnswers } from './qalog.mjs';
 import { finalCheckProblems } from './finalchecks.mjs';
+import { unweighedPoints } from './clarify.mjs';
 
 // Definition of done for each step's work files, checked by script so an agent
 // that skipped part of its job is sent back before anyone builds on its output.
@@ -140,6 +141,8 @@ const CHECKS = {
       if (!/screen design needed/i.test(ba)) p.push('ba.md does not say whether screen design is needed');
       if (!/ticket kind/i.test(ba)) p.push('ba.md does not give the ticket kind (bug / change / feature)');
       if (!/fast path/i.test(ba)) p.push('ba.md does not say whether the short path is eligible (Fast path: eligible / not eligible, with why)');
+      const open = unweighedPoints(work, ba);
+      if (open.length) p.push(`ba.md → "Clarify guide" has no verdict (kept / adjusted / rejected / question, with why) for ${open.join(', ')} of clarify/clarify.md`);
     }
   },
   brief(work, p) {

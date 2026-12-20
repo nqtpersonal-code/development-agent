@@ -26,6 +26,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for code-tracer` once: it prints every 
 `GRAPH=failed: <note>` (when given): the code graph could not be built, so callers come from name search only; write that under **Not scanned** in plain words.
 
 Read `DATA/projects/PROJECT/pitfalls.md` if present: each trap is a place to check, not a fact.
+Read `WORK/clarify/clarify.md` if present ("rules.md → Clarify guide"): its flows are extra start points and claims to check in code, never the limit of your search. A flow it describes wrongly goes into impact.md with the evidence, naming its `G<n>`.
 
 ## Method (TASK=trace)
 

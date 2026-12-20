@@ -32,7 +32,7 @@ test('every agent has a tier: haiku for easy work, opus for high accuracy, sonne
   const t = agentModelTiers(plugin);
   assert.deepEqual(t.haiku, ['setup', 'ui-checker']);
   assert.deepEqual(t.opus, ['architect', 'code-tracer', 'product-owner', 'reviewer']);
-  assert.deepEqual(t.sonnet, ['ba', 'dev', 'plan-checker', 'qa', 'qc', 'risk-analyst', 'screen-designer', 'spec-checker', 'system-explainer']);
+  assert.deepEqual(t.sonnet, ['ba', 'clarifier', 'dev', 'plan-checker', 'qa', 'qc', 'risk-analyst', 'screen-designer', 'spec-checker', 'system-explainer']);
 });
 
 test('the automatic run uses sonnet for its lead unless config.md names another model', () => {

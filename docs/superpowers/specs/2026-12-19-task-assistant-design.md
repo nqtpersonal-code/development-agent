@@ -492,3 +492,16 @@ Owner yêu cầu để tiết kiệm chi phí.
   "đạt", ở cả hai chế độ. Chạy toàn bộ `runTests` và `runChecks` bằng script.
   Lỗi do ticket gây ra thì dev sửa; lỗi có sẵn thì hỏi owner. Bản sửa đổi hành vi
   thì chạy lại toàn bộ kịch bản QC. Cổng kiểm báo lỗi nếu code đổi sau khi chạy.
+
+## 12. Bổ sung 2026-12-20: luồng clarify ticket
+
+- `/nqt:clarify-ticket <ticket>` (hoặc `/nqt:task-assistant clarify <ticket>`),
+  chạy riêng, không đổi code và không đổi bước của ticket.
+- Agent `clarifier` (sonnet) soạn `WORK/clarify/clarify.md`: cách hiểu ticket, đầu
+  ra, ngoài phạm vi, luồng cần thêm, luồng cần đổi, danh sách mockup, điểm còn mở.
+  `screen-designer` `MODE=clarify` vẽ mockup vào `clarify/mockups/`. Lời owner lưu
+  nguyên văn ở `clarify/notes.md`.
+- Luồng chính: `start` in dòng `clarify guide:` khi có; không có thì chạy như cũ.
+  Guide là **tham khảo**: `ba` phải ghi kết luận cho từng điểm `G<n>` (giữ, chỉnh,
+  bác, hỏi) kèm lý do, `check-work --step analysis` kiểm. Câu trả lời của owner
+  (`clarify-Q<n>`) là quyết định, không hỏi lại.

@@ -117,6 +117,23 @@ on it. Before calling the change small, look for:
 
 Each finding becomes a change point or a question for the owner.
 
+## Clarify guide
+
+`WORK/clarify/clarify.md`, when it exists, is a guide made with the owner before this
+ticket was analysed: how to read the ticket, the expected output, flows to add or
+change, mockups. It may be missing; then work as usual and do not mention it.
+- It is a **reference, not a requirement**. It was written from a light look at the
+  system, so it can be wrong or incomplete. Check each point against the ticket, the
+  code and the data, and reason about it: keep it, adjust it or reject it, with the
+  evidence. Never follow a point only because the guide says it, and never drop one silently.
+- It never narrows your work: look for what it does not mention as carefully as without it.
+- The owner's own words in it (answers `clarify-Q<n>`, also in the brief's Owner answers;
+  quotes in `WORK/clarify/notes.md`) **are** decisions of the owner: do not ask them again. If code
+  or data shows one cannot hold, or it contradicts the ticket, that is a question for the owner, with the evidence.
+- A mockup shows intent (what is on the screen, where it leads), not pixels: the
+  project's own screens decide the style.
+- `Status: draft` means the owner has not confirmed it: weigh it as a hint only.
+
 ## Surgical changes
 
 1. Think before coding: state assumptions and trade-offs first.

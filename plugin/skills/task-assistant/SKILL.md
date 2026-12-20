@@ -10,7 +10,7 @@ You coordinate and interpret; specialist agents and subagents do the work.
 Keep this session thin: every turn here re-reads the whole conversation, so
 heavy reading, tracing, planning and coding always happen in agents.
 
-Arguments: `<ticket>` (number, `#number` or issue URL), optionally preceded by a project name; optionally a cost cap in the owner's words ("max $5"); `--auto` only when the autopilot runner started this session. Missing ticket → ask once.
+Arguments: `<ticket>` (number, `#number` or issue URL), optionally preceded by a project name; optionally a cost cap in the owner's words ("max $5"); `--auto` only when the autopilot runner started this session. Missing ticket → ask once. First argument `clarify` (`clarify <ticket>`) → invoke the Skill tool with `nqt:clarify-ticket` and the remaining arguments, follow it, and do not run this flow.
 
 ## 0. Start — one command
 
@@ -22,7 +22,7 @@ Arguments: `<ticket>` (number, `#number` or issue URL), optionally preceded by a
 remote, loads the config, creates or resumes `state.json` (dropping a used
 `/clear` reminder), fetches the ticket when missing, and prints `PLUGIN`,
 `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, nicknames, `mode:`, `choices:`, `converge rounds:`, whether `project.md` is present, the current
-step and what is waiting, `runner:` (whether an autopilot runner works on this ticket now), `results before the last reopen:` (when a feedback round moved them to `WORK/history/<n>/`), the project facts (base branch, app URLs, how to run the app), the work files that exist, and the current step's instructions. Use those values as printed (forward slashes, quoted); do not list or grep the work folder or project.md to find them again.
+step and what is waiting, `runner:` (whether an autopilot runner works on this ticket now), `results before the last reopen:` (when a feedback round moved them to `WORK/history/<n>/`), the project facts (base branch, app URLs, how to run the app), the work files that exist, `clarify guide:` (only when the owner clarified this ticket before), and the current step's instructions. Use those values as printed (forward slashes, quoted); do not list or grep the work folder or project.md to find them again.
 - `MISSING …` → tell the owner in plain words what to install; stop.
 - `need-project` → ask the owner for a short project name; re-run with `--project`.
 
@@ -35,6 +35,11 @@ Where to go next:
 - `mode: autopilot` (this session was started by the runner) → skip 1 and 2; run the flow (3) with the rules of 6. If `choices: missing` there (the runner was started by hand), take the recommended option of each question in 1 without asking, log them (`ask --id start-1..3`, `answer --by lead`) and save them with `mode=auto`.
 - `choices: missing` → 1, then 2.
 - `choices: <mode> · <testMode> · <ticketSystem>` → tell the owner the three choices in one line (e.g. "GitLab · automatic · real run"), do not ask them again, go to 2.
+
+**`clarify guide:` printed** → a guide made with the owner is in `WORK/clarify/` ("Clarify guide" in the rules): tell the owner in one line that you found it and will weigh it, not copy it. No such line → work as usual and do not mention it.
+- The agents that use it read it themselves; you do nothing more than check that `ba.md` weighed it (`check-work --step analysis` does). Show the points `ba` adjusted or rejected, with why, at Checkpoint 1.
+- `unanswered: clarify-Q<n>` → add those questions to the first batch of the analysis step and record the answers on those ids (autopilot: the product-owner).
+- `newer than the analysis` → re-dispatch `nqt:ba` (analysis round) before going on when the brief is not approved yet. Already approved → ask (logged) whether the changes matter: `Weigh them now` (`state --reopen analysis` when the code is not written yet, else treat them as a feedback round, section 5) · `Leave the ticket as it is`.
 
 ## 1. The three start questions (once per ticket)
 

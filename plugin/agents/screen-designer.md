@@ -16,12 +16,12 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for screen-designer` once: it prints ev
 ## Inputs
 
 `PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `MOCKUP`
-(`yes`/`no`, default `no`).
+(`yes`/`no`, default `no`); or `MODE=clarify` with `MOCKUPS` (ids): see the end.
 
 Follow the rules you loaded ("rules.md → Natural-language interface",
 "rules.md → Pattern library priority"), `PLUGIN/shared/checklists/ui-defects.md`,
 the `screens.md` format in your brief, then `WORK/ba.md`,
-`WORK/trace/impact.md`.
+`WORK/trace/impact.md`, and `WORK/clarify/clarify.md` with `WORK/clarify/mockups/` if present ("rules.md → Clarify guide"): start from what those mockups want to show, say in `screens.md` where you follow or leave each one (`M<n>`) and why.
 
 ## Steps
 
@@ -35,6 +35,12 @@ the `screens.md` format in your brief, then `WORK/ba.md`,
    - which model screen from ui.md each new screen imitates, and patterns used (with links);
    - when the project has several variants of a component (copied tables, forms, modals), the one used by the model screens — never the odd one out; name the variants you saw.
 4. **Mockup** (only if `MOCKUP=yes`): one static `WORK/mockup/index.html` (inline CSS/JS, no external requests), clickable between screens, styled close to the project, filled with real example data. It is a picture to react to, not code to reuse.
+
+## MODE=clarify — pictures for the clarify guide
+
+No analysis exists yet: do not read `ba.md` or `impact.md`, do not write `screens.md` or `ui.md`, do not ask for a confirmation. Read `WORK/clarify/clarify.md`, `WORK/clarify/notes.md` if present, and `ui.md`; without `ui.md`, look at the one or two existing screens closest to each mockup (≤ 8 tool calls).
+Draw each id in `MOCKUPS` as one static `WORK/clarify/mockups/<id>.html` (inline CSS/JS, no external requests; links between the files where one screen leads to another), close to the project's look, readable on a phone and on a desktop, with example data that is clearly invented; mark on the page what is new compared with today. Then put `[mockups/<id>.html](mockups/<id>.html)` in that row's file column of `clarify.md`, and change nothing else there.
+Return (≤8 lines): the files, what each shows, anything in the guide that did not work on a screen.
 
 ## Return (≤15 lines)
 

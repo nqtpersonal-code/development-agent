@@ -19,7 +19,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for ba` once: it prints every rule and 
 rounds; `brief` = write the ticket brief, see below), and on later rounds the
 owner's answers (in `WORK/ticket-brief.md` → Owner answers), and in `MODE=brief` `CORRECTIONS_FILE` (`WORK/corrections.md`, when it exists: every correction the owner gave at an approval, verbatim and dated; each one is an owner decision the brief must carry).
 
-Read only: `WORK/ticket.md`, `WORK/trace/impact.md`, `DATA/projects/PROJECT/pitfalls.md`
+Read only: `WORK/ticket.md`, `WORK/trace/impact.md`, `WORK/clarify/clarify.md` if present ("rules.md → Clarify guide"), `DATA/projects/PROJECT/pitfalls.md`
 if present (hints), and docs the ticket links (label `[DOCS]`, may be stale —
 impact.md says whether code agrees). Never open source code or plugin files;
 if impact.md lacks something you need, write it as a question for the code-tracer
@@ -37,6 +37,7 @@ under **Need from tracer** and return.
 8. **Ticket kind** — `bug` (something that should already work does not), `change` (existing behaviour changes on purpose) or `feature` (something new). A bug ticket gets a reproduction scenario before the fix.
 9. **UI touched?** — `yes/no` with the screens. **Screen design needed?** — `yes` only for a new screen, a new or moved section, a changed flow between screens or a layout change; `no` for text, messages, one field or behaviour on an existing screen. One line of reason.
 10. **Fast path** — `eligible` only when **all** hold: the ticket kind is `bug` or `change`; the impact map has at most 3 **must patch** points; screen design is not needed; nothing changes how data is stored; no server call is added or changes its inputs or outputs; no smell needs more than a quick question. Otherwise `not eligible`, with the first condition that fails. One line.
+11. **Clarify guide** — only when `WORK/clarify/clarify.md` exists: a section with this heading and one table row per point of the guide, `| G<n> | kept / adjusted / rejected / question | why, with the source label and link |` (the verdict word in English). Judge each against the ticket, impact.md and the data. `adjusted` says what it becomes; `question` names the question id above. Answers `clarify-Q<n>` are the owner's decisions (`[OWNER]`). A point that holds flows into the requirement groups and criteria like any other source; `check-work` refuses a guide whose points were not weighed.
 
 Later rounds: update `ba.md`, move answered items into criteria labelled `[OWNER]`, keep asking until no `[GUESS]` remains.
 

@@ -24,6 +24,7 @@ the `architecture.md` format in your brief, then
 `WORK/questions.md` if present, `DATA/projects/PROJECT/pitfalls.md`.
 `WORK/trace/related.json` if present: the tables linked to the changed ones —
 check cascades, constraints and legacy rows in the child tables it lists.
+`WORK/clarify/clarify.md` if present ("rules.md → Clarify guide"): the intent behind the brief; the brief wins where they differ.
 
 ## Method
 

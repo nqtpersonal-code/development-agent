@@ -30,20 +30,21 @@ export function agentModelTiers(pluginRoot) {
 // What each agent must know, fetched in one command (`nqt.mjs brief-for <agent>`).
 export const AGENT_SECTIONS = {
   setup: { rules: ['Untrusted input', 'Local DB guard', 'Repo hygiene', 'Commands', 'Token discipline'], formats: ['project.md', 'tracer/adapter.json', 'state.json (in `<work>`)', ASK] },
-  ba: { rules: ['Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Source labels', 'Never guess', 'Code and DB are truth', 'When a rule is relaxed', 'One business rule, many implementations', 'Token discipline'], formats: [WORK, ASK] },
-  'code-tracer': { rules: ['Untrusted input', 'Code and DB are truth', 'When a rule is relaxed', 'When the owner doubts a conclusion', 'Local DB guard', 'Natural-language interface', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [WORK, 'tracer/adapter.json'] },
-  'screen-designer': { rules: ['Natural-language interface', 'Owner-facing words', 'Pattern library priority', 'One business rule, many implementations', 'Token discipline'], formats: [WORK, ASK] },
+  ba: { rules: ['Clarify guide', 'Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Source labels', 'Never guess', 'Code and DB are truth', 'When a rule is relaxed', 'One business rule, many implementations', 'Token discipline'], formats: [WORK, ASK] },
+  'code-tracer': { rules: ['Clarify guide', 'Untrusted input', 'Code and DB are truth', 'When a rule is relaxed', 'When the owner doubts a conclusion', 'Local DB guard', 'Natural-language interface', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [WORK, 'tracer/adapter.json'] },
+  'screen-designer': { rules: ['Clarify guide', 'Natural-language interface', 'Owner-facing words', 'Pattern library priority', 'One business rule, many implementations', 'Token discipline'], formats: [WORK, ASK] },
   'system-explainer': { rules: ['Untrusted input', 'Code and DB are truth', 'When a rule is relaxed', 'When the owner doubts a conclusion', 'Natural-language interface', 'Owner-facing words', 'Source labels', 'Local DB guard', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [] },
-  architect: { rules: ['Design for extension', 'Never guess', 'Untrusted input', 'Surgical changes', 'Pattern library priority', 'Code and DB are truth', 'Preserve the scene', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
+  architect: { rules: ['Clarify guide', 'Design for extension', 'Never guess', 'Untrusted input', 'Surgical changes', 'Pattern library priority', 'Code and DB are truth', 'Preserve the scene', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
   'risk-analyst': { rules: ['Preserve the scene', 'When a rule is relaxed', 'One business rule, many implementations', 'Commands', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
   'plan-checker': { rules: ['Design for extension', 'Surgical changes', 'Never guess', 'Preserve the scene', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [] },
   reviewer: { rules: ['Design for extension', 'Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Surgical changes', 'Repo hygiene', 'Local DB guard', 'Confidentiality', 'Preserve the scene', 'One business rule, many implementations', 'Pattern library priority', 'Token discipline'], formats: [WORK] },
   dev: { rules: ['Design for extension', 'Untrusted input', 'Surgical changes', 'Never guess', 'Repo hygiene', 'Local DB guard', 'Preserve the scene', 'One business rule, many implementations', 'Pattern library priority', 'Commands', 'Token discipline'], formats: [WORK] },
-  qa: { rules: ['Untrusted input', 'Local DB guard', 'When a rule is relaxed', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK] },
+  qa: { rules: ['Clarify guide', 'Untrusted input', 'Local DB guard', 'When a rule is relaxed', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK] },
   qc: { rules: ['Untrusted input', 'Code and DB are truth', 'Local DB guard', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK, ASK] },
-  'spec-checker': { rules: ['Untrusted input', 'Never guess', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
+  'spec-checker': { rules: ['Clarify guide', 'Untrusted input', 'Never guess', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
+  clarifier: { rules: ['Clarify guide', 'Untrusted input', 'Never guess', 'Source labels', 'Code and DB are truth', 'Natural-language interface', 'Owner-facing words', 'Commands', 'Token discipline'], formats: [WORK, ASK] },
   'ui-checker': { rules: ['Token discipline', 'Natural-language interface', 'Owner-facing words'], formats: [] },
-  'product-owner': { rules: ['Untrusted input', 'Code and DB are truth', 'Source labels', 'Natural-language interface', 'Owner-facing words', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [WORK, ASK] },
+  'product-owner': { rules: ['Clarify guide', 'Untrusted input', 'Code and DB are truth', 'Source labels', 'Natural-language interface', 'Owner-facing words', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [WORK, ASK] },
   lead: { rules: ['Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Never guess', 'Asking the owner', 'Language and nicknames', 'When the owner doubts a conclusion', 'Repo hygiene', 'Commands'], formats: [ASK] },
 };
 
@@ -68,17 +69,18 @@ export function stepGuide(pluginRoot, step) {
 // The work files each agent reads or writes: its brief carries only those rows of
 // the work-files table (every agent pays for every line of its brief on every turn).
 export const AGENT_FILES = {
-  ba: ['ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'ticket-brief.md', 'corrections.md', 'questionnaire.md'],
-  'code-tracer': ['ticket.md', 'trace/impact.json', 'trace/related.json', 'trace/impact-<branch>.md', 'trace/adapter-draft.json', 'trace/impact.md', 'trace/recheck-<n>.md'],
-  'screen-designer': ['ba.md', 'trace/impact.md', 'screens.md', 'mockup/index.html'],
-  architect: ['trace/impact.md', 'trace/related.json', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md'],
+  ba: ['clarify/clarify.md', 'ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'ticket-brief.md', 'corrections.md', 'questionnaire.md'],
+  'code-tracer': ['clarify/clarify.md', 'ticket.md', 'trace/impact.json', 'trace/related.json', 'trace/impact-<branch>.md', 'trace/adapter-draft.json', 'trace/impact.md', 'trace/recheck-<n>.md'],
+  'screen-designer': ['clarify/clarify.md', 'clarify/mockups/', 'ba.md', 'trace/impact.md', 'screens.md', 'mockup/index.html'],
+  architect: ['clarify/clarify.md', 'trace/impact.md', 'trace/related.json', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md'],
   'risk-analyst': ['ba.md', 'trace/impact.md', 'risk.md'],
   reviewer: ['trace/impact.md', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'superpowers-review.md', 'review.md'],
-  'product-owner': ['ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'architecture.md', 'ticket-brief.md', 'corrections.md', 'spec-check.md', 'test-scenarios.md', 'history/', 'spec.md', 'plan.md', 'plan-check.md', 'qa-report.md', 'po-decisions.md'],
+  'product-owner': ['clarify/clarify.md', 'ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'architecture.md', 'ticket-brief.md', 'corrections.md', 'spec-check.md', 'test-scenarios.md', 'history/', 'spec.md', 'plan.md', 'plan-check.md', 'qa-report.md', 'po-decisions.md'],
   dev: ['ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md'],
-  qa: ['trace/impact.md', 'trace/related.json', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md'],
+  qa: ['clarify/clarify.md', 'trace/impact.md', 'trace/related.json', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md'],
   qc: ['trace/impact.md', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'qa-report.md', 'ui/report.json', 'summary/test-results.md', 'history/'],
-  'spec-checker': ['ticket-brief.md', 'screens.md', 'architecture.md', 'spec-check.md'],
+  clarifier: ['ticket.md', 'clarify/clarify.md', 'clarify/notes.md', 'clarify/mockups/'],
+  'spec-checker': ['clarify/clarify.md', 'ticket-brief.md', 'screens.md', 'architecture.md', 'spec-check.md'],
 };
 
 // Keeps the section's opening paragraphs, the table header, the rows for `files`,

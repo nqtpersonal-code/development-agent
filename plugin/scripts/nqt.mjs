@@ -43,6 +43,7 @@ import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, plainText, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
 import { logQuestion, logAnswer, hasQuestion, questionText, nextId, readLog } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
+import { readGuide, guideProblems, agreeGuide, guideLine } from './lib/clarify.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
@@ -576,6 +577,8 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (facts.length) console.log(`project facts: ${facts.join('; ')}`);
     const files = existsSync(work) ? readdirSync(work).filter((f) => f !== 'state.json') : [];
     console.log(`work files: ${files.join(', ') || 'none yet'}`);
+    const guide = guideLine(work);
+    if (guide) console.log(guide);
     if (s.current !== 'done') console.log(`\n${stepGuide(pluginRoot, s.current)}`);
   },
   guide(args) {
@@ -744,6 +747,20 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       console.log(`  full log: ${slash(join(work, 'checks', `${c.name}.log`))}`);
     }
     return r.checks.some((c) => c.status === 'fail') ? 1 : 0;
+  },
+  // clarify <WORK> [--agree]: the state of the clarify guide; --agree marks it agreed (dated) once nothing is open.
+  clarify(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: clarify <WORK> [--agree]');
+    if (!readGuide(work)) {
+      console.log('clarify guide: none yet (clarify/clarify.md)');
+      return 1;
+    }
+    if (args.agree) agreeGuide(work, new Date().toISOString().slice(0, 10));
+    console.log(guideLine(work));
+    const problems = guideProblems(work);
+    for (const p of problems) console.log(`  - ${p}`);
+    return problems.length ? 1 : 0;
   },
   'lock-tests'(args) {
     const work = args._[0];
