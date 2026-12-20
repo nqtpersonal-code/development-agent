@@ -29,17 +29,6 @@ claude plugin list
 
 Dòng `nqt@nqt-local` có `Scope: user` phải là **0.20.1 trở lên** và `enabled`.
 
-Nếu danh sách còn một bản cũ 0.15.2 ở `Scope: project` (cài cho thư mục `C:\Users\nqtpe`) thì gỡ
-cho khỏi nhầm. Phải chạy **cả hai lệnh**: ở thư mục này hai scope dùng chung một file cấu hình,
-nên lệnh gỡ tắt luôn bản `user`, và lệnh sau bật nó lại.
-
-```powershell
-cd C:\Users\nqtpe
-claude plugin uninstall nqt@nqt-local --scope project
-claude plugin enable nqt@nqt-local --scope user
-claude plugin list
-```
-
 **2. Chọn ticket cho vòng 1.** Ticket thật, nhỏ, và:
 - sửa 1 đến 3 chỗ, bạn biết rõ kết quả đúng phải thế nào;
 - không đụng tiền, quyền truy cập, xóa dữ liệu (ở chế độ tự động, AI tự quyết những thứ này).
