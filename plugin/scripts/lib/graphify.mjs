@@ -53,7 +53,8 @@ export function graphifyAvailable() {
 
 // Fingerprint of the code a graph was built from: per repo the HEAD commit and the
 // uncommitted/untracked file list with the content of each, so a rebuild happens only
-// when the code really changed.
+// when the code really changed. null when any part has no usable git state: then
+// nothing can be compared and the graph is always rebuilt.
 export function codeStamp(projectRoot) {
   const h = createHash('sha256');
   const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 });
@@ -61,9 +62,10 @@ export function codeStamp(projectRoot) {
   for (const r of repos.length ? repos : [{ dir: '.' }]) {
     const cwd = join(projectRoot, r.dir);
     const head = git(cwd, ['rev-parse', 'HEAD']);
-    h.update(`repo ${r.dir} ${head.status === 0 ? head.stdout.trim() : 'none'}\n`);
+    if (head.status !== 0) return null;
+    h.update(`repo ${r.dir} ${head.stdout.trim()}\n`);
     const st = git(cwd, ['status', '--porcelain', '-uall', '-z']);
-    if (st.status !== 0) continue;
+    if (st.status !== 0) return null;
     for (const entry of st.stdout.split('\0').filter(Boolean).sort()) {
       const file = entry.slice(3);
       h.update(`${entry.slice(0, 2)} ${file} `);
@@ -80,15 +82,19 @@ export function ensureGraph(projectRoot, outDir, { build = buildGraph } = {}) {
   try {
     const stamp = codeStamp(projectRoot);
     const file = join(outDir, 'stamp.txt');
-    if (existsSync(file) && readFileSync(file, 'utf8').trim() === stamp) {
+    if (stamp && existsSync(file) && readFileSync(file, 'utf8').trim() === stamp) {
       return { status: 'reused', note: 'code unchanged since the last build' };
     }
+    // Drop the old graph and stamp first: a failed or partial build must never leave
+    // files that a later run could take for the graph of some other code state.
+    rmSync(outDir, { recursive: true, force: true });
     const r = build(projectRoot, outDir);
-    if (!r?.ok) return { status: 'failed', note: r?.note ?? 'build failed' };
+    if (!r?.ok) { rmSync(outDir, { recursive: true, force: true }); return { status: 'failed', note: r?.note ?? 'build failed' }; }
     mkdirSync(outDir, { recursive: true });
-    writeFileSync(file, stamp, 'utf8');
+    if (stamp) writeFileSync(file, stamp, 'utf8');
     return { status: 'built', note: r.note ?? 'graph built' };
   } catch (e) {
+    try { rmSync(outDir, { recursive: true, force: true }); } catch { /* best effort */ }
     return { status: 'failed', note: `graph build crashed: ${e.message}` };
   }
 }
@@ -102,18 +108,22 @@ export function buildGraph(projectRoot, outDir) {
   // `update --no-cluster` is the code-only build: no LLM, no network. Keys are still stripped so nothing can be sent out.
   const env = { ...process.env };
   for (const k of LLM_ENV) delete env[k];
-  const r = spawnSync(`${cmd} update . --no-cluster`, { shell: true, cwd: projectRoot, encoding: 'utf8', stdio: 'pipe', env });
   const produced = join(projectRoot, 'graphify-out');
-  if (r.status !== 0 || !existsSync(produced)) return { ok: false, outDir, note: `graphify failed: ${(r.stderr || '').slice(0, 200)}` };
+  const existedBefore = existsSync(produced);
+  const r = spawnSync(`${cmd} update . --no-cluster`, { shell: true, cwd: projectRoot, encoding: 'utf8', stdio: 'pipe', env });
+  if (r.status !== 0 || !existsSync(produced)) {
+    if (!existedBefore) rmSync(produced, { recursive: true, force: true });
+    return { ok: false, outDir, note: `graphify failed: ${(r.stderr || '').slice(0, 200)}${existedBefore ? ' (graphify-out/ existed before this run and was left alone)' : ''}` };
+  }
   mkdirSync(outDir, { recursive: true });
   for (const f of readdirSync(produced)) cpSync(join(produced, f), join(outDir, f), { recursive: true });
-  rmSync(produced, { recursive: true, force: true });
+  if (!existedBefore) rmSync(produced, { recursive: true, force: true });
   const exclude = join(projectRoot, '.git', 'info', 'exclude');
   if (existsSync(join(projectRoot, '.git'))) {
     const cur = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
     if (!cur.split(/\r?\n/).includes('graphify-out/')) appendFileSync(exclude, `${cur.endsWith('\n') || !cur ? '' : '\n'}graphify-out/\n`);
   }
-  return { ok: true, outDir, note: 'graph built' };
+  return { ok: true, outDir, note: existedBefore ? 'graph built (graphify-out/ existed before this run and was left alone)' : 'graph built' };
 }
 
 function loadGraph(outDir) {

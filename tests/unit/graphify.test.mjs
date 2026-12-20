@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmp } from '../helpers/tmp.mjs';
-import { writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
+import { writeFileSync, mkdirSync, copyFileSync, existsSync, rmSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { callersFromGraph, importsFromGraph, codeStamp, ensureGraph, graphifyCommand, graphifyAvailable, buildGraph } from '../../plugin/scripts/lib/graphify.mjs';
 import { analyzeImpact } from '../../plugin/scripts/lib/impact.mjs';
@@ -124,6 +124,59 @@ test('graphifyCommand looks in the candidate script dirs: second one wins, none 
     assert.equal(graphifyCommand({ dirs: [empty, full] }), process.env.NQT_GRAPHIFY_CMD);
   } finally {
     process.env.PATH = oldPath;
+    if (old === undefined) delete process.env.NQT_GRAPHIFY_CMD; else process.env.NQT_GRAPHIFY_CMD = old;
+  }
+});
+
+test('a failed rebuild leaves no graph and no stamp, so reverting the code rebuilds instead of reusing', () => {
+  const d = gitRepo();
+  const out = join(tmp(), '_graph');
+  const good = (_r, o) => { mkdirSync(o, { recursive: true }); writeFileSync(join(o, 'graph.json'), '{}'); return { ok: true, note: 'ok' }; };
+  assert.equal(ensureGraph(d, out, { build: good }).status, 'built');
+  writeFileSync(join(d, 'b.ts'), 'x'); // state B
+  assert.equal(ensureGraph(d, out, { build: () => ({ ok: false, note: 'boom' }) }).status, 'failed');
+  assert.equal(existsSync(join(out, 'graph.json')), false);
+  assert.equal(existsSync(join(out, 'stamp.txt')), false);
+  rmSync(join(d, 'b.ts')); // back to state A
+  assert.equal(ensureGraph(d, out, { build: good }).status, 'built');
+  // a build that throws after copying part of the files
+  writeFileSync(join(d, 'c.ts'), 'x');
+  const partial = (_r, o) => { writeFileSync(join(o, 'part.json'), '{}'); throw new Error('half'); };
+  assert.equal(ensureGraph(d, out, { build: partial }).status, 'failed');
+  assert.equal(existsSync(join(out, 'graph.json')), false);
+  assert.equal(existsSync(join(out, 'stamp.txt')), false);
+  rmSync(join(d, 'c.ts'));
+  assert.equal(ensureGraph(d, out, { build: good }).status, 'built');
+});
+
+test('without usable git state the graph is never reused', () => {
+  const d = tmp();
+  writeFileSync(join(d, 'a.ts'), 'x');
+  assert.equal(codeStamp(d), null);
+  const out = join(tmp(), '_graph');
+  const build = (_r, o) => { mkdirSync(o, { recursive: true }); return { ok: true, note: 'ok' }; };
+  assert.equal(ensureGraph(d, out, { build }).status, 'built');
+  assert.equal(ensureGraph(d, out, { build }).status, 'built');
+});
+
+test('buildGraph removes the graphify-out it created even when graphify fails, but never one that existed before', () => {
+  const old = process.env.NQT_GRAPHIFY_CMD;
+  try {
+    const script = join(tmp(), 'bad.mjs');
+    writeFileSync(script, "import { mkdirSync, writeFileSync } from 'node:fs';\nif (process.argv[2] === 'update') { mkdirSync('graphify-out', { recursive: true }); writeFileSync('graphify-out/x.txt', 'x'); process.exit(1); }\nprocess.exit(0);\n");
+    process.env.NQT_GRAPHIFY_CMD = `"${process.execPath}" "${script}"`;
+    const d = gitRepo();
+    const r = buildGraph(d, join(tmp(), 'o'));
+    assert.equal(r.ok, false);
+    assert.equal(existsSync(join(d, 'graphify-out')), false);
+    const d2 = gitRepo();
+    mkdirSync(join(d2, 'graphify-out'));
+    writeFileSync(join(d2, 'graphify-out', 'mine.txt'), 'keep');
+    const r2 = buildGraph(d2, join(tmp(), 'o'));
+    assert.equal(r2.ok, false);
+    assert.equal(existsSync(join(d2, 'graphify-out', 'mine.txt')), true);
+    assert.match(r2.note, /existed before/);
+  } finally {
     if (old === undefined) delete process.env.NQT_GRAPHIFY_CMD; else process.env.NQT_GRAPHIFY_CMD = old;
   }
 });
