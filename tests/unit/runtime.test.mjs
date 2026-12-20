@@ -34,3 +34,17 @@ test('only the driver of the own database of a project is needed, and installing
   assert.deepEqual(neededDbPackages(tmp()), []);
   assert.throws(() => installRuntime(tmp(), ['left-pad']), /unknown runtime package/);
 });
+
+test('doctor lists graphify as required and follows NQT_GRAPHIFY_CMD', () => {
+  const d = tmp();
+  const old = process.env.NQT_GRAPHIFY_CMD;
+  try {
+    process.env.NQT_GRAPHIFY_CMD = join(d, 'no-such-graphify');
+    const g = doctor(d, { pluginsFile: join(d, 'none.json') }).checks.find((c) => c.name === 'graphify');
+    assert.equal(g.required, true);
+    assert.equal(g.ok, false);
+    assert.match(g.detail, /pip install --user graphifyy==0\.9\.131/);
+  } finally {
+    if (old === undefined) delete process.env.NQT_GRAPHIFY_CMD; else process.env.NQT_GRAPHIFY_CMD = old;
+  }
+});

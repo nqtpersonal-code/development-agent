@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmp } from '../helpers/tmp.mjs';
-import { callersFromGraph, importsFromGraph } from '../../plugin/scripts/lib/graphify.mjs';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { callersFromGraph, importsFromGraph, codeStamp, ensureGraph, graphifyCommand, graphifyAvailable, buildGraph } from '../../plugin/scripts/lib/graphify.mjs';
 import { analyzeImpact } from '../../plugin/scripts/lib/impact.mjs';
 
 const fx = fileURLToPath(new URL('../fixtures/', import.meta.url));
@@ -44,4 +46,60 @@ test('without a graph, impact says caller tracing used name search', () => {
     components: [{ name: 'api', root: 'api', kind: 'be' }, { name: 'web', root: 'web', kind: 'fe' }],
   });
   assert.ok(r.notes.includes('caller-tracing: name-search (less precise)'));
+});
+
+const sh = (cwd, cmd) => execSync(cmd, { cwd, stdio: 'pipe' });
+const gitRepo = () => {
+  const d = tmp();
+  sh(d, 'git init -q');
+  writeFileSync(join(d, 'a.ts'), 'export const a = 1;\n');
+  sh(d, 'git add . && git -c user.name=t -c user.email=t@t commit -qm init');
+  return d;
+};
+
+test('codeStamp changes with a new untracked file or an edit, not with nothing', () => {
+  const d = gitRepo();
+  const s0 = codeStamp(d);
+  assert.match(s0, /^[0-9a-f]{64}$/);
+  assert.equal(codeStamp(d), s0);
+  writeFileSync(join(d, 'b.ts'), 'x');
+  const s1 = codeStamp(d);
+  assert.notEqual(s1, s0);
+  writeFileSync(join(d, 'b.ts'), 'y');
+  assert.notEqual(codeStamp(d), s1, 'same file list, different content');
+});
+
+test('ensureGraph builds, reuses when the code is unchanged, rebuilds after a change, and reports failure without throwing', () => {
+  const d = gitRepo();
+  const out = join(tmp(), '_graph');
+  let calls = 0;
+  const build = (_root, o) => { calls++; mkdirSync(o, { recursive: true }); return { ok: true, outDir: o, note: 'graph built' }; };
+  assert.equal(ensureGraph(d, out, { build }).status, 'built');
+  assert.equal(ensureGraph(d, out, { build }).status, 'reused');
+  assert.equal(calls, 1);
+  writeFileSync(join(d, 'new.ts'), 'x');
+  assert.equal(ensureGraph(d, out, { build }).status, 'built');
+  assert.equal(calls, 2);
+  writeFileSync(join(d, 'new2.ts'), 'x');
+  const r = ensureGraph(d, out, { build: () => ({ ok: false, note: 'boom' }) });
+  assert.equal(r.status, 'failed');
+  assert.match(r.note, /boom/);
+  assert.equal(ensureGraph(d, out, { build: () => { throw new Error('crash'); } }).status, 'failed');
+});
+
+test('graphifyCommand follows NQT_GRAPHIFY_CMD; a broken path means not available', () => {
+  const old = process.env.NQT_GRAPHIFY_CMD;
+  try {
+    process.env.NQT_GRAPHIFY_CMD = join(tmp(), 'no-such-graphify');
+    assert.equal(graphifyCommand(), null);
+    assert.equal(graphifyAvailable(), false);
+    assert.match(buildGraph(tmp(), join(tmp(), 'o')).note, /pip install --user graphifyy==0\.9\.131/);
+    const fake = join(tmp(), 'fake.mjs');
+    writeFileSync(fake, 'process.exit(0);');
+    process.env.NQT_GRAPHIFY_CMD = `node "${fake}"`;
+    assert.equal(graphifyCommand(), process.env.NQT_GRAPHIFY_CMD);
+    assert.equal(graphifyAvailable(), true);
+  } finally {
+    if (old === undefined) delete process.env.NQT_GRAPHIFY_CMD; else process.env.NQT_GRAPHIFY_CMD = old;
+  }
 });

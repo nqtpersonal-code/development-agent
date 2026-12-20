@@ -8,6 +8,7 @@ import { STEPS, newState, readState, writeState, setStep, setWaiting, setFlag, r
 import { scanLeaks, projectNamesFrom, fixtureNames } from './lib/leaks.mjs';
 import { walkFiles, readText, rel } from './lib/files.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { ensureGraph, GRAPHIFY_HINT } from './lib/graphify.mjs';
 import { doctor, installRuntime, setAutoInstall, RUNTIME_PACKAGES } from './lib/runtime.mjs';
 import { neededDbPackages } from './lib/needs.mjs';
 import { nameVariants } from './lib/names.mjs';
@@ -447,6 +448,16 @@ const commands = {
       return 1;
     }
   },
+  // Builds the code graph for a project into DATA/work/<project>/_graph/, only when the code changed.
+  'graph-build'(args) {
+    const dataDir = getDataDir();
+    const root = resolve(args.root ?? process.cwd());
+    let project = typeof args.project === 'string' ? args.project : resolveProject({ root, dataDir }).project;
+    if (!project) throw new Error('usage: graph-build --project <name> [--root dir]');
+    const r = ensureGraph(root, join(dataDir, 'work', project, '_graph'));
+    console.log(`graph: ${r.status}: ${r.note}`);
+    return 0;
+  },
   // One call at the start of /nqt:task-assistant: data dir, doctor, project,
   // config, work dir and state, and the ticket fetched when still missing.
   start(args) {
@@ -458,7 +469,8 @@ const commands = {
     const doc = doctor(dataDir);
     const missing = doc.checks.filter((c) => c.required && !c.ok).map((c) => c.name);
     if (missing.length) {
-      console.log(`start: MISSING ${missing.join(', ')} — install them (superpowers is a Claude Code plugin; Node 20+ and git from their sites)`);
+      const how = missing.includes('graphify') ? `; Graphify: ${GRAPHIFY_HINT}` : '';
+      console.log(`start: MISSING ${missing.join(', ')} — install them (superpowers is a Claude Code plugin; Node 20+ and git from their sites${how})`);
       return 1;
     }
     if (typeof args.project === 'string') rememberProject({ root, dataDir, project: args.project });

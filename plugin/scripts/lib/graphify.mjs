@@ -1,27 +1,93 @@
-import { existsSync, mkdirSync, readFileSync, appendFileSync, readdirSync, cpSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync, readdirSync, cpSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { listRepos } from './workspace.mjs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const LLM_ENV = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'DEEPSEEK_API_KEY', 'KIMI_API_KEY', 'MOONSHOT_API_KEY', 'OPENAI_BASE_URL', 'ANTHROPIC_BASE_URL'];
 
-// Optional bridge to Graphify (third-party, installed separately by the owner).
-// The plugin never depends on it: every caller falls back to name search.
+// Bridge to Graphify (third-party, installed separately by the owner). It is required:
+// a missing install is reported by doctor/start with the command below.
 
-export const GRAPHIFY_INSTALL = 'pip install graphifyy==0.9.131'; // PyPI name has two y; the command is still 'graphify'
+// PyPI name has two y; the command is still 'graphify'.
+export const GRAPHIFY_INSTALL = 'pip install --user graphifyy==0.9.131';
+export const GRAPHIFY_HINT = `${GRAPHIFY_INSTALL} (if pip reports an SSL certificate error, add --use-feature=truststore)`;
+
+const works = (cmd) => spawnSync(`${cmd} --version`, { shell: true, encoding: 'utf8', stdio: 'pipe' }).status === 0;
+
+// The command that runs Graphify, or null. Order: env NQT_GRAPHIFY_CMD (an explicit
+// override: used as is, never falls through) -> `graphify` on PATH -> the Python
+// user-scripts dir, where `pip install --user` puts it and PATH often lacks it.
+export function graphifyCommand() {
+  const env = process.env.NQT_GRAPHIFY_CMD;
+  if (env) return works(env) ? env : null;
+  if (works('graphify')) return 'graphify';
+  for (const py of ['python', 'python3', 'py']) {
+    const r = spawnSync(`${py} -m site --user-base`, { shell: true, encoding: 'utf8', stdio: 'pipe' });
+    const base = r.status === 0 ? r.stdout.trim().split(/\r?\n/).pop() : '';
+    if (!base) continue;
+    const exe = process.platform === 'win32' ? join(base, 'Scripts', 'graphify.exe') : join(base, 'bin', 'graphify');
+    if (existsSync(exe) && works(`"${exe}"`)) return `"${exe}"`;
+  }
+  return null;
+}
 
 export function graphifyAvailable() {
-  return spawnSync('graphify --version', { shell: true, encoding: 'utf8' }).status === 0;
+  return graphifyCommand() !== null;
+}
+
+// Fingerprint of the code a graph was built from: per repo the HEAD commit and the
+// uncommitted/untracked file list with the content of each, so a rebuild happens only
+// when the code really changed.
+export function codeStamp(projectRoot) {
+  const h = createHash('sha256');
+  const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 });
+  const repos = listRepos(projectRoot);
+  for (const r of repos.length ? repos : [{ dir: '.' }]) {
+    const cwd = join(projectRoot, r.dir);
+    const head = git(cwd, ['rev-parse', 'HEAD']);
+    h.update(`repo ${r.dir} ${head.status === 0 ? head.stdout.trim() : 'none'}\n`);
+    const st = git(cwd, ['status', '--porcelain', '-uall', '-z']);
+    if (st.status !== 0) continue;
+    for (const entry of st.stdout.split('\0').filter(Boolean).sort()) {
+      const file = entry.slice(3);
+      h.update(`${entry.slice(0, 2)} ${file} `);
+      try { h.update(createHash('sha256').update(readFileSync(join(cwd, file))).digest('hex')); } catch { h.update('-'); }
+      h.update('\n');
+    }
+  }
+  return h.digest('hex');
+}
+
+// Builds only when the code changed since the last successful build (outDir/stamp.txt).
+// Never throws: a failed build is reported and callers fall back to name search.
+export function ensureGraph(projectRoot, outDir, { build = buildGraph } = {}) {
+  try {
+    const stamp = codeStamp(projectRoot);
+    const file = join(outDir, 'stamp.txt');
+    if (existsSync(file) && readFileSync(file, 'utf8').trim() === stamp) {
+      return { status: 'reused', note: 'code unchanged since the last build' };
+    }
+    const r = build(projectRoot, outDir);
+    if (!r?.ok) return { status: 'failed', note: r?.note ?? 'build failed' };
+    mkdirSync(outDir, { recursive: true });
+    writeFileSync(file, stamp, 'utf8');
+    return { status: 'built', note: r.note ?? 'graph built' };
+  } catch (e) {
+    return { status: 'failed', note: `graph build crashed: ${e.message}` };
+  }
 }
 
 // Builds a code-only graph and keeps the output outside the project repo.
 // Graphify writes graphify-out/ in the project; it is moved to outDir and the
 // folder name is added to .git/info/exclude (never .gitignore).
 export function buildGraph(projectRoot, outDir) {
-  if (!graphifyAvailable()) return { ok: false, outDir, note: `graphify not installed - install it with: ${GRAPHIFY_INSTALL}` };
+  const cmd = graphifyCommand();
+  if (!cmd) return { ok: false, outDir, note: `graphify not installed - install it with: ${GRAPHIFY_HINT}` };
   // `update --no-cluster` is the code-only build: no LLM, no network. Keys are still stripped so nothing can be sent out.
   const env = { ...process.env };
   for (const k of LLM_ENV) delete env[k];
-  const r = spawnSync('graphify update . --no-cluster', { shell: true, cwd: projectRoot, encoding: 'utf8', stdio: 'pipe', env });
+  const r = spawnSync(`${cmd} update . --no-cluster`, { shell: true, cwd: projectRoot, encoding: 'utf8', stdio: 'pipe', env });
   const produced = join(projectRoot, 'graphify-out');
   if (r.status !== 0 || !existsSync(produced)) return { ok: false, outDir, note: `graphify failed: ${(r.stderr || '').slice(0, 200)}` };
   mkdirSync(outDir, { recursive: true });

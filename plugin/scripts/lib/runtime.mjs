@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { graphifyCommand, GRAPHIFY_HINT } from './graphify.mjs';
 
 // Heavy dependencies live outside the plugin, in <dataDir>/runtime, and are
 // installed one by one: a project only gets the driver of the database it uses.
@@ -101,7 +102,7 @@ export function installRuntime(dataDir, names = RUNTIME_PACKAGES, { quiet = fals
   return { installed: missing };
 }
 
-// Required: Node, git and the superpowers plugin. The runtime packages are never
+// Required: Node, git, Graphify and the superpowers plugin. The runtime packages are never
 // required up front: each is installed when a project's database (or a UI check)
 // first needs it. `install` is the list of package names to install now.
 export function doctor(dataDir, { install = [], pluginsFile } = {}) {
@@ -110,10 +111,12 @@ export function doctor(dataDir, { install = [], pluginsFile } = {}) {
   // Claude Code keeps its config in CLAUDE_CONFIG_DIR when that is set, else in ~/.claude.
   const file = pluginsFile ?? join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'plugins', 'installed_plugins.json');
   const major = Number(process.versions.node.split('.')[0]);
+  const gcmd = graphifyCommand();
   const checks = [
     { name: 'node', required: true, ok: major >= 20, detail: process.versions.node },
     { name: 'git', required: true, ok: Boolean(has('git')), detail: has('git') ?? 'not found' },
     { name: 'superpowers', required: true, ok: superpowersInstalled(file), detail: 'Claude Code plugin' },
+    { name: 'graphify', required: true, ok: Boolean(gcmd), detail: gcmd ?? `not found - install it with: ${GRAPHIFY_HINT}` },
     ...RUNTIME_PACKAGES.map((p) => {
       const ok = hasPackage(dataDir, p);
       return { name: `runtime:${p}`, required: false, ok, detail: ok ? runtimeDir(dataDir) : 'not installed (installed when a project needs it)' };
