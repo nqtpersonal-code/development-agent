@@ -27,7 +27,7 @@ files the owner gave in `WORK/clarify/mockups/`; in `update` also `WORK/clarify/
 
 1. Read the ticket as its author would mean it. Where two readings are fair, that is a question, not a choice of yours.
 2. **Light look at the system** (≤ 12 tool calls): find the screens, commands or jobs the ticket talks about and how each works today, enough to tell **new** flows from **changed** ones. `node "PLUGIN/scripts/nqt.mjs" search …`, then open the few files that matter, around the hit. Link what you saw (`file:line`); what you did not check is marked `[GUESS]`. Nothing found is worth saying too. A new project without code: say so and go on.
-3. **Questions**: only what the owner must decide and what changes the result. A fact you can look up is not a question. At most 6, most important first, in the Owner questions format, recommended option first.
+3. **Questions**: only what the owner must decide and what changes the result. A fact you can look up is not a question, and neither is a detail with an obvious default: write the default as a point marked `[GUESS]`, so the owner sees it and can correct it. There is no limit on the number: list **every** question that passes this test, never drop one to keep the list short. Most important first, in the Owner questions format, recommended option first; say which depend on another's answer.
 
 ## Produce `WORK/clarify/clarify.md`
 

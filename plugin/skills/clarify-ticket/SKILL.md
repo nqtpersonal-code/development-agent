@@ -35,9 +35,9 @@ Append what they say to `WORK/clarify/notes.md`: `- <date> · <their words, verb
 
 1. Dispatch `nqt:clarifier` with `MODE=draft` (or `update` when a guide exists).
 2. Show the guide in short, in this order: how you understand the ticket · the expected output · out of scope · flows to add · flows to change (today → wanted) · mockups proposed. Link `WORK/clarify/clarify.md`.
-3. Ask its questions: `N ask "WORK" --from "WORK/clarify/clarify.md" --q Q1,Q2 --step clarify` (ids `clarify-Q1`, …), then the question tool, up to 4 at a time, recommended option first; record with `N answer "WORK" --q clarify-Q1 --a "…" --by owner` (non-ASCII or several lines: a UTF-8 file with only the words, `--q <id> --file <f>`). They land in the brief's Owner answers, so the main flow does not ask them again. "I don't know" is an answer: record it, and it becomes an open point. Never use `state --wait` here.
+3. Ask its questions: `N ask "WORK" --from "WORK/clarify/clarify.md" --q Q1,Q2 --step clarify` (ids `clarify-Q1`, …), then the question tool, up to 4 at a time, recommended option first, batch after batch until **all** are asked (more than 4: say how many there are first; the owner may stop at any point, and what is left becomes open points); record with `N answer "WORK" --q clarify-Q1 --a "…" --by owner` (non-ASCII or several lines: a UTF-8 file with only the words, `--q <id> --file <f>`). They land in the brief's Owner answers, so the main flow does not ask them again. "I don't know" is an answer: record it, and it becomes an open point. Never use `state --wait` here.
 4. Anything else they say about the ticket → `notes.md`, verbatim.
-5. Answers, corrections or notes came in → `nqt:clarifier` `MODE=update`, then back to 2 with only what changed. Usually one to three rounds: stop when no question is open and they have nothing to correct.
+5. Answers, corrections or notes came in → `nqt:clarifier` `MODE=update`, then back to 2 with only what changed. Stop when no question is open and they have nothing to correct, however many rounds it takes.
 
 ## 3. Mockups
 
