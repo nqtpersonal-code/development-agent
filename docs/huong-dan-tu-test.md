@@ -17,7 +17,7 @@ Làm xong vòng nào thì sửa lỗi của vòng đó rồi mới sang vòng sa
 
 ## A. Chuẩn bị (khoảng 10 phút, làm một lần)
 
-**1. Cập nhật plugin.** Máy đang cài bản 0.15.2. Marketplace `nqt-local` trỏ thẳng vào
+**1. Cập nhật plugin.** Marketplace `nqt-local` trỏ thẳng vào
 `C:\Users\nqtpe\nqt-plugin`, nên thư mục này phải đang ở nhánh `main` bản mới nhất.
 
 ```powershell
@@ -27,13 +27,17 @@ claude plugin update nqt@nqt-local --scope user
 claude plugin list
 ```
 
-Dòng `nqt@nqt-local` có `Scope: user` phải là **0.20.1 trở lên**. Còn một bản 0.15.2 cài
-ở scope `project` cho thư mục `C:\Users\nqtpe`. Bản đó không ảnh hưởng thư mục test ở
-bước 3, nhưng nên gỡ để khỏi nhầm:
+Dòng `nqt@nqt-local` có `Scope: user` phải là **0.20.1 trở lên** và `enabled`.
+
+Nếu danh sách còn một bản cũ 0.15.2 ở `Scope: project` (cài cho thư mục `C:\Users\nqtpe`) thì gỡ
+cho khỏi nhầm. Phải chạy **cả hai lệnh**: ở thư mục này hai scope dùng chung một file cấu hình,
+nên lệnh gỡ tắt luôn bản `user`, và lệnh sau bật nó lại.
 
 ```powershell
 cd C:\Users\nqtpe
 claude plugin uninstall nqt@nqt-local --scope project
+claude plugin enable nqt@nqt-local --scope user
+claude plugin list
 ```
 
 **2. Chọn ticket cho vòng 1.** Ticket thật, nhỏ, và:
@@ -42,7 +46,22 @@ claude plugin uninstall nqt@nqt-local --scope project
 
 Tốt nhất là ticket **đã làm xong trước đây**: khi đó có bản sửa thật để so.
 
-**3. Tạo bản sao project để test**, ngoài thư mục đang làm việc, và chặn push:
+**3. Tạo bản sao project để test**, ngoài thư mục đang làm việc. Chọn một trong hai cách.
+
+*Ticket đã làm xong:* tạo repo mới chỉ có lịch sử tới trước lúc sửa. Đừng clone rồi checkout về
+commit cũ: bản sửa thật vẫn nằm trong `origin/main`, và plugin tạo nhánh làm việc từ đó.
+
+```powershell
+git init -b main C:\nqt-test\ticket-1
+cd C:\nqt-test\ticket-1
+git fetch --no-tags <đường-dẫn-hoặc-URL-repo-gốc> <commit-cha>
+git merge --ff-only FETCH_HEAD
+```
+
+`<commit-cha>` là commit ngay trước bản sửa, ghi đủ 40 ký tự. Repo này không có remote nên không
+push đi đâu được; plugin sẽ hỏi tên project.
+
+*Ticket chưa làm:* clone bình thường và chặn push.
 
 ```powershell
 git clone <đường-dẫn-hoặc-URL-repo> C:\nqt-test\ticket-1
@@ -50,7 +69,6 @@ cd C:\nqt-test\ticket-1
 git remote set-url --push origin KHONG-PUSH
 ```
 
-Ticket đã làm xong rồi thì lùi về trước lúc sửa: `git checkout -b truoc-khi-sua <commit-cha>`.
 Project dùng file `.env` không nằm trong git thì chép sang, và chắc chắn nó trỏ vào **DB local**.
 
 **4. Chuẩn bị nội dung ticket.** Máy này chưa cài `gh` và `glab`, nên lưu ticket ra
@@ -59,12 +77,25 @@ thì cài `gh` hoặc `glab` và đăng nhập trước.
 
 **5. Bật DB local** của project, nếu có.
 
+**6. Dùng thư mục dữ liệu riêng cho mỗi lần chạy.** Plugin lưu tiến độ theo tên project và số
+ticket trong `~/.nqt`, không theo thư mục repo. Chạy lại cùng ticket mà không đổi chỗ lưu thì nó
+làm tiếp lần trước, không làm từ đầu. Vì vậy trước khi mở `claude`, luôn đặt:
+
+```powershell
+$env:NQT_DATA_DIR = "C:\nqt-test\data-1"
+```
+
+- Biến này chỉ có tác dụng trong cửa sổ terminal đó. Mở cửa sổ khác để làm tiếp **cùng lần chạy**
+  thì đặt lại đúng giá trị cũ; bắt đầu **lần chạy mới** thì dùng tên mới.
+- Thư mục mới dùng cấu hình mặc định. Bạn có chỉnh `~/.nqt/config.md` thì chép file đó sang.
+
 ---
 
 ## B. Vòng 1: Claude tự test ở chế độ tự động
 
 ```powershell
 cd C:\nqt-test\ticket-1
+$env:NQT_DATA_DIR = "C:\nqt-test\data-1"
 claude --model sonnet
 ```
 
@@ -76,7 +107,9 @@ chấm kết quả. Không sửa plugin, không push, không merge, không mở 
 
 Ticket: <số ticket>. Nội dung ở file C:\nqt-test\ticket-1.md
 Kết quả đúng mà tôi mong đợi: <2-3 câu>
-Bản sửa thật để so (nếu có): <commit, hoặc "không có">
+Bản sửa thật để so (nếu có): <đường dẫn repo gốc và commit, hoặc "không có">
+Hai dòng trên chỉ để chấm ở phần 2: không mở bản sửa thật trước đó, không ghi chúng vào
+ticket hay file nào mà runner đọc.
 
 PHẦN 1 - CHẠY
 1. Gọi skill: /nqt:task-assistant <số ticket> max $8
@@ -122,8 +155,11 @@ Tóm tắt cho tôi trong 15 dòng rồi mới hỏi "đạt chưa".
 - Đạt → nó chạy unit test và lint. Xem nó có sửa đúng lỗi do ticket gây ra không.
 - Chưa đạt → dán nhận xét, để thử luôn vòng làm lại.
 
-**Nếu có sự cố:** muốn dừng, gõ "dừng ticket này lại". Phiên bị tắt thì mở lại đúng thư mục
-và gọi `/nqt:task-assistant <số ticket>`.
+**Nếu có sự cố:** muốn dừng, gõ "dừng ticket này lại". Phiên bị tắt thì mở lại đúng thư mục,
+đặt lại đúng `NQT_DATA_DIR` và gọi `/nqt:task-assistant <số ticket>`.
+
+**Về `max $8`:** giới hạn chỉ được kiểm tra sau khi mỗi session kết thúc, nên chi phí thật có thể
+vượt thêm phần của session cuối.
 
 ### Coi là qua vòng 1 khi
 - Mục 1, 2, 4, 7 đều ĐẠT, và runner chạy tới hết mà không cần bạn can thiệp.
@@ -138,7 +174,8 @@ không, viết test tái hiện, rồi sửa trên nhánh mới. Chưa merge, ch
 
 ## C. Vòng 2: tương tác
 
-Một ticket khác, bản sao khác (`C:\nqt-test\ticket-2`), có màn hình càng tốt. Mở
+Một ticket khác, bản sao khác (`C:\nqt-test\ticket-2`), có màn hình càng tốt. Đặt
+`NQT_DATA_DIR` là `C:\nqt-test\data-2`, mở
 `claude --model sonnet`, gõ `/nqt:task-assistant <số ticket>`, chọn **Tương tác** và
 **Chạy thật**. Tự trả lời như làm thật, và để ý:
 
@@ -146,11 +183,13 @@ Một ticket khác, bản sao khác (`C:\nqt-test\ticket-2`), có màn hình cà
 - Gõ `/clear` giữa chừng một lần rồi gọi lại: nó phải chạy tiếp đúng chỗ, không hỏi lại.
 - Lần đầu nói "chưa đạt" với một nhận xét nhỏ: nó phải sửa đúng chỗ đó, không làm lại từ đầu.
 
-Xong thì chạy `/nqt:retro <số ticket>` trong phiên mới để nó tự rút kinh nghiệm.
+Xong thì chạy `/nqt:retro <số ticket>` trong phiên mới (cùng `NQT_DATA_DIR`) để nó tự rút
+kinh nghiệm.
 
 ## D. Vòng 3: clarify
 
-Chọn một ticket phức tạp, gọi `/nqt:clarify-ticket <số ticket>`. Đánh giá:
+Chọn một ticket phức tạp, đặt `NQT_DATA_DIR` là `C:\nqt-test\data-3` (giữ nguyên cho cả bước chạy
+tiếp), gọi `/nqt:clarify-ticket <số ticket>`. Đánh giá:
 
 - Nó có phát hiện điều bạn chưa nghĩ tới không. Đây là lý do luồng này tồn tại.
 - Note `clarify/execution.md` có đúng thứ bạn đã thống nhất và dùng được không.
@@ -163,7 +202,8 @@ Chọn một ticket phức tạp, gọi `/nqt:clarify-ticket <số ticket>`. Đ�
 ### E1. Đang biết gì
 
 Số đo từ các lần chạy **bản 0.15** trên project mẫu nhỏ. Bản mới thêm bước và dùng Opus
-cho 4 agent, nên phải đo lại; đây chỉ là mốc để biết nhìn vào đâu.
+cho 4 agent, nên phải đo lại; đây chỉ là mốc để biết nhìn vào đâu. Repo không lưu báo cáo gốc của các số
+này, nên đừng dùng chúng để kết luận bản mới rẻ hơn hay đắt hơn.
 
 | Quan sát | Số liệu |
 |---|---|
@@ -190,7 +230,7 @@ Cột "lợi" là phỏng đoán từ số liệu trên, chỉ phép đo mới q
 | 4 | `code-tracer` về Sonnet | Agent tốn nhất, đang chạy Opus | **Cao**: bỏ sót chỗ ảnh hưởng. Chỉ đổi nếu đo thấy không sót thêm |
 | 5 | Bỏ bớt review trùng với ticket nhỏ: giữ `reviewer`, bỏ review của superpowers | Hai lượt review cùng một diff | Trung bình |
 | 6 | Vòng converge sau chỉ chạy lại test trượt và test liên quan, vòng cuối chạy đủ | Đỡ chạy lại cả bộ mỗi vòng | Trung bình: có thể bắt lỗi hồi quy muộn hơn |
-| 7 | Rút gọn brief của agent (mỗi cái 13 đến 18 KB) | Mỗi agent trả khoản này ở mọi lượt | Trung bình: mất quy tắc đang có tác dụng |
+| 7 | Rút gọn brief của agent (từ 4 đến 19 KB tùy agent) | Mỗi agent trả khoản này ở mọi lượt | Trung bình: mất quy tắc đang có tác dụng |
 
 **Không nên cắt:** `qa-log` đầy đủ, khóa test, bước kiểm bằng script (gần như không tốn
 token), và Opus cho `reviewer`.
@@ -200,7 +240,8 @@ token), và Opus cho `reviewer`.
 1. **Dùng một bộ cố định 3 ticket:** một nhỏ, một có màn hình, một đụng dữ liệu. Giữ bản
    sao repo ở trạng thái trước khi làm để chạy lại được nhiều lần.
 2. **Chạy mốc** bằng bản hiện tại, mỗi ticket 2 lần, cùng chế độ tự động và chỉ review code.
-   Hai lần chạy lệch nhau bao nhiêu thì đó là độ nhiễu.
+   Mỗi lần chạy dùng bản sao repo mới và `NQT_DATA_DIR` mới (ví dụ `data-nho-moc-1`, `data-nho-moc-2`);
+   dùng lại thư mục cũ thì nó chạy tiếp lần trước và số đo sai. Hai lần chạy lệch nhau bao nhiêu thì đó là độ nhiễu.
 3. **Mỗi lần chỉ đổi một thứ**, chạy lại cả bộ.
 4. **Ghi cho từng lần:** USD (autopilot.log), tỉ lệ của lead, số lượt của lead, và điểm chất
    lượng: số mục ĐẠT trong 10 mục của vòng 1, số chỗ ảnh hưởng bị sót, số vòng converge.
@@ -234,4 +275,4 @@ Làm lần lượt từng cách một, không gộp nhiều thay đổi vào m�
 - Ticket nhỏ thì nhận **đường tắt** khi được hỏi.
 - Đừng clarify ticket đơn giản: bước đó tốn gần bằng cả phần phân tích.
 - Chạy tự động thì luôn đặt giới hạn, ví dụ `max $5`. Giới hạn tính cho **từng lần chạy**;
-  chạy tiếp hoặc làm lại sẽ có giới hạn mới.
+  chạy tiếp hoặc làm lại sẽ có giới hạn mới. Nó được kiểm tra sau mỗi session, nên có thể vượt một ít.
