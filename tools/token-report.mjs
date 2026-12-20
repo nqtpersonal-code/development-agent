@@ -5,14 +5,17 @@
 // versions can be compared on the same ticket.
 //
 //   node tools/token-report.mjs <session.jsonl> [<session.jsonl> ...] [--json out.json]
+//   node tools/token-report.mjs --log <WORK>/autopilot.log [<session.jsonl> ...]   every session of the automatic runs
 //
 // Several files = one ticket continued after /clear, in order.
-// "Units" weigh each token kind by its price relative to plain input:
+// "Units" weigh each token kind by its price relative to plain input of the SAME model; models
+// differ in price, so compare units within one model and take money from the cost in autopilot.log:
 // input 1, cache write 5m 1.25, cache write 1h 2, cache read 0.1, output 5.
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
+import { STEPS } from '../plugin/scripts/lib/state.mjs';
 
-const STEPS = ['setup', 'analysis', 'screens', 'risk', 'brief', 'test-design', 'free-qa', 'architect', 'design', 'plan', 'plan-check', 'implement', 'review', 'qa', 'report', 'done'];
 const W = { input: 1, write5m: 1.25, write1h: 2, read: 0.1, output: 5 };
 
 const zero = () => ({ input: 0, write5m: 0, write1h: 0, read: 0, output: 0, calls: 0 });
@@ -50,9 +53,20 @@ function marker(c) {
   return done.length ? done.join('+') : null;
 }
 
+// Session files of the automatic runs a log describes, in order; `missing`: ids without a transcript.
+export function sessionFiles(log, claudeDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')) {
+  const ids = [...readFileSync(log, 'utf8').matchAll(/session \d+ begins: ([0-9a-f-]{36})/g)].map((m) => m[1]);
+  const root = join(claudeDir, 'projects');
+  const dirs = existsSync(root) ? readdirSync(root) : [];
+  const found = ids.map((id) => [id, dirs.map((d) => join(root, d, `${id}.jsonl`)).find((f) => existsSync(f))]);
+  return { files: found.filter(([, f]) => f).map(([, f]) => f), missing: found.filter(([, f]) => !f).map(([id]) => id) };
+}
+
 export function report(files) {
   const byStep = {};
   const byAgent = {};
+  const byModel = {};
+  const model = (m) => (byModel[m ?? 'unknown'] ??= zero());
   const lead = zero();
   const toolStep = new Map();
   const cell = (s) => (byStep[s] ??= { lead: zero(), agents: zero() });
@@ -61,7 +75,9 @@ export function report(files) {
   const events = [];
   for (const f of files) {
     const entries = lines(f);
-    const counted = new Set(usageOf(entries).map((x) => x.e));
+    const used = usageOf(entries);
+    for (const u of used) add(model(u.model), u.usage);
+    const counted = new Set(used.map((x) => x.e));
     for (const e of entries) {
       const ev = { usage: counted.has(e) ? e.message.usage : null, tools: [], marks: null };
       for (const c of Array.isArray(e.message?.content) ? e.message.content : []) {
@@ -89,10 +105,10 @@ export function report(files) {
       const s = toolStep.get(meta.toolUseId) ?? 'unknown';
       const a = (byAgent[type] ??= { ...zero(), runs: 0 });
       a.runs++;
-      for (const { usage } of usageOf(lines(join(sub, name)))) { add(a, usage); add(cell(s).agents, usage); }
+      for (const { usage, model: m } of usageOf(lines(join(sub, name)))) { add(model(m), usage); add(a, usage); add(cell(s).agents, usage); }
     }
   }
-  return { lead, byStep, byAgent };
+  return { lead, byStep, byAgent, byModel };
 }
 
 const k = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : n >= 1e3 ? `${(n / 1e3).toFixed(0)}k` : String(Math.round(n)));
@@ -111,12 +127,22 @@ function print(r) {
   for (const [type, a] of Object.entries(r.byAgent).sort((x, y) => units(y[1]) - units(x[1]))) {
     console.log(`${type.padEnd(24)} ${String(a.runs).padStart(5)} ${k(units(a)).padStart(8)} ${k(a.output).padStart(7)}`);
   }
+  console.log('\nmodel                      calls    units  output  cache read');
+  for (const [m, a] of Object.entries(r.byModel).sort((x, y) => units(y[1]) - units(x[1]))) {
+    console.log(`${m.padEnd(26)} ${String(a.calls).padStart(5)} ${k(units(a)).padStart(8)} ${k(a.output).padStart(7)} ${k(a.read).padStart(11)}`);
+  }
 }
 
 if (process.argv[1] && import.meta.url.endsWith(basename(process.argv[1]))) {
   const args = process.argv.slice(2);
   const ji = args.indexOf('--json');
   const out = ji >= 0 ? args.splice(ji, 2)[1] : null;
+  const li = args.indexOf('--log');
+  if (li >= 0) {
+    const { files, missing } = sessionFiles(args.splice(li, 2)[1]);
+    args.unshift(...files);
+    console.log(`${files.length} session(s) from the log${missing.length ? `; no transcript for ${missing.join(', ')}` : ''}`);
+  }
   if (!args.length) { console.error('usage: node tools/token-report.mjs <session.jsonl>... [--json out.json]'); process.exit(2); }
   const r = report(args);
   print(r);

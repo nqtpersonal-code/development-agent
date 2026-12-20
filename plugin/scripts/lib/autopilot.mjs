@@ -103,6 +103,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
   let before = readState(work);
   for (let i = 1; i <= maxSessions; i++) {
     const id = randomUUID();
+    log(`session ${i} begins: ${id}`); // names its transcript, for tools/token-report.mjs --log
     onSessionId(id); // before it starts: a runner killed at any moment leaves its trace
     const r = await runSession({
       command: claudeCommand({ claude, model, id, addDirs: [dataDir ?? join(work, '..', '..', '..')] }),
