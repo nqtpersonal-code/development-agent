@@ -521,3 +521,10 @@ Owner yêu cầu để tiết kiệm chi phí.
   `start` báo, `autopilot` từ chối chạy thêm, `autopilot --stop` dừng cả hai.
 - Session quá 2 giờ, hoặc runner bị ngắt, thì cả cây tiến trình bị dừng.
 - Số vòng converge và checklist đếm trong `state.json` (`--next-round`).
+
+## 14. Bổ sung 2026-12-20: note hướng dẫn thực thi
+
+- Cuối buổi clarify, owner và AI thống nhất **chiến lược thực thi** và ghi vào
+  `clarify/execution.md`. Note tự do, không khung, không mục bắt buộc, script không
+  kiểm hình thức. Chỉ là lời khuyên: luồng chính đọc, nói sẽ làm thế nào, và được
+  phép làm khác nếu có lý do. Owner: epic, chia nhỏ, thứ tự chỉ là ví dụ.

@@ -102,6 +102,11 @@ export function unweighedPoints(work, baText) {
   return g.points.filter((id) => !weighed.has(id));
 }
 
+// The note on how to carry the ticket out: free text, only ever pointed to, never checked.
+export function executionNote(work) {
+  return existsSync(join(work, 'clarify', 'execution.md')) ? 'execution note: clarify/execution.md (advice agreed with the owner on how to carry this out, not a requirement)' : null;
+}
+
 // The line `start` prints; null when there is no guide.
 export function guideLine(work) {
   const g = readGuide(work);

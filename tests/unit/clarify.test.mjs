@@ -236,3 +236,24 @@ test('start prints the offer, and the skill tells the lead what to do with it', 
   assert.doesNotMatch(start('--auto'), /clarify: none yet/);
   assert.match(readFileSync(join(plugin, 'skills', 'task-assistant', 'SKILL.md'), 'utf8'), /`clarify: none yet`/);
 });
+
+// --- the execution note ---
+test('the execution note is free text: start points to it, and nothing checks its form', () => {
+  const data = tmp(), w = join(data, 'work', 'sample', '1');
+  put(join(w, 'ticket.md'), '# t');
+  put(join(w, 'clarify', 'clarify.md'), guide({ mockups: 'none' }));
+  const env = { ...process.env, NQT_DATA_DIR: data, NQT_GRAPHIFY_CMD: `"${process.execPath}"` };
+  const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', env, cwd: data });
+  assert.doesNotMatch(run('clarify', w).stdout, /execution note/);
+  put(join(w, 'clarify', 'execution.md'), 'Làm phần nhập trước, xem dữ liệu thật rồi mới tính tiếp.\n');
+  const c = run('clarify', w, '--agree');
+  assert.equal(c.status, 0, c.stdout + c.stderr);
+  assert.match(c.stdout, /^execution note: clarify\/execution\.md \(advice/m);
+  assert.equal(readFileSync(join(w, 'clarify', 'execution.md'), 'utf8'), 'Làm phần nhập trước, xem dữ liệu thật rồi mới tính tiếp.\n');
+  const s = run('start', '--ticket', '1', '--project', 'sample', '--root', data);
+  if (!/MISSING/.test(s.stdout)) assert.match(s.stdout, /^execution note:/m);
+  const t = (p) => readFileSync(join(plugin, p), 'utf8');
+  assert.match(t('skills/clarify-ticket/SKILL.md'), /execution\.md/);
+  assert.match(t('skills/task-assistant/SKILL.md'), /`execution note:`/);
+  assert.match(t('skills/task-assistant/references/superpowers-bridge.md'), /execution\.md/);
+});

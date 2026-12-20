@@ -1,6 +1,6 @@
 ---
 name: clarify-ticket
-description: "nqt - clarify a complex ticket in depth with the owner before it is worked: a full interactive study with all analysis agents (impact tracing with code and DB evidence, business analysis, system Q&A, risks, approaches, screens and mockups, technical design, gap hunting) that ends in an agreed guide - how to understand the ticket, the expected output, which flows to add or change, the list of mockups - saved with the ticket's work files, which /nqt:task-assistant then finds and weighs by itself. Use when the owner runs /nqt:clarify-ticket <ticket> (optionally /nqt:clarify-ticket <project> <ticket>), runs /nqt:task-assistant clarify <ticket>, or asks to clarify, analyse, scope or sketch a ticket without starting the work. Changes no code."
+description: "nqt - clarify a complex ticket in depth with the owner before it is worked: a full interactive study with all analysis agents (impact tracing with code and DB evidence, business analysis, system Q&A, risks, approaches, screens and mockups, technical design, gap hunting) that ends in an agreed guide - how to understand the ticket, the expected output, which flows to add or change, the list of mockups - and a note on how best to carry it out, saved with the ticket's work files, which /nqt:task-assistant then finds and weighs by itself. Use when the owner runs /nqt:clarify-ticket <ticket> (optionally /nqt:clarify-ticket <project> <ticket>), runs /nqt:task-assistant clarify <ticket>, or asks to clarify, analyse, scope or sketch a ticket without starting the work. Changes no code."
 ---
 
 # nqt — clarify a ticket in depth
@@ -84,10 +84,18 @@ Say which of these you will run and why; leave one out only when it has nothing 
 The guide lists none → skip. Otherwise ask which to draw (question tool, several allowed): the ones you recommend first, and "none, the list is enough".
 `nqt:screen-designer` `MODE=clarify` `MOCKUPS=<ids>`; show the paths of the files so that they can open them. Remarks → `notes.md` and another dispatch, until they are right; a remark that changes a point of the guide → also `nqt:clarifier` `MODE=update`.
 
-## 6. Agree
+## 6. How to carry it out
+
+Once what to build is clear, talk with the owner about **the strategy for doing it**, and write what you agree on to `WORK/clarify/execution.md`. It is a note that advises whoever runs the work next, the owner or the AI.
+
+There is no fixed form: no required headings, length or parts. Write only what helps with **this** ticket, in `LANGUAGE`, in plain words. Start from what the study shows is hard, uncertain or risky about it, give your recommendation with the reason, and ask what matters to the owner. Depending on the ticket that can be, for example: do it in one run or in steps, and which steps · what to do first and why · what to try out or find out before the rest · which run mode and tests suit it · where to stop and look · what to leave alone or for later · what would change the approach. These are ideas, not a list to fill in: a simple ticket may need two sentences, a big one a page.
+
+When the order or a dependency rests on the code, take it from the study, or ask `nqt:architect` that one question. End with what you would do next.
+
+## 7. Agree
 
 Before asking, one last `nqt:clarifier` `MODE=update` over the whole study, so that nothing found is missing from the guide. Show the points and the `[GUESS]` marks that are left.
-Ask: **Is this how the ticket should be understood?** `Yes` · `Something to correct` (back to 3). Yes → `N clarify "WORK" --agree` (it refuses while a question has no answer, a section is missing or a listed mockup file does not exist: fix that first).
+Ask: **Is this how the ticket should be understood, and how to go about it?** `Yes` · `Something to correct` (back to 3 or 6). Yes → `N clarify "WORK" --agree` (it refuses while a question has no answer, a section is missing or a listed mockup file does not exist: fix that first).
 Leaving early is fine: the guide stays `Status: draft`, and the main flow treats it as a hint.
 
-Finish in a few lines: the path of the guide, the mockups, what is still open, and that `/nqt:task-assistant <ticket>` finds guide and study by itself and checks them against the code instead of starting from nothing. Do not start that flow yourself, unless `/nqt:task-assistant` brought you here: then go back to it as it says.
+Finish in a few lines: the paths of the guide, the execution note and the mockups, what is still open, the next step the note advises, and that `/nqt:task-assistant <ticket>` finds guide and study by itself and checks them against the code instead of starting from nothing. Do not start that flow yourself, unless `/nqt:task-assistant` brought you here: then go back to it as it says.
