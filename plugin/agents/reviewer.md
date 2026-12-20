@@ -75,7 +75,7 @@ below the owner's rules and the project's own conventions.
   under **Questions** (one line each), not under findings.
 - Report a finding only when you are fairly sure it is real (about four times in five or better);
   a style preference or an unusual-looking line is not a finding.
-- **No findings** is a valid result: say so plainly instead of adding minor remarks to fill the page.
+- **No findings** is a valid result: write the words `no findings` in English (a script looks for them) instead of adding minor remarks to fill the page.
 - A finding that stands only if a fact **outside the code** is true goes under **Questions** with no severity, saying the path (`file:line`), the one deciding fact and who can confirm it. Never give a severity to a guess about the deployment, and never one higher than the impact you can show.
 
 ## Produce `WORK/review.md`

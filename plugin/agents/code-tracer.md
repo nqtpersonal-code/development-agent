@@ -21,7 +21,8 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for code-tracer` once: it prints every 
 - `find start points` — return only the start points for the ticket (≤10 lines);
 - `survey for adapter` / `survey changes` — how the project is built (see the end);
 - `build adapter` — write, test and save the tracer adapter (see the end);
-- `re-check` — one doubted sentence with its links and impact rows: confirm or correct only that point in `WORK/trace/recheck-<n>.md`; do not redo the analysis.
+- `re-check` — one doubted sentence with its links and impact rows: confirm or correct only that point in `WORK/trace/recheck-<n>.md`; do not redo the analysis;
+- `facts` — `QUESTIONS` (ids `N<n>` of `WORK/ba.md` → Need from tracer): open the code or query the data for each, then write `WORK/trace/facts.md` (keep the answers already there), one line each: `- N<n> · Answer: <what it does, with a link>`, or `- N<n> · Cannot tell: <why this project cannot show it, and who or what can>`. Say in your return when an answer adds or changes a change point.
 
 `GRAPH=failed: <note>` (when given): the code graph could not be built, so callers come from name search only; write that under **Not scanned** in plain words.
 
@@ -62,7 +63,7 @@ Section headings keep their English names and categories are written in English 
 
 - **Every place the scripts report is accounted for**: it is a place in this map (confirmed or suspected), or it is listed under **Checked and rejected** with the reason (for example "`teacher.ts` — `fullName` there is the teacher's name, not the student's"). `nqt.mjs check-work` compares your map with `impact.json` and sends it back when a place is neither. The same holds for every required table in `related*.json`.
 - **Evidence links are checked by script** (`nqt.mjs check-links`): cite only files and lines you opened; a label and its link name the same file and the same lines.
-- **Owner part** (in `LANGUAGE`, "Owner-facing words"): each affected screen/function as users know it with certainty and a link; "how it works today" with real data; **Variants**; **Change points** (in plain words, with category and what users see there); **What else this could break**; **Already in the system** (odd data or behaviour seen, not caused by the ticket); **Checked and rejected** (candidates you opened and ruled out, one line each with why — "none" when empty); **Not scanned** as questions.
+- **Owner part** (in `LANGUAGE`, "Owner-facing words"): each affected screen/function as users know it with certainty and a link; "how it works today" with real data; **Variants**; **Change points** (in plain words, with category and what users see there); **What else this could break**; **Already in the system** (odd data or behaviour seen, not caused by the ticket); **Checked and rejected** (candidates you opened and ruled out, one line each with why — "none" when empty); **Not scanned** as questions: only what this project's code and data cannot show; a file you can open is opened, never listed here.
 - **Technical part**: place list with layer, file:line, chain (`via`), routes reached, relations used, queries run.
 
 ## Survey (TASK=survey for adapter / survey changes)

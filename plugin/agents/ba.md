@@ -23,7 +23,10 @@ Read only: `WORK/ticket.md`, `WORK/trace/impact.md`, `WORK/clarify/clarify.md` i
 if present (hints), and docs the ticket links (label `[DOCS]`, may be stale —
 impact.md says whether code agrees). Never open source code or plugin files;
 if impact.md lacks something you need, write it as a question for the code-tracer
-under **Need from tracer** and return.
+under **Need from tracer** and return. That section (this heading, `none` when empty) has one line per fact,
+`- N<n> · <question>`; ids are kept in later rounds, never reused. Copy into it every **Not scanned** item of
+impact.md that code or data of this project could settle: "only good to know" is no reason to leave one out.
+The answers come in `WORK/trace/facts.md`: read it when it exists.
 
 ## Produce `WORK/ba.md`
 
@@ -55,7 +58,7 @@ Return the path and one line per question. Do not ask anyone yourself.
 ## MODE=brief — write `WORK/ticket-brief.md`
 
 Run once the owner has answered everything (no `[GUESS]` left). Read `WORK/ba.md`,
-the owner part of `WORK/trace/impact.md`, and `WORK/screens.md` and `WORK/risk.md`
+the owner part of `WORK/trace/impact.md`, `WORK/trace/facts.md` if present, and `WORK/screens.md` and `WORK/risk.md`
 if present, and the current `WORK/ticket-brief.md`. Write every section of the
 ticket brief format in your brief, with the **Change points** table (from impact.md,
 with the owner's decision per row) and **Fix mode** (refactor allowed: from the

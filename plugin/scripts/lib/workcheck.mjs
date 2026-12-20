@@ -6,6 +6,7 @@ import { lockStatus } from './testlock.mjs';
 import { missingAnswers } from './qalog.mjs';
 import { finalCheckProblems } from './finalchecks.mjs';
 import { unweighedPoints } from './clarify.mjs';
+import { factStatus } from './facts.mjs';
 
 // Definition of done for each step's work files, checked by script so an agent
 // that skipped part of its job is sent back before anyone builds on its output.
@@ -143,6 +144,7 @@ const CHECKS = {
       if (!/fast path/i.test(ba)) p.push('ba.md does not say whether the short path is eligible (Fast path: eligible / not eligible, with why)');
       const open = unweighedPoints(work, ba);
       if (open.length) p.push(`ba.md → "Clarify guide" has no verdict (kept / adjusted / rejected / question, with why) for ${open.join(', ')} of clarify/clarify.md`);
+      for (const f of factStatus(work).open) p.push(`${f.id} of ba.md → "Need from tracer" has no answer in trace/facts.md: ${f.text.slice(0, 160)} — send it to nqt:code-tracer (TASK=facts), not back to the BA`);
     }
   },
   brief(work, p) {
@@ -220,7 +222,8 @@ const CHECKS = {
     if (!heading(report, /spec[\s_-]*to[\s_-]*code/)) p.push("qa-report.md has no \"Spec to code\" table (each TC → where it is implemented → its scenarios' results)");
     if (!heading(report, /test data/)) p.push('qa-report.md has no "Test data" section (created / removed, or "none")');
   },
-  report(work, p) {
+  report(work, p, warnings) {
+    for (const f of factStatus(work).unsettled) warnings.push(`${f.id} could not be settled in the analysis: ${f.text.slice(0, 160)} — final-report.md must name it under what was not checked`);
     for (const id of missingAnswers(work)) p.push(`${id} was asked but has no answer in summary/qa-log.md`);
     lockProblems(work, p);
     const results = read(work, 'summary/test-results.md') ?? '';
@@ -235,7 +238,7 @@ export const CHECKED_STEPS = Object.keys(CHECKS);
 
 // Work files whose evidence links are checked against the project, per step.
 const LINK_FILES = {
-  analysis: ['trace/impact.md', 'ba.md'],
+  analysis: ['trace/impact.md', 'ba.md', 'trace/facts.md'],
   brief: ['ticket-brief.md'],
   review: ['review.md'],
   converge: ['qa-report.md', 'summary/test-results.md'],

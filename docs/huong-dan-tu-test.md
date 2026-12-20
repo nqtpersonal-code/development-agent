@@ -27,7 +27,7 @@ claude plugin update nqt@nqt-local --scope user
 claude plugin list
 ```
 
-Dòng `nqt@nqt-local` có `Scope: user` phải là **0.21.0 trở lên** và `enabled`.
+Dòng `nqt@nqt-local` có `Scope: user` phải là **0.21.1 trở lên** và `enabled`.
 
 **2. Chọn ticket cho vòng 1.** Ticket thật, nhỏ, và:
 - sửa 1 đến 3 chỗ, bạn biết rõ kết quả đúng phải thế nào;
@@ -216,7 +216,7 @@ Cột "lợi" là phỏng đoán từ số liệu trên, chỉ phép đo mới q
 | 1 | **Đã làm ở 0.21.0.** Session tự động chỉ nạp công cụ, skill, agent cần dùng, không nạp MCP | Ngữ cảnh ban đầu từ 38 còn khoảng 20 nghìn token, phần lớn nhờ `--tools`. Phải bỏ MCP cùng lúc: nếu không, công cụ MCP nối vào sau vài giây làm mất cache của cả phiên | Rất thấp, miễn còn đủ công cụ |
 | 2 | Tách `SKILL.md` (31 KB): phần chỉ dùng ở một lúc (3 câu hỏi đầu, runner, vòng "đạt chưa") chuyển thành đoạn đọc khi cần | Giảm ngữ cảnh lead suốt ticket | Thấp: có thể quên đọc đoạn đã tách |
 | 3 | Gộp lệnh của lead: một lệnh làm cả kiểm tra, ghi trạng thái và in bước kế tiếp | Ít lượt hơn | Thấp |
-| 4 | **Đã đổi ở 0.21.0, chưa đo.** `code-tracer`, `product-owner`, `reviewer` về Sonnet; chỉ `architect` còn Opus | Ba agent này chiếm khoảng 35% chi phí khi chạy Opus | **Cao**: có thể bỏ sót chỗ ảnh hưởng hoặc lỗi khi review. Thấy sót thì trả lại Opus bằng `agentModels` trong `config.md` |
+| 4 | **Đã đổi ở 0.21.0.** `code-tracer`, `product-owner`, `reviewer` về Sonnet; chỉ `architect` còn Opus | Ba agent này chiếm khoảng 35% chi phí khi chạy Opus | **Cao**: có thể bỏ sót chỗ ảnh hưởng hoặc lỗi khi review. Thấy sót thì trả lại Opus bằng `agentModels` trong `config.md` |
 | 5 | Bỏ bớt review trùng với ticket nhỏ: giữ `reviewer`, bỏ review của superpowers | Hai lượt review cùng một diff | Trung bình |
 | 6 | Vòng converge sau chỉ chạy lại test trượt và test liên quan, vòng cuối chạy đủ | Đỡ chạy lại cả bộ mỗi vòng | Trung bình: có thể bắt lỗi hồi quy muộn hơn |
 | 7 | Rút gọn brief của agent (từ 4 đến 19 KB tùy agent) | Mỗi agent trả khoản này ở mọi lượt | Trung bình: mất quy tắc đang có tác dụng |

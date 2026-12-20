@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MUST } from './plancheck.mjs';
 import { readLog } from './qalog.mjs';
+import { factStatus } from './facts.mjs';
 
 // May an automatic run take the short path without asking anyone? Only when the analysis says
 // "eligible" in plain words and leaves nothing to decide; anything unclear goes to the product-owner.
@@ -25,6 +26,8 @@ export function fastPathRule(work) {
   if (/^not eligible\b/i.test(verdict)) return no('not eligible');
   if (!/^eligible\b/i.test(verdict)) return no('ba.md does not say clearly whether it is eligible');
   if (/^[\s>|*_`#-]*Q\d+\b/m.test(ba)) return no('ba.md has a question to decide');
+  const facts = factStatus(work).open.map((f) => f.id);
+  if (facts.length) return no(`the code-tracer has not answered ${facts.join(', ')} (ba.md → Need from tracer)`);
   const points = impact.split(/\r?\n/).filter((l) => l.trim().startsWith('|') && MUST.test(l)).length;
   if (points > MAX_POINTS) return no(`${points} must-patch points (at most ${MAX_POINTS})`);
   const open = readLog(work).filter((e) => e.answer === null).map((e) => e.id);
