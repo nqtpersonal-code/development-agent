@@ -342,8 +342,8 @@ kết quả mới nhất, nó là 1 yếu tố bổ sung để giảm khả năn
   → `MISSING graphify` kèm lệnh cài, dừng.
 - **Dựng ở bước Setup** mỗi ticket, và **dựng lại một lần trước Review** (code đã
   bị dev sửa; đây là lúc cần biết ai gọi hàm vừa sửa). Kết quả ở
-  `DATA/work/<project>/_graph/` (ngoài repo; cầu nối hiện có đã chuyển
-  `graphify-out/` ra ngoài và thêm vào `.git/info/exclude`).
+  `DATA/work/<project>/_graph/` (ngoài repo; đặt biến
+  `GRAPHIFY_OUT` nên Graphify ghi thẳng ra đó, không đụng gì tới project).
 - **Không dựng lại khi code y hệt**: đồ thị lưu kèm `HEAD` và dấu của các thay
   đổi chưa commit (`git status --porcelain` + hash nội dung các file đó). Giống
   hệt lần dựng trước → dùng lại; khác → dựng lại. *(Quyết định của Claude.)*
