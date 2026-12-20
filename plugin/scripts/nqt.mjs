@@ -57,6 +57,7 @@ import { runSql } from './lib/sql.mjs';
 import { appCheck, stopApps } from './lib/appcheck.mjs';
 import { parseTicketRef } from './lib/githost.mjs';
 import { ticketAuth } from './lib/ticketauth.mjs';
+import { auditPitfalls } from './lib/pitfalls.mjs';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 
 function projectContext(args) {
@@ -691,6 +692,18 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     setFlag(work, 'architect', r.run);
     if (!r.run) setStep(work, 'architect', 'skipped');
     console.log(`architect: ${verdict} by rule — ${r.why.join('; ')}; logged as ${id}${r.run ? '' : '; step skipped'}`);
+  },
+  // pitfalls-audit [--project <name>] [--root <dir>]: the lines of the project's pitfalls.md worth a
+  // second look (dead link, no link, old, near-duplicate) and whether the file has grown too big.
+  'pitfalls-audit'(args) {
+    const root = resolve(args.root ?? process.cwd());
+    const project = typeof args.project === 'string' ? args.project : resolveProject({ root, dataDir: getDataDir() }).project;
+    if (!project) throw new Error('cannot tell which project this folder belongs to; pass --project <name>');
+    const r = auditPitfalls({ dataDir: getDataDir(), project, root });
+    if (!r.exists) return void console.log(`pitfalls: none yet for ${project}`);
+    console.log(`pitfalls: ${r.entries} entries, ${r.chars} characters${r.tooBig.length ? ` — too big: ${r.tooBig.join(', ')}; propose merging or removing lines` : ''}`);
+    for (const f of r.findings) console.log(`line ${f.n}: ${f.why.join('; ')}\n  ${f.line.slice(0, 200)}`);
+    if (!r.findings.length) console.log('every line has a date and a link that still resolves');
   },
   // fast-path <WORK>: in autopilot, takes the short path when the analysis leaves nothing to decide about it.
   'fast-path'(args) {

@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { criteriaIds, changePointFiles, MUST, FORBID, tcPattern } from './plancheck.mjs';
 import { checkLinks } from './links.mjs';
 import { lockStatus } from './testlock.mjs';
-import { missingAnswers } from './qalog.mjs';
+import { missingAnswers, readLog } from './qalog.mjs';
 import { finalCheckProblems } from './finalchecks.mjs';
 import { briefAgainstProposal, unweighedItems } from './proposal.mjs';
 import { factStatus } from './facts.mjs';
@@ -124,6 +124,19 @@ function resultIn(line, id) {
   return RESULT_WORD.exec(text)?.[0] ?? null;
 }
 
+// The owner's decisions on this ticket: every answered question of an agent's file
+// (proposal-Q1, ba-Q2, architecture-Q1, feedback-1-Q1, …), whoever answered it. Start,
+// approval and free Q&A questions are not decisions about what the code does.
+export function decisionIds(work) {
+  return readLog(work).filter((e) => e.answer !== null && /^[a-z][\w-]*-Q\d+$/i.test(e.id)).map((e) => e.id);
+}
+const cites = (text, id) => new RegExp(`(?<![\\w-])${id.replace(/[-]/g, '\\-')}(?!\\d)`, 'i').test(text);
+// The decisions a file names nowhere: each must be checked by a scenario, or listed under
+// "Decisions without a scenario" with why.
+export function uncoveredDecisions(work, text) {
+  return decisionIds(work).filter((id) => !cites(text, id));
+}
+
 const CHECKS = {
   analysis(work, p) {
     const impact = needFile(work, 'trace/impact.md', p);
@@ -167,6 +180,7 @@ const CHECKS = {
     if (!scenarios) return;
     for (const id of criteriaIds(brief)) if (!tcPattern(id).test(scenarios)) p.push(`${id} has no test scenario`);
     if (/ticket kind[^\n]*\bbug\b/i.test(read(work, 'ba.md') ?? '') && !/\bP\d+\b/.test(scenarios)) p.push('bug ticket without a reproduction scenario P1 (prove the bug before the fix)');
+    for (const id of uncoveredDecisions(work, scenarios)) p.push(`decision ${id} is named in no scenario: cite ${id} in the scenario that checks it, or list it under "Decisions without a scenario" with why`);
   },
   implement(work, p) {
     const notes = needFile(work, 'implementation-notes.md', p);
@@ -226,6 +240,9 @@ const CHECKS = {
   report(work, p, warnings) {
     for (const f of factStatus(work).unsettled) warnings.push(`${f.id} could not be settled in the analysis: ${f.text.slice(0, 160)} — final-report.md must name it under what was not checked`);
     for (const id of missingAnswers(work)) p.push(`${id} was asked but has no answer in summary/qa-log.md`);
+    // Decided after the scenarios were written (a divergence, a feedback round): say how it was checked.
+    const checked = `${read(work, 'test-scenarios.md') ?? ''}\n${read(work, 'qa-report.md') ?? ''}\n${read(work, 'final-report.md') ?? ''}`;
+    for (const id of uncoveredDecisions(work, checked)) warnings.push(`decision ${id} is named in no scenario, in qa-report.md nor in final-report.md: the final report must say how it was checked (or that it was not)`);
     lockProblems(work, p);
     const results = read(work, 'summary/test-results.md') ?? '';
     for (const id of criteriaIds(read(work, 'ticket-brief.md') ?? '')) if (!tcPattern(id).test(results)) p.push(`summary/test-results.md does not mention ${id}`);

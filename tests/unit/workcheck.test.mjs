@@ -7,7 +7,7 @@ import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
 import { findSilenced } from '../../plugin/scripts/lib/silenced.mjs';
 import { newState } from '../../plugin/scripts/lib/state.mjs';
 import { lockTests } from '../../plugin/scripts/lib/testlock.mjs';
-import { logQuestion } from '../../plugin/scripts/lib/qalog.mjs';
+import { logQuestion, logAnswer } from '../../plugin/scripts/lib/qalog.mjs';
 import { planCheck } from '../../plugin/scripts/lib/plancheck.mjs';
 
 const SPEC_TO_CODE = "qa-report.md has no \"Spec to code\" table (each TC → where it is implemented → its scenarios' results)";
@@ -203,4 +203,22 @@ test('check-work test-design: review mode accepts P1 as text without baseline fi
   const state = JSON.stringify({ ...newState('p', '1'), flags: { testMode: 'review' } });
   const d = work({ 'ticket-brief.md': brief, 'ba.md': 'Ticket kind: bug', 'state.json': state, 'test-scenarios.md': 'P1 reproduce by reading code\nTC1 a\nTC2 b' });
   assert.deepEqual(checkWork(d, 'test-design').problems, []);
+});
+
+test('check-work test-design and report: every answered decision is named in a scenario or listed without one', () => {
+  const d = work({ 'ticket-brief.md': '## Acceptance criteria\n- TC1: saves\n', 'test-scenarios.md': '### TC1 saves (Checks: proposal-Q1)\n' });
+  for (const id of ['proposal-Q1', 'proposal-Q10', 'architecture-Q1', 'start-1', 'approval-1']) {
+    logQuestion(d, { id, text: 'x?' });
+    logAnswer(d, { id, answer: 'yes', by: 'owner' });
+  }
+  logQuestion(d, { id: 'ba-Q3', text: 'still open?' });
+  assert.deepEqual(checkWork(d, 'test-design').problems, [
+    'decision proposal-Q10 is named in no scenario: cite proposal-Q10 in the scenario that checks it, or list it under "Decisions without a scenario" with why',
+    'decision architecture-Q1 is named in no scenario: cite architecture-Q1 in the scenario that checks it, or list it under "Decisions without a scenario" with why',
+  ]);
+  writeFileSync(join(d, 'test-scenarios.md'), '### TC1 saves (Checks: proposal-Q1, architecture-Q1)\n## Decisions without a scenario\n- proposal-Q10: only says what is not done\n');
+  assert.deepEqual(checkWork(d, 'test-design').problems, []);
+  logQuestion(d, { id: 'feedback-1-Q1', text: 'round?' });
+  logAnswer(d, { id: 'feedback-1-Q1', answer: 'down', by: 'owner' });
+  assert.ok(checkWork(d, 'report').warnings.some((w) => /decision feedback-1-Q1 is named in no scenario/.test(w)));
 });

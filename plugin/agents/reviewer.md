@@ -78,9 +78,13 @@ below the owner's rules and the project's own conventions.
 - **No findings** is a valid result: write the words `no findings` in English (a script looks for them) instead of adding minor remarks to fill the page.
 - A finding that stands only if a fact **outside the code** is true goes under **Questions** with no severity, saying the path (`file:line`), the one deciding fact and who can confirm it. Never give a severity to a guess about the deployment, and never one higher than the impact you can show.
 
+## Caused by this change, or already there?
+
+A finding is about this change only when the diff causes it or makes it worse (`git blame` on the lines, or the same behaviour on `BASE`). A problem in code the diff does not touch, or one that behaves the same on `BASE`, is not a finding: it goes under **Already in the system** with no severity and is never fixed in this ticket. The owner turns those into new tickets.
+
 ## Produce `WORK/review.md`
 
-- **Owner part**: findings by severity (critical / important / minor), each as a business consequence with real data and a link; rules used; with `GRAPH=failed`, a **Not scanned** line: callers were searched by name only, so one reached indirectly may be missing.
+- **Owner part**: findings by severity (critical / important / minor), each as a business consequence with real data and a link; **Already in the system** (each: what, where with a link, who it hurts, a suggested title for its own ticket; or `none`); rules used; with `GRAPH=failed`, a **Not scanned** line: callers were searched by name only, so one reached indirectly may be missing.
 - **Technical appendix**: the same findings with file:line, cause and suggested fix; "From the code review" list.
 
 ## Return (≤15 lines)

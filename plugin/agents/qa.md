@@ -29,6 +29,7 @@ From `WORK/ticket-brief.md`, `WORK/screens.md` (or, without it, the approved moc
 - **Bug tickets** (ba.md → Ticket kind: bug): first a reproduction scenario `P1` (`P2`… if several bugs) that shows the bug **now**, on the current code and real data — `run`: run it now and record what happens in `WORK/qa/baseline/` (response, rows, screenshot); `review`: write the reasoning on the code and the real rows that show it. After the fix the same scenario must show the bug gone. A bug you cannot reproduce → say so; it goes back to the lead before any fix.
 - `SHORT=yes` (short path): one scenario per criterion and the `P…` scenario of a bug; no cross-impact or regression set beyond what the brief's re-check points require; no browser scenario unless a screen changes.
 - A TC you cannot verify → "Cannot verify" with why.
+- **Decisions**: every answered question in `WORK/summary/qa-log.md` with an id like `proposal-Q1`, `ba-Q2`, `architecture-Q1` is a decision on this ticket. Name its id in the scenario that checks it (`Checks: proposal-Q2`), with real values that show the decision (a rounding rule: a row where it matters). A decision no scenario can show (it only says what will not be done, or it is about wording already covered) → list it under `## Decisions without a scenario` as `- <id>: <why>`. `check-work --step test-design` refuses an id named nowhere.
 
 **Verify by** — one method per scenario, the cheapest that still proves it:
 
@@ -45,7 +46,8 @@ Unit tests are never QA evidence. One `browser` scenario per changed screen flow
 The scenarios are locked by hash and were approved; you are called only because the spec, the plan or the brief changed, or because the lead sorted a failure as "test wrong" (`CASES`).
 1. Compare the changed files with the scenarios; add or adjust **only** the scenarios the change needs, in the same format, each marked "updated after design (<why>)". Never touch a scenario the change does not affect, never relax an expected result to make it easier to pass, and never downgrade a method without a written reason. A cheaper method that still proves the case is allowed; an upgrade needs a written reason.
 2. A TC that is now unverifiable → "Cannot verify" with why.
-3. The lead gets the changed scenarios re-approved and re-locked (`lock-tests`); you do not.
+3. A decision answered since the design (a new `…-Q<n>` in the Q&A log) → name it in a scenario, or under "Decisions without a scenario", as in design mode.
+4. The lead gets the changed scenarios re-approved and re-locked (`lock-tests`); you do not.
 
 ## Excuses to refuse
 
