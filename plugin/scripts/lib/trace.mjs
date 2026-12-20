@@ -1,4 +1,4 @@
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { walkFiles, readText } from './files.mjs';
 import { enclosingFunction } from './routes.mjs';
 import { declares, signatureName } from './signatures.mjs';
@@ -42,8 +42,8 @@ function callSites(abs, fn, beFiles) {
 // Walks from seed lines up through the functions that call them (by name, in
 // files that reference the seed's module, class or interfaces, or in the same
 // file) until a route handler is reached. Calls onCaller for every call site.
-// `graphCallers(symbol) -> [{ file, symbol }]` (file relative to projectRoot) is an extra
-// source: once the name search is complete, callers only the graph knows, and what is
+// `graphCallers(symbol, { file }) -> [{ file, symbol }]` (`file`: where the symbol is defined;
+// all files relative to projectRoot) is an extra source: once the name search is complete, callers only the graph knows, and what is
 // reached through them, are reported with `graph: true`. Name-search results never change.
 export function walkCallers({ seeds, beFiles, routes, maxDepth = MAX_CALLER_DEPTH, onCaller = () => {}, graphCallers, projectRoot }) {
   const reached = new Map();
@@ -112,9 +112,8 @@ function walkGraph({ expanded, sites, reached, routeAt, beFiles, maxDepth, onCal
           next.push({ abs: site.abs, line: site.line, chain: [...node.chain, site.abs] });
         }
       }
-      const owners = ownerNames(text, node.line);
-      for (const symbol of owners.length ? owners.map((o) => `${o}.${fn}`) : [fn]) {
-        for (const c of graphCallers(symbol)) {
+      for (const { symbol, abs } of graphSymbols(node.abs, text, node.line, fn, beFiles)) {
+        for (const c of graphCallers(symbol, { file: relative(projectRoot, abs).replace(/\\/g, '/') })) {
           const f = c?.file ? files.get(pathKey(resolve(projectRoot, String(c.file).replace(/\\/g, '/')))) : null;
           const at = f && locate(f, String(c.symbol ?? ''), fn);
           if (!at || (f.abs === node.abs && at.method === fn)) continue;
@@ -151,20 +150,30 @@ function blockEnd(lines, start) {
   return opened ? lines.length : start;
 }
 
-// The class around `line` plus its base class and interfaces (a call through an injected
-// interface is recorded on the interface method); [] outside any class.
-function ownerNames(text, line) {
+// What to ask the graph for `fn` at `line` of `abs`: its name as defined in this file, with
+// its class when it has one, and the same method on the base class and interfaces (a call
+// through an injected interface is recorded on the interface). A base type counts only when
+// exactly one scanned file declares it; a generic one (IRepo<Patient>) is shared by every
+// entity, so only when it is declared in this very file.
+function graphSymbols(abs, text, line, fn, beFiles) {
   const lines = text.split(/\r?\n/);
   for (let i = Math.min(line, lines.length) - 1; i >= 0; i--) {
     const m = CLASS_LINE.exec(lines[i]);
     if (!m || blockEnd(lines, i + 1) < line) continue;
     let head = lines.slice(i, i + 10).join(' ').split('{')[0].slice(m[0].length);
-    for (let prev = ''; prev !== head;) { prev = head; head = head.replace(/<[^<>]*>|\([^()]*\)/g, ''); }
-    const bases = head.split(/\bwhere\b/)[0].split(/\bextends\b|\bimplements\b|[:,]/).slice(1)
-      .map((p) => p.trim().split('.').pop()).filter((p) => /^\w+$/.test(p));
-    return [...new Set([m[1], ...bases])];
+    // '#' stands for removed type arguments.
+    for (let prev = ''; prev !== head;) { prev = head; head = head.replace(/<[^<>]*>/g, '#').replace(/\([^()]*\)/g, ''); }
+    const out = [{ symbol: `${m[1]}.${fn}`, abs }];
+    for (const part of head.split(/\bwhere\b/)[0].split(/\bextends\b|\bimplements\b|[:,]/).slice(1)) {
+      const base = /^(?:\w+\.)*(\w+)\s*(#?)$/.exec(part.trim());
+      if (!base) continue;
+      const decl = new RegExp(`^\\s*(?:\\w+\\s+)*(?:class|interface)\\s+${base[1]}\\b`, 'm');
+      const at = beFiles.filter((f) => decl.test(f.text));
+      if (at.length === 1 && (!base[2] || at[0].abs === abs)) out.push({ symbol: `${base[1]}.${fn}`, abs: at[0].abs });
+    }
+    return out;
   }
-  return [];
+  return [{ symbol: fn, abs }];
 }
 
 // Where a graph symbol ('Class.method', a bare function, or the file itself for top-level

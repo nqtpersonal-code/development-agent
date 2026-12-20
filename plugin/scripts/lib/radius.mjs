@@ -30,22 +30,28 @@ export function blastRadius({ file, fn, projectRoot, components, adapter = {}, g
   const links = linkCalls([...reached.values()].map((x) => x.route), extractApiCalls(fe, adapter));
   const screensByFile = screenMap(fe);
   const feFiles = [...new Set(links.map((l) => join(l.call.root, l.call.file)))];
+  const screensOf = (list) => [...new Set(list.map((l) => screensByFile.get(join(l.call.root, l.call.file))).filter(Boolean))];
   const graphRoutes = [...reached].filter(([, x]) => x.graph).map(([key]) => key);
+  const sure = screensOf(links.filter((l) => !reached.get(`${l.route.method} ${l.route.path}`)?.graph));
+  const graphScreens = screensOf(links).filter((x) => !sure.includes(x));
   return {
     fn, file,
     callers,
     routes: [...reached.keys()],
     feFiles: feFiles.map((f) => posix(relative(projectRoot, f))),
-    screens: [...new Set(feFiles.map((f) => screensByFile.get(f)).filter(Boolean))],
-    ...(graphRoutes.length ? { graphRoutes } : {}),
+    screens: screensOf(links),
+    ...(graphRoutes.length ? { graphRoutes, graphScreens } : {}),
   };
 }
+
+// How many of the routes and screens rest on the code graph alone; '' when none do.
+export const unconfirmed = (r) => (r.graphRoutes ? `unconfirmed, from the code graph only: ${r.graphRoutes.length} API routes, ${r.graphScreens.length} screens` : '');
 
 export function summarizeRadius(r) {
   const graph = r.callers.filter((c) => c.via?.includes('graph'));
   const at = (c) => `${c.file}:${c.line}${c.enclosing ? ` (${c.enclosing})` : ''}`;
   return [
-    `radius of ${r.fn}() in ${r.file}: ${r.callers.length} call sites, ${r.routes.length} API routes, ${r.screens.length} screens`,
+    `radius of ${r.fn}() in ${r.file}: ${r.callers.length} call sites, ${r.routes.length} API routes, ${r.screens.length} screens${r.graphRoutes ? ` (${unconfirmed(r)})` : ''}`,
     `routes: ${r.routes.join(', ') || 'none'}`,
     `screens: ${r.screens.join(', ') || 'none'}`,
     ...r.callers.filter((c) => !graph.includes(c)).slice(0, 6).map((c) => `  called from ${at(c)}`),

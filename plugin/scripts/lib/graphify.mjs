@@ -136,8 +136,15 @@ function loadGraph(outDir) {
 // class is the source of a relation 'method' edge. source_file is relative to the scan root.
 const bare = (n) => String(n?.label ?? n?.id ?? '').replace(/\(\)$/, '').replace(/^\./, '');
 
-// Reads the graph once and returns a lookup symbol -> [{ file, symbol }] of its callers
-// ('Class.method', or a bare name for every definition of it); null without a usable graph.
+const fileKey = (f) => {
+  const p = String(f ?? '').replace(/\\/g, '/').replace(/^\.\//, '');
+  return process.platform === 'win32' ? p.toLowerCase() : p;
+};
+
+// Reads the graph once and returns a lookup (symbol, { file }) -> [{ file, symbol }] of its
+// callers; null without a usable graph. `symbol` is 'Class.method' or a bare name. With
+// `file` (relative to the scan root) only the definition in that file counts, and a file the
+// graph does not know gives []; without it, every definition of the name does.
 export function graphLookup(outDir) {
   const g = loadGraph(outDir);
   if (!g) return null;
@@ -160,9 +167,15 @@ export function graphLookup(outDir) {
       idsBySymbol.get(name).add(n.id);
     }
   }
-  return (symbol) => {
+  return (symbol, { file } = {}) => {
     const out = new Map();
-    for (const id of idsBySymbol.get(symbol) ?? []) {
+    let ids = [...(idsBySymbol.get(symbol) ?? [])];
+    if (file !== undefined) {
+      ids = ids.filter((id) => fileKey(nodes.get(id).source_file) === fileKey(file));
+      const exact = ids.filter((id) => qualified(nodes.get(id)) === symbol);
+      if (exact.length) ids = exact;
+    }
+    for (const id of ids) {
       for (const n of callsTo.get(id) ?? []) {
         const r = { file: String(n.source_file ?? ''), symbol: qualified(n) };
         out.set(`${r.file}|${r.symbol}`, r);
@@ -173,8 +186,8 @@ export function graphLookup(outDir) {
 }
 
 // Returns symbols that call `symbol`; [] when there is no usable graph.
-export function callersFromGraph(outDir, symbol) {
-  return graphLookup(outDir)?.(symbol) ?? [];
+export function callersFromGraph(outDir, symbol, opts) {
+  return graphLookup(outDir)?.(symbol, opts) ?? [];
 }
 
 // Project files that `file` imports (path relative to the scan root); packages are left out.

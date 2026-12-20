@@ -21,7 +21,7 @@ import { resolve } from 'node:path';
 import { uiCheck, summarizeUi } from './lib/uicheck.mjs';
 import { parseDbUrl, assertLocalDb } from './lib/localhost.mjs';
 import { findSiblings, tableVariants, columnVariants } from './lib/siblings.mjs';
-import { blastRadius, summarizeRadius } from './lib/radius.mjs';
+import { blastRadius, summarizeRadius, unconfirmed } from './lib/radius.mjs';
 import { gitHistory, testCoverage, riskLevel } from './lib/risk.mjs';
 import { detectHost, fetchTicket } from './lib/githost.mjs';
 import { resolveProject, rememberProject } from './lib/project-id.mjs';
@@ -403,7 +403,7 @@ const commands = {
       copies = 1 + findSiblings({ seed: { file: args.file, line: def + 1 }, projectRoot: ctx.root, components: ctx.components, minScore: 0.5 }).siblings.length;
     }
     const r = riskLevel({ copies, routes: radius.routes.length, screens: radius.screens.length, fixCommits: history.commits === null ? null : history.fixCommits, dataChange: Boolean(args['data-change']) });
-    console.log(`risk-level: ${r.level}${r.reasons.length ? ` — ${r.reasons.join('; ')}` : ` — ${copies} copies, ${radius.routes.length} APIs, ${radius.screens.length} screens, ${history.fixCommits ?? 'unknown'} recent bug fixes`}`);
+    console.log(`risk-level: ${r.level}${r.reasons.length ? ` — ${r.reasons.join('; ')}` : ` — ${copies} copies, ${radius.routes.length} APIs, ${radius.screens.length} screens, ${history.fixCommits ?? 'unknown'} recent bug fixes`}${radius.graphRoutes ? ` (${unconfirmed(radius)})` : ''}`);
     return 0;
   },
   rules(args) {

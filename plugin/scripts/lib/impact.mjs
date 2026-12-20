@@ -124,6 +124,7 @@ export function analyzeImpact({ start, schema, projectRoot, components, adapter 
   const seeds = [...places.values()].filter((p) => p.layer !== 'fe' && p.layer !== 'db')
     .flatMap((p) => (p.lines ?? [p.line]).map((line) => ({ abs: join(p.root, p.relFile), line, label: p.file })));
   const relOf = (c) => posix(relative(c.root, c.abs));
+  const graphCalls = [];
   const graphPlaces = []; // added last, so they never change what name search found
   const viaGraph = (p) => graphPlaces.push({ ...p, via: ['graph', ...p.via], certainty: 'suspected', reason: 'caller found by the code graph' });
   const reached = walkCallers({
@@ -132,6 +133,7 @@ export function analyzeImpact({ start, schema, projectRoot, components, adapter 
       const file = fileOf(c.root, relOf(c));
       const text = beFiles.find((f) => f.abs === c.abs)?.text;
       const from = isAbsolute(c.from) ? posix(relative(projectRoot, c.from)) : c.from;
+      if (c.graph) graphCalls.push({ file, name: c.enclosing ?? c.line });
       (c.graph ? viaGraph : add)({ layer: layerOf(c.root, file, text), file, line: c.line, root: c.root, relFile: relOf(c), via: [`calls ${c.fn}() in ${from}`], certainty: 'confirmed-uses-column', reason: `calls ${c.fn}()` });
     },
   });
@@ -147,8 +149,11 @@ export function analyzeImpact({ start, schema, projectRoot, components, adapter 
   }
   const namePlaces = new Set(places.keys());
   for (const p of graphPlaces) if (!namePlaces.has(p.file)) add(p);
+  // Those places stay as they are, but the caller must not be lost.
+  const also = new Set(graphCalls.filter((c) => namePlaces.has(c.file)).map((c) => `${c.file}:${c.name}`));
+  if (also.size) notes.push(`code graph: also called from ${[...also].join(', ')}`);
   const graphRoutes = [...reached].filter(([, x]) => x.graph).map(([key]) => key);
-  if (graphRoutes.length) notes.push(`routes reached only through the code graph (verify by reading the code): ${graphRoutes.join(', ')}`);
+  if (graphRoutes.length) notes.push(`code graph: routes reached only through it (verify by reading the code): ${graphRoutes.join(', ')}`);
   const screens = screenMap(fe);
   for (const p of places.values()) {
     if (p.layer !== 'fe') continue;
@@ -176,6 +181,6 @@ export function summarizeImpact(impact) {
     `suspected (verify by reading code): ${impact.places.filter((p) => p.certainty === 'suspected').map((p) => p.file).join(', ') || 'none'}`,
     `not scanned: ${impact.unscanned.join(', ') || 'nothing'}`,
   ];
-  for (const n of impact.notes.slice(0, 4)) lines.push(`note: ${n}`);
+  impact.notes.forEach((n, i) => { if (i < 4 || n.startsWith('code graph:')) lines.push(`note: ${n}`); });
   return lines;
 }

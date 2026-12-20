@@ -146,14 +146,99 @@ test('radius: graph paths match whatever the separator, and the letter case on W
 });
 
 test('the graph is asked for Class.method and the interface method when the class is known, else the bare name', () => {
-  const root = project({ 'api/src/free.ts': 'class Other {\n  x() {\n    return 1;\n  }\n}\n\nexport function free() {\n  return 2;\n}\n' });
+  const root = project({ 'api/src/payable.ts': 'export interface Payable {\n  total(n: number): number;\n}\n', 'api/src/free.ts': 'class Other {\n  x() {\n    return 1;\n  }\n}\n\nexport function free() {\n  return 2;\n}\n' });
   const asked = [];
-  radius(root, (s) => (asked.push(s), []));
-  assert.ok(asked.includes('PayService.total') && asked.includes('Payable.total'), asked.join());
-  assert.ok(!asked.includes('total'));
+  const ask = (s, o) => (asked.push([s, o.file]), []);
+  radius(root, ask);
+  assert.deepEqual(asked.slice(0, 2), [['PayService.total', SERVICE], ['Payable.total', 'api/src/payable.ts']]);
+  assert.ok(!asked.some(([s]) => s === 'total'));
   asked.length = 0;
-  radius(root, (s) => (asked.push(s), []), 'free', 'api/src/free.ts');
-  assert.deepEqual(asked, ['free']);
+  radius(root, ask, 'free', 'api/src/free.ts');
+  assert.deepEqual(asked, [['free', 'api/src/free.ts']]);
+});
+
+test('a base type is looked up only where it is certain: not generic, declared in one scanned file', () => {
+  const extra = {
+    'api/src/Repo.cs': 'public class PatientRepo : BaseRepo<Patient>, IRepo<Patient>, ITwice, IOnce\n{\n    public int Get(int id)\n    {\n        return id;\n    }\n}\n',
+    'api/src/Base.cs': 'public class BaseRepo<T>\n{\n}\npublic interface IRepo<T>\n{\n}\npublic interface ITwice\n{\n}\npublic interface IOnce\n{\n}\n',
+    'api/src/Other.cs': 'public interface ITwice\n{\n}\n',
+  };
+  const asked = [];
+  radius(project(extra), (s, o) => (asked.push([s, o.file]), []), 'Get', 'api/src/Repo.cs');
+  assert.deepEqual(asked, [['PatientRepo.Get', 'api/src/Repo.cs'], ['IOnce.Get', 'api/src/Base.cs']]);
+});
+
+const graphDir = (nodes, links) => {
+  const dir = tmp();
+  writeFileSync(join(dir, 'graph.json'), JSON.stringify({ nodes, links }));
+  return dir;
+};
+
+// Five modules, each with its own list(), linked correctly by the graph.
+const NAMES = ['students', 'teachers', 'classes', 'rooms', 'fees'];
+function listProject() {
+  const extra = {};
+  const nodes = [];
+  const links = [];
+  for (const n of NAMES) {
+    extra[`api/src/${n}.repo.js`] = `export function list() {\n  return db.query('select ${n}_code from ${n}');\n}\n`;
+    extra[`api/src/${n}.routes.js`] = `import * as repo from './${n}.repo.js';\n\nrouter.get('/api/${n}', ${n}Handler);\n\nexport function ${n}Handler(req, res) {\n  res.json(repo.list());\n}\n`;
+    nodes.push({ id: `${n}r`, label: 'list()', source_file: `api/src/${n}.repo.js` }, { id: `${n}h`, label: `${n}Handler()`, source_file: `api/src/${n}.routes.js` });
+    links.push({ source: `${n}h`, target: `${n}r`, relation: 'calls' });
+  }
+  return { root: project(extra), dir: graphDir(nodes, links) };
+}
+
+test('five modules with their own list(): the graph adds no caller of another list()', () => {
+  const { root, dir } = listProject();
+  const file = 'api/src/students.repo.js';
+  const base = radius(root, undefined, 'list', file);
+  assert.deepEqual(base.routes, ['GET /api/students']);
+  assert.deepEqual(radius(root, graphLookup(dir), 'list', file), base);
+  const places = (graphCallers) => analyzeImpact({ start: { table: 'students', column: 'students_code' }, schema: null, projectRoot: root, components: comps, graphCallers }).places;
+  assert.deepEqual(places(graphLookup(dir)), places());
+});
+
+test('callersFromGraph with the defining file keeps only that definition, in class methods too, and never guesses', () => {
+  const node = (id, label, source_file) => ({ id, label, source_file });
+  const dir = graphDir(
+    [node('c1', 'Svc', 'a/x.ts'), node('m1', '.get()', 'a/x.ts'), node('c2', 'Svc', 'b/x.ts'), node('m2', '.get()', 'b/x.ts'), node('f', 'get()', 'a/x.ts'), node('u1', 'one()', 'a/u.ts'), node('u2', 'two()', 'b/u.ts'), node('u3', 'three()', 'a/u.ts')],
+    [['c1', 'm1', 'method'], ['c2', 'm2', 'method'], ['u1', 'm1', 'calls'], ['u2', 'm2', 'calls'], ['u3', 'f', 'calls']].map(([source, target, relation]) => ({ source, target, relation })),
+  );
+  const at = (s, file) => callersFromGraph(dir, s, { file }).map((c) => c.symbol);
+  assert.deepEqual(at('Svc.get', 'a/x.ts'), ['one']);
+  assert.deepEqual(at('Svc.get', 'b\\x.ts'), ['two']);
+  assert.deepEqual(at('get', 'a/x.ts'), ['three'], 'the function, not the method of the same name');
+  assert.deepEqual(at('Svc.get', 'c/not-in-graph.ts'), []);
+  assert.deepEqual(at('get', 'c/not-in-graph.ts'), []);
+});
+
+test('a function re-exported through index.ts still gets its graph callers', () => {
+  const root = project({
+    'api/src/shared/rounding.ts': 'export function roundMoney(n: number) {\n  return Math.round(n);\n}\n',
+    'api/src/shared/index.ts': "export { roundMoney } from './rounding';\n",
+    'api/src/sums/sums.service.ts': "import { roundMoney } from '../shared';\n\nexport class SumsService {\n  sum(n: number) {\n    return roundMoney(n);\n  }\n}\n",
+  });
+  // The shape Graphify 0.9.131 writes: the edge goes to the definition, not to index.ts.
+  const dir = graphDir(
+    [{ id: 'r', label: 'roundMoney()', source_file: 'api/src/shared/rounding.ts' }, { id: 'k', label: 'SumsService', source_file: 'api/src/sums/sums.service.ts' }, { id: 's', label: '.sum()', source_file: 'api/src/sums/sums.service.ts' }],
+    [{ source: 'k', target: 's', relation: 'method' }, { source: 's', target: 'r', relation: 'calls' }],
+  );
+  const file = 'api/src/shared/rounding.ts';
+  assert.deepEqual(radius(root, undefined, 'roundMoney', file).callers, []);
+  assert.deepEqual(radius(root, graphLookup(dir), 'roundMoney', file).callers.map((c) => [c.enclosing, c.via]), [['sum', ['graph']]]);
+});
+
+test('impact: a graph-only caller in a file that is already a place leaves the place alone and is noted', () => {
+  const root = project({ [SERVICE]: FILES[SERVICE].replace(/}\n$/, "\n  hidden(n: number) {\n    return this['to' + 'tal'](n);\n  }\n}\n") });
+  const impact = (graphCallers) => analyzeImpact({ start: { table: 'payments', column: 'amount_due' }, schema: null, projectRoot: root, components: comps, graphCallers });
+  const base = impact();
+  const r = impact(edges({ 'PayService.total': [{ file: SERVICE, symbol: 'PayService.hidden' }] }));
+  assert.deepEqual(r.places, base.places);
+  const note = `code graph: also called from ${SERVICE}:hidden`;
+  assert.ok(r.notes.includes(note), r.notes.join('\n'));
+  r.notes.unshift('a', 'b', 'c', 'd');
+  assert.ok(summarizeImpact(r).some((l) => l.includes(note)), 'never cut from the printed summary');
 });
 
 test('impact: graph-only places are suspected and never change a place found by name', () => {
@@ -201,6 +286,7 @@ test('radius, risk-signals, risk-level and impact read the graph of the project'
   const fn = ['--file', SERVICE, '--function', 'total'];
   const cmds = [['radius', ...fn], ['risk-signals', ...fn], ['risk-level', ...fn], ['impact', '--table', 'payments', '--column', 'amount_due']];
   const before = cmds.map((c) => run(...c));
+  for (const out of before) assert.doesNotMatch(out, /unconfirmed/);
   const graph = join(data, 'work', 'sample', '_graph');
   mkdirSync(graph, { recursive: true });
   writeFileSync(join(graph, 'graph.json'), JSON.stringify({
@@ -215,6 +301,7 @@ test('radius, risk-signals, risk-level and impact read the graph of the project'
   assert.match(after[1], /3 call sites, 1 API routes, 1 screens/);
   assert.match(before[2], / 0 APIs, 0 screens/);
   assert.match(after[2], / 1 APIs, 1 screens/);
+  for (const i of [0, 1, 2]) assert.match(after[i], /unconfirmed, from the code graph only: 1 API routes, 1 screens/);
   assert.match(after[3], /alias\.ts/);
   writeFileSync(join(graph, 'graph.json'), '{ broken');
   assert.deepEqual(cmds.map((c) => run(...c)), before);
