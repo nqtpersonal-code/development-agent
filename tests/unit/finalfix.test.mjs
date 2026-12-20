@@ -201,15 +201,15 @@ test('finding 6: two starts over a dead lock: still only one runs', async () => 
   assert.equal(text(work, 'sessions.txt'), 'start true\n');
 });
 
-test('finding 6: the lock is removed when a session fails, and a live one is respected', () => {
+test('finding 6: the lock is removed when a session fails, and a live one is respected', async () => {
   const w = tmp();
   writeState(w, newState('p', '7'));
   const lock = join(w, 'autopilot.lock');
-  assert.equal(runAutopilot({ root: w, work: w, ticket: '7', claude: 'node -e "process.exit(1)"' }).reason, 'error');
+  assert.equal((await runAutopilot({ root: w, work: w, ticket: '7', claude: 'node -e "process.exit(1)"' })).reason, 'error');
   assert.equal(existsSync(lock), false);
   const live = JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() });
   writeFileSync(lock, live);
-  assert.equal(runAutopilot({ root: w, work: w, ticket: '7', claude: 'node -e "process.exit(1)"' }).reason, 'already-running');
+  assert.equal((await runAutopilot({ root: w, work: w, ticket: '7', claude: 'node -e "process.exit(1)"' })).reason, 'already-running');
   assert.equal(readFileSync(lock, 'utf8'), live);
 });
 

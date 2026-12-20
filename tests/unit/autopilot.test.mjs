@@ -39,10 +39,10 @@ function setup(mode) {
   return { work, claude: `node "${fake}"`, root: dir };
 }
 
-test('runs fresh sessions until the ticket is done, and logs each one', () => {
+test('runs fresh sessions until the ticket is done, and logs each one', async () => {
   const { work, claude, root } = setup('progress');
   const lines = [];
-  const r = runAutopilot({ root, work, ticket: '7', claude, onSession: (l) => lines.push(l) });
+  const r = await runAutopilot({ root, work, ticket: '7', claude, onSession: (l) => lines.push(l) });
   assert.equal(r.reason, 'finished');
   // The runner's work ends at the report; the final checks wait for the owner's "good enough".
   assert.equal(r.sessions, Math.ceil((STEPS.indexOf('report') + 1) / 4));
@@ -53,23 +53,23 @@ test('runs fresh sessions until the ticket is done, and logs each one', () => {
   assert.equal(STEPS.length, 18);
 });
 
-test('stops and waits for the owner at a red line', () => {
+test('stops and waits for the owner at a red line', async () => {
   const { work, claude, root } = setup('redline');
-  const r = runAutopilot({ root, work, ticket: '7', claude });
+  const r = await runAutopilot({ root, work, ticket: '7', claude });
   assert.equal(r.reason, 'needs-owner');
   assert.match(r.detail, /red line/);
   assert.equal(r.sessions, 1);
 });
 
-test('stops at the cost cap, when stuck, and on a failed session', () => {
+test('stops at the cost cap, when stuck, and on a failed session', async () => {
   let s = setup('cost');
-  assert.deepEqual([runAutopilot({ ...s, ticket: '7', maxCostUsd: 10 }).reason, runAutopilot({ ...setup('cost'), ticket: '7', maxCostUsd: 10 }).sessions], ['cost-cap', 2]);
+  assert.deepEqual([(await runAutopilot({ ...s, ticket: '7', maxCostUsd: 10 })).reason, (await runAutopilot({ ...setup('cost'), ticket: '7', maxCostUsd: 10 })).sessions], ['cost-cap', 2]);
   s = setup('idle');
-  const stuck = runAutopilot({ ...s, ticket: '7' });
+  const stuck = await runAutopilot({ ...s, ticket: '7' });
   assert.equal(stuck.reason, 'stuck');
   assert.equal(stuck.sessions, 2);
   s = setup('crash');
-  assert.equal(runAutopilot({ ...s, ticket: '7' }).reason, 'error');
+  assert.equal((await runAutopilot({ ...s, ticket: '7' })).reason, 'error');
 });
 
 test('sessions run the skill in autopilot and can never push or open a pull request', () => {

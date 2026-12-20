@@ -37,7 +37,7 @@ import { lintRepo } from './lib/lintchanged.mjs';
 import { addChoice } from './lib/choices.mjs';
 import { pastDecisions, formatDecisions } from './lib/decisions.mjs';
 import { runAutopilot } from './lib/autopilot.mjs';
-import { runnerStatus } from './lib/runnerlock.mjs';
+import { runnerStatus, stopRunner } from './lib/runnerlock.mjs';
 import { lastHistory } from './lib/history.mjs';
 import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, plainText, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
@@ -51,7 +51,7 @@ import { runSql } from './lib/sql.mjs';
 import { appCheck } from './lib/appcheck.mjs';
 import { parseTicketRef } from './lib/githost.mjs';
 import { ticketAuth } from './lib/ticketauth.mjs';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 
 function projectContext(args) {
   const dataDir = getDataDir();
@@ -557,7 +557,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     console.log(`project.md: ${existsSync(join(dataDir, 'projects', project, 'project.md')) ? 'present' : 'missing (setup will detect it)'}`);
     console.log(`step: ${s.current} (${done}/${STEPS.length} done); waiting: ${s.waitingFor ? `${s.waitingFor.kind}: ${s.waitingFor.text}` : 'nothing'}`);
     const runner = runnerStatus(work);
-    console.log(`runner: ${runner.running ? `running (pid ${runner.pid}, since ${runner.startedAt})` : 'not running'}`);
+    console.log(`runner: ${runner.running ? `running (pid ${runner.pid}, since ${runner.startedAt})` : runner.orphan ? `not running, but the session of a killed runner still works (pid ${runner.orphan.pids.join(', ') || 'unknown'}, since ${runner.orphan.startedAt})` : 'not running'}`);
     const old = lastHistory(work);
     if (old) console.log(`results before the last reopen: "${slash(old)}"`);
     console.log(ticketLine);
@@ -813,12 +813,14 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   // autopilot --ticket <t> [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file]:
   // runs the ticket end to end in fresh headless sessions, the product-owner agent answering for the
   // owner, red lines included (tagged, never a stop), and stops when done, at the cost cap, on an environment failure, or when stuck.
-  autopilot(args) {
+  // autopilot --ticket <t> … --stop: ends the runner of this ticket and its session, also one left by a killed runner.
+  async autopilot(args) {
     const dataDir = getDataDir();
     ensureDataDir(dataDir, pluginRoot);
     const root = resolve(args.root ?? process.cwd());
     const ticketRef = String(args.ticket ?? args._[0] ?? '');
-    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file]');
+    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file] [--stop]');
+    if (args.feedback !== undefined && (args.feedback === true || !existsSync(resolve(String(args.feedback))))) throw new Error(`--feedback needs a file that exists${args.feedback === true ? '' : ` (no ${args.feedback})`}`);
     if (typeof args.project === 'string') rememberProject({ root, dataDir, project: args.project });
     const found = resolveProject({ root, dataDir, explicit: typeof args.project === 'string' ? args.project : undefined });
     if (!found.project) {
@@ -828,6 +830,12 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const project = found.project;
     const ticket = parseTicketRef(ticketRef) ?? ticketRef.replace(/[^\w.-]+/g, '-');
     const work = join(dataDir, 'work', project, ticket);
+    if (args.stop) {
+      const { stopped } = stopRunner(work);
+      if (stopped.length) appendFileSync(join(work, 'autopilot.log'), `${new Date().toISOString()} stop: stopped — by the owner: ${stopped.join(', ')}\n`, 'utf8');
+      console.log(`autopilot: ${stopped.length ? `stopped ${stopped.join(', ')}` : 'nothing to stop on this ticket'}`);
+      return 0;
+    }
     // Nobody can paste the ticket in an unattended run: take it from a file when the tracker cannot give it.
     if (typeof args['ticket-file'] === 'string' && !existsSync(join(work, 'ticket.md'))) {
       mkdirSync(work, { recursive: true });
@@ -835,7 +843,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     }
     const cfg = projectConfig(dataDir, project);
     const maxCostUsd = Number(args['max-cost']) > 0 ? Number(args['max-cost']) : cfg.autopilot.maxCostUsd;
-    const r = runAutopilot({
+    const r = await runAutopilot({
       root, work, ticket, dataDir, project: typeof args.project === 'string' ? args.project : undefined, maxCostUsd,
       maxSessions: Number(args['max-sessions']) > 0 ? Number(args['max-sessions']) : 12,
       model: typeof args.model === 'string' ? args.model : cfg.autopilot.model === 'inherit' ? undefined : cfg.autopilot.model,
@@ -844,6 +852,10 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     });
     if (r.reason === 'already-running') {
       console.log(`autopilot: already running on this ticket (${r.detail}) — no second runner started; progress: ${slash(join(work, 'autopilot.log'))}`);
+      return 1;
+    }
+    if (r.reason === 'session-left') {
+      console.log(`autopilot: no runner started — the session of a killed runner still works on this ticket (${r.detail}); wait until it ends, or end it with --stop`);
       return 1;
     }
     const next = {

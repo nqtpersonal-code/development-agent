@@ -1,7 +1,9 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { STEPS, readState } from './state.mjs';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { killTree } from './proc.mjs';
+import { STEPS, readState, setWaiting } from './state.mjs';
 import { acquireRunnerLock } from './runnerlock.mjs';
 
 // Autopilot runner: one fresh headless Claude Code session per leg of the ticket
@@ -31,40 +33,87 @@ export function sessionPrompt({ ticket, project, feedback }) {
 // A headless session may only edit files under its own folder unless told otherwise; the
 // ticket's work files live in the nqt data folder, so that folder is added (`--add-dir`)
 // and file edits there are accepted without a prompt nobody would answer.
-export function claudeCommand({ claude = 'claude', model, addDirs = [] } = {}) {
-  return [claude, '-p', '--output-format', 'json', ...(model ? ['--model', model] : []),
+// `id` (a UUID) marks the session's command line, so that it can be found when its runner is gone.
+export function claudeCommand({ claude = 'claude', model, addDirs = [], id } = {}) {
+  return [claude, '-p', '--output-format', 'json', ...(model ? ['--model', model] : []), ...(id ? ['--session-id', id] : []),
     '--permission-mode', 'acceptEdits', ...addDirs.flatMap((d) => ['--add-dir', `"${d}"`]),
     '--allowedTools', `"${ALLOWED}"`, '--disallowedTools', ...DISALLOWED.map((d) => `"${d}"`)].join(' ');
 }
 
 // One runner per ticket: the lock is held from the first session to whatever stop comes.
-export function runAutopilot(opts) {
+export async function runAutopilot(opts) {
   const lock = acquireRunnerLock(opts.work);
-  if (!lock.ok) return { reason: 'already-running', detail: `pid ${lock.pid}, since ${lock.startedAt}`, sessions: 0, cost: 0, step: readState(opts.work)?.current ?? null };
+  if (!lock.ok) return { reason: lock.orphan ? 'session-left' : 'already-running', detail: `pid ${lock.pid}, since ${lock.startedAt}`, sessions: 0, cost: 0, step: readState(opts.work)?.current ?? null };
+  // Interrupted (Ctrl+C, a closed terminal): the session must not go on without its runner.
+  const current = { pid: null };
+  const onSignal = (sig) => {
+    if (current.pid) killTree(current.pid);
+    try { appendFileSync(join(opts.work, 'autopilot.log'), `${new Date().toISOString()} stop: error — interrupted (${sig})\n`, 'utf8'); } catch { /* the log is gone */ }
+    lock.release();
+    process.exit(1);
+  };
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+  for (const x of signals) process.on(x, onSignal);
   try {
-    return runSessions(opts);
+    return await runSessions({ ...opts, onPid: (pid) => { current.pid = pid; }, onSessionId: lock.session });
   } finally {
+    for (const x of signals) process.off(x, onSignal);
     lock.release();
   }
 }
 
-function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, claude = process.env.NQT_CLAUDE_CMD || 'claude', onSession = () => {} }) {
+// One headless session: { status, stdout, stderr, timedOut }. Ended with everything it started
+// when it takes longer than `timeoutMs`.
+function runSession({ command, cwd, input, env, timeoutMs, onPid }) {
+  return new Promise((done) => {
+    const child = spawn(command, { shell: true, cwd, env, stdio: 'pipe', detached: process.platform !== 'win32' });
+    let stdout = '', stderr = '', timedOut = false, ended = false;
+    const end = (status) => {
+      if (ended) return;
+      ended = true;
+      clearTimeout(timer);
+      onPid(null);
+      done({ status, stdout, stderr, timedOut });
+    };
+    const timer = setTimeout(() => {
+      timedOut = true;
+      killTree(child.pid);
+      // A grandchild that escaped can hold the pipes open: do not wait for them.
+      setTimeout(() => { child.stdout.destroy(); child.stderr.destroy(); end(null); }, 5000).unref();
+    }, timeoutMs);
+    child.on('error', (e) => { stderr += e.message; end(null); });
+    child.on('close', (code) => end(code));
+    child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });
+    child.stderr.setEncoding('utf8').on('data', (d) => { stderr += d; });
+    child.stdin.on('error', () => {}); // the session ended before it read its prompt
+    if (child.pid) onPid(child.pid);
+    child.stdin.end(input);
+  });
+}
+
+async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
   const logFile = join(work, 'autopilot.log');
   const log = (line) => appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8');
   log(`start: ticket ${ticket}, cost cap $${maxCostUsd}, at most ${maxSessions} sessions`);
   let cost = 0;
   let stalled = 0;
+  // A wait from an earlier interactive session: nobody answers it here, and it would end this run
+  // after every session. The question itself stays open in the Q&A log.
+  if (readState(work)?.waitingFor) setWaiting(work, null);
   let before = readState(work);
   for (let i = 1; i <= maxSessions; i++) {
-    const r = spawnSync(claudeCommand({ claude, model, addDirs: [dataDir ?? join(work, '..', '..', '..')] }), {
-      shell: true, cwd: root, input: sessionPrompt({ ticket, project, feedback }), encoding: 'utf8', maxBuffer: 1 << 26,
-      timeout: 2 * 60 * 60 * 1000, env: { ...process.env, NQT_AUTOPILOT: '1' },
+    const id = randomUUID();
+    onSessionId(id); // before it starts: a runner killed at any moment leaves its trace
+    const r = await runSession({
+      command: claudeCommand({ claude, model, id, addDirs: [dataDir ?? join(work, '..', '..', '..')] }),
+      cwd: root, input: sessionPrompt({ ticket, project, feedback }), env: { ...process.env, NQT_AUTOPILOT: '1' }, timeoutMs: sessionTimeoutMs, onPid,
     });
+    onSessionId(null);
     let meta = {};
     try {
       meta = JSON.parse(r.stdout);
     } catch {
-      meta = { is_error: true, result: (r.stderr || r.stdout || `exit ${r.status}`).slice(0, 300) };
+      meta = { is_error: true, result: r.timedOut ? `the session took longer than ${Math.round(sessionTimeoutMs / 60000)} minutes and was ended` : (r.stderr || r.stdout || `exit ${r.status}`).slice(0, 300) };
     }
     cost += Number(meta.total_cost_usd) || 0;
     const s = readState(work);

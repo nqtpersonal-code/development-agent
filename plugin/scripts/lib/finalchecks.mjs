@@ -2,18 +2,13 @@
 // the owner said the result is good enough (the steps before never run them).
 import { existsSync, mkdirSync, openSync, closeSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { codeStamp } from './graphify.mjs';
+import { killTree } from './proc.mjs';
 
 const FILE = 'final-checks.json';
 const NAMES = { 'unit-tests': 'runTests', 'lint-types': 'runChecks' };
 const isSet = (cmd) => typeof cmd === 'string' && cmd.trim() !== '' && cmd.trim().toLowerCase() !== 'none';
-
-function killTree(child) {
-  // The shell's children outlive it on Windows unless the whole tree is ended.
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
-  else try { process.kill(-child.pid, 'SIGKILL'); } catch { child.kill('SIGKILL'); }
-}
 
 function runOne({ name, cmd, root, log, timeoutMs }) {
   return new Promise((resolve) => {
@@ -21,7 +16,7 @@ function runOne({ name, cmd, root, log, timeoutMs }) {
     const fd = openSync(log, 'w');
     const child = spawn(cmd, { shell: true, cwd: root, stdio: ['ignore', fd, fd], detached: process.platform !== 'win32', env: { ...process.env, CI: '1' } });
     let note = '';
-    const timer = setTimeout(() => { note = `timed out after ${Math.round(timeoutMs / 1000)} s`; killTree(child); }, timeoutMs);
+    const timer = setTimeout(() => { note = `timed out after ${Math.round(timeoutMs / 1000)} s`; killTree(child.pid); }, timeoutMs);
     let settled = false;
     const end = (exit, why) => {
       if (settled) return;
