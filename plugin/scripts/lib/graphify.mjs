@@ -15,18 +15,33 @@ export const GRAPHIFY_HINT = `${GRAPHIFY_INSTALL} (if pip reports an SSL certifi
 
 const works = (cmd) => spawnSync(`${cmd} --version`, { shell: true, encoding: 'utf8', stdio: 'pipe' }).status === 0;
 
+// Where Python itself says console scripts go (user install first, then the main one).
+// No shell: python is called with an argv array.
+export function pythonScriptDirs() {
+  const dirs = [];
+  for (const py of ['python', 'python3', 'py']) {
+    for (const scheme of ["os.name+'_user'", '']) {
+      const code = `import sysconfig,os;print(sysconfig.get_path('scripts'${scheme ? ', ' + scheme : ''}))`;
+      const r = spawnSync(py, ['-c', code], { encoding: 'utf8', stdio: 'pipe' });
+      const d = r.status === 0 ? String(r.stdout).trim().split(/\r?\n/).pop() : '';
+      if (d && !dirs.includes(d)) dirs.push(d);
+    }
+    if (dirs.length) break;
+  }
+  return dirs;
+}
+
 // The command that runs Graphify, or null. Order: env NQT_GRAPHIFY_CMD (an explicit
 // override: used as is, never falls through) -> `graphify` on PATH -> the Python
-// user-scripts dir, where `pip install --user` puts it and PATH often lacks it.
-export function graphifyCommand() {
+// scripts dirs, where `pip install --user` puts it and PATH often lacks it.
+// `dirs` (a list or a function returning one) replaces the Python lookup, for tests.
+export function graphifyCommand({ dirs = pythonScriptDirs } = {}) {
   const env = process.env.NQT_GRAPHIFY_CMD;
   if (env) return works(env) ? env : null;
   if (works('graphify')) return 'graphify';
-  for (const py of ['python', 'python3', 'py']) {
-    const r = spawnSync(`${py} -m site --user-base`, { shell: true, encoding: 'utf8', stdio: 'pipe' });
-    const base = r.status === 0 ? r.stdout.trim().split(/\r?\n/).pop() : '';
-    if (!base) continue;
-    const exe = process.platform === 'win32' ? join(base, 'Scripts', 'graphify.exe') : join(base, 'bin', 'graphify');
+  const exeName = process.platform === 'win32' ? 'graphify.exe' : 'graphify';
+  for (const d of typeof dirs === 'function' ? dirs() : dirs) {
+    const exe = join(d, exeName);
     if (existsSync(exe) && works(`"${exe}"`)) return `"${exe}"`;
   }
   return null;

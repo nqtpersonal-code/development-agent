@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmp } from '../helpers/tmp.mjs';
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { callersFromGraph, importsFromGraph, codeStamp, ensureGraph, graphifyCommand, graphifyAvailable, buildGraph } from '../../plugin/scripts/lib/graphify.mjs';
 import { analyzeImpact } from '../../plugin/scripts/lib/impact.mjs';
@@ -100,6 +100,30 @@ test('graphifyCommand follows NQT_GRAPHIFY_CMD; a broken path means not availabl
     assert.equal(graphifyCommand(), process.env.NQT_GRAPHIFY_CMD);
     assert.equal(graphifyAvailable(), true);
   } finally {
+    if (old === undefined) delete process.env.NQT_GRAPHIFY_CMD; else process.env.NQT_GRAPHIFY_CMD = old;
+  }
+});
+
+test('graphifyCommand looks in the candidate script dirs: second one wins, none gives null, env beats both', () => {
+  const old = process.env.NQT_GRAPHIFY_CMD;
+  const oldPath = process.env.PATH;
+  try {
+    delete process.env.NQT_GRAPHIFY_CMD;
+    process.env.PATH = '';
+    const name = process.platform === 'win32' ? 'graphify.exe' : 'graphify';
+    const empty = tmp();
+    const full = tmp();
+    // a real executable stands in for graphify: the node binary answers --version with 0
+    copyFileSync(process.execPath, join(full, name));
+    assert.equal(graphifyCommand({ dirs: [empty, full] }), `"${join(full, name)}"`);
+    assert.equal(graphifyCommand({ dirs: [empty, tmp()] }), null);
+    assert.equal(graphifyCommand({ dirs: [] }), null);
+    const fake = join(tmp(), 'f.mjs');
+    writeFileSync(fake, 'process.exit(0);');
+    process.env.NQT_GRAPHIFY_CMD = `"${process.execPath}" "${fake}"`;
+    assert.equal(graphifyCommand({ dirs: [empty, full] }), process.env.NQT_GRAPHIFY_CMD);
+  } finally {
+    process.env.PATH = oldPath;
     if (old === undefined) delete process.env.NQT_GRAPHIFY_CMD; else process.env.NQT_GRAPHIFY_CMD = old;
   }
 });
