@@ -180,6 +180,24 @@ DB, never values — passwords are never written anywhere.
 
 Updating or reinstalling the plugin keeps this data.
 
+## Reporting a problem with the plugin
+
+Something went wrong, or the team did something it should not have? In the
+project folder run `/nqt:report-issue` (add the ticket number when it is
+about one ticket). The plugin:
+
+1. collects the facts the maintainer needs (plugin, Claude Code and node
+   versions, your settings, which steps ran, the end of the run's log),
+   with paths, emails, links, ticket ids and project names masked;
+2. asks you five short questions (what you were doing, what you expected,
+   what happened, how bad, does it happen again);
+3. writes one file, `<data folder>/issues/<date>[-ticket].md`, and checks
+   it for anything that looks like project data.
+
+Nothing is sent. Read the whole file, remove anything you would not share,
+and send it to the maintainer yourself. Code, the ticket text, database
+rows and screenshots are never put in it.
+
 ## What it never does
 
 Push, open PRs/MRs, merge, write to a non-local DB, invent business rules,

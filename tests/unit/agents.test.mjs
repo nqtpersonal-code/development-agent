@@ -8,7 +8,7 @@ import { parseFrontmatter } from '../../plugin/scripts/lib/frontmatter.mjs';
 
 const plugin = fileURLToPath(new URL('../../plugin/', import.meta.url));
 const AGENTS = ['product-owner', 'setup', 'ba', 'code-tracer', 'screen-designer', 'system-explainer', 'architect', 'risk-analyst', 'plan-checker', 'dev', 'reviewer', 'qa', 'qc', 'spec-checker', 'ui-checker', 'proposer'];
-const SKILLS = ['task-assistant', 'ask-system', 'retro', 'add-pattern'];
+const SKILLS = ['task-assistant', 'ask-system', 'retro', 'add-pattern', 'report-issue'];
 const RULE_HEADINGS = [
   'Natural-language interface', 'Source labels', 'Never guess', 'Code and DB are truth', 'Surgical changes',
   'Repo hygiene', 'Local DB guard', 'Language and nicknames', 'Confidentiality', 'Pattern library priority',

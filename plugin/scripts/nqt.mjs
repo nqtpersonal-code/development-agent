@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join, basename } from 'node:path';
 import { getDataDir, ensureDataDir, loadConfig, projectConfig, dataDirSource, locationFile } from './lib/config.mjs';
 import { architectRule } from './lib/architectrule.mjs';
+import { issueReport, issueProblems } from './lib/issue.mjs';
 import { cpSync as copyTree, readdirSync as listDir } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute } from 'node:path';
@@ -629,6 +630,29 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (r.missingMustPatch.length) console.log(`must-patch places not in the plan: ${r.missingMustPatch.join(', ')}`);
     if (r.touchesForbidden.length) console.log(`plan touches do-not-touch places: ${r.touchesForbidden.join(', ')}`);
     return r.verdict === 'pass' ? 0 : 1;
+  },
+  // issue-report [--root dir] [--project p] [--ticket n]: a problem report about the plugin, for the owner to
+  // fill in, read and send to its maintainer. issue-report --check <file>: what would still name the project.
+  'issue-report'(args) {
+    const dataDir = getDataDir();
+    const root = resolve(args.root ?? process.cwd());
+    let project = typeof args.project === 'string' ? args.project : null;
+    if (!project && existsSync(dataDir)) { try { project = resolveProject({ root, dataDir }).project ?? null; } catch { project = null; } }
+    const names = project ? projectNamesFrom(dataDir).concat(project) : projectNamesFrom(dataDir);
+    if (typeof args.check === 'string') {
+      const problems = issueProblems(readFileSync(args.check, 'utf8'), { names });
+      if (!problems.length) return void console.log('issue-report: ready to send — the owner reads it once more, then sends the file');
+      console.log(`issue-report: ${problems.length} thing(s) to fix before sending`);
+      for (const p of problems.slice(0, 20)) console.log(`  ${p}`);
+      return 1;
+    }
+    const ticket = args.ticket === undefined || args.ticket === true ? null : parseTicketRef(String(args.ticket)) ?? String(args.ticket);
+    const text = issueReport({ pluginRoot, dataDir, dataSource: dataDirSource(), project, ticket, root });
+    const dir = join(dataDir, 'issues');
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, `${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '')}${ticket ? '-ticket' : ''}.md`);
+    writeFileSync(file, text, 'utf8');
+    console.log(`issue-report: draft ${slash(file)} (project ${project ? 'found' : 'not found'}${ticket ? ', ticket run included' : ''})`);
   },
   // data-dir: where the nqt files are and why. data-dir --set <folder> [--move] | --default: the owner's choice.
   'data-dir'(args) {
