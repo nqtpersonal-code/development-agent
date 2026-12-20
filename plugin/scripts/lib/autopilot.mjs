@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { killTree } from './proc.mjs';
-import { STEPS, readState, setWaiting } from './state.mjs';
+import { STEPS, progress, readState, setWaiting } from './state.mjs';
 import { acquireRunnerLock } from './runnerlock.mjs';
 
 // Autopilot runner: one fresh headless Claude Code session per leg of the ticket
@@ -18,7 +18,7 @@ const ALLOWED = 'Agent Skill Bash PowerShell Read Write Edit Glob Grep TodoWrite
 const DISALLOWED = ['git push:*', 'git -C * push*', 'gh pr create:*', 'gh pr merge:*', 'glab mr create:*', 'glab mr merge:*']
   .flatMap((c) => [`Bash(${c})`, `PowerShell(${c})`]);
 
-const doneCount = (s) => STEPS.filter((x) => ['done', 'skipped'].includes(s.steps?.[x])).length;
+const doneCount = (s) => progress(s).done;
 
 export function sessionPrompt({ ticket, project, feedback }) {
   return [
@@ -117,7 +117,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     }
     cost += Number(meta.total_cost_usd) || 0;
     const s = readState(work);
-    const line = `session ${i}: step ${s?.current ?? '?'} (${s ? doneCount(s) : 0}/${STEPS.length} done), cost so far $${cost.toFixed(2)}`;
+    const line = `session ${i}: step ${s?.current ?? '?'} (${s ? doneCount(s) : 0}/${STEPS.length - 1} done), cost so far $${cost.toFixed(2)}`;
     log(line);
     // The session's own last words say why it ended; without them a stuck run cannot be read.
     if (meta.result) log(`  said: ${String(meta.result).replace(/\s+/g, ' ').slice(0, 600)}`);

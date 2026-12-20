@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { listRepos } from './workspace.mjs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { listRepos } from './workspace.mjs';
 
 const LLM_ENV = ['ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'DEEPSEEK_API_KEY', 'KIMI_API_KEY', 'MOONSHOT_API_KEY', 'OPENAI_BASE_URL', 'ANTHROPIC_BASE_URL'];
 
@@ -20,7 +20,7 @@ const works = (cmd) => spawnSync(`${cmd} --version`, { shell: true, encoding: 'u
 export function pythonScriptDirs() {
   const dirs = [];
   for (const py of ['python', 'python3', 'py']) {
-    for (const scheme of ["os.name+'_user'", '']) {
+    for (const scheme of ["sysconfig.get_preferred_scheme('user')", "os.name+'_user'", '']) {
       const code = `import sysconfig,os;print(sysconfig.get_path('scripts'${scheme ? ', ' + scheme : ''}))`;
       const r = spawnSync(py, ['-c', code], { encoding: 'utf8', stdio: 'pipe' });
       const d = r.status === 0 ? String(r.stdout).trim().split(/\r?\n/).pop() : '';
@@ -54,7 +54,8 @@ export function graphifyAvailable() {
 // Fingerprint of the code a graph was built from: per repo the HEAD commit and the
 // uncommitted/untracked file list with the content of each, so a rebuild happens only
 // when the code really changed. null when any part has no usable git state: then
-// nothing can be compared and the graph is always rebuilt.
+// nothing can be compared and the graph is always rebuilt. Not covered: files git ignores, and
+// loose files beside the repos of a folder that holds several.
 export function codeStamp(projectRoot) {
   const h = createHash('sha256');
   const git = (cwd, args) => spawnSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe', maxBuffer: 64 * 1024 * 1024 });
@@ -66,9 +67,15 @@ export function codeStamp(projectRoot) {
     h.update(`repo ${r.dir} ${head.stdout.trim()}\n`);
     const st = git(cwd, ['status', '--porcelain', '-uall', '-z']);
     if (st.status !== 0) return null;
-    for (const entry of st.stdout.split('\0').filter(Boolean).sort()) {
-      const file = entry.slice(3);
-      h.update(`${entry.slice(0, 2)} ${file} `);
+    // "XY path"; a rename or copy is followed by its old path as an entry of its own.
+    const parts = st.stdout.split('\0').filter(Boolean);
+    const entries = [];
+    for (let i = 0; i < parts.length; i++) {
+      const xy = parts[i].slice(0, 2);
+      entries.push({ xy: /[RC]/.test(xy) ? `${xy} ${parts[++i]} ->` : xy, file: parts[i - (/[RC]/.test(xy) ? 1 : 0)].slice(3) });
+    }
+    for (const { xy, file } of entries.sort((a, b) => (a.file < b.file ? -1 : 1))) {
+      h.update(`${xy} ${file} `);
       try { h.update(createHash('sha256').update(readFileSync(join(cwd, file))).digest('hex')); } catch { h.update('-'); }
       h.update('\n');
     }
@@ -79,6 +86,8 @@ export function codeStamp(projectRoot) {
 // Builds only when the code changed since the last successful build (outDir/stamp.txt).
 // Never throws: a failed build is reported and callers fall back to name search.
 export function ensureGraph(projectRoot, outDir, { build = buildGraph } = {}) {
+  // The folder is emptied before every build, so it must be the plugin's own.
+  if (basename(resolve(outDir)) !== '_graph') throw new Error(`the graph folder must be named _graph, got: ${outDir}`);
   try {
     const stamp = codeStamp(projectRoot);
     const file = join(outDir, 'stamp.txt');

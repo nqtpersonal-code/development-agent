@@ -190,7 +190,13 @@ const CHECKS = {
   // The spec-check of the brief: a verdict, or the questions it raised.
   checklist(work, p) {
     const t = needFile(work, 'spec-check.md', p);
-    if (t && !/^\s*\W*verdict\W*:/im.test(t) && !/\bQ\d+\b/.test(t)) p.push('spec-check.md has no verdict (write "Verdict: complete" or the questions)');
+    if (!t) return;
+    const verdict = /^[^\w\n]*verdict[^\w\n]*:[^\w\n]*([^\n]*)/im.exec(t);
+    const asked = new Set([...t.matchAll(/^\s*(?:[-*+|]|\d+[.)]|#{1,6})\s*[*`]*(Q\d+)\b/gm)].map((m) => m[1])).size;
+    if (/^complete\b/i.test(verdict?.[1] ?? '')) return;
+    if (!asked) return void p.push('spec-check.md has no verdict (write "Verdict: complete" or the questions)');
+    const said = Number(/\((\d+)\)/.exec(verdict?.[1] ?? '')?.[1] ?? asked);
+    if (said > asked) p.push(`spec-check.md announces ${said} questions but writes ${asked}`);
   },
   converge(work, p, warnings) {
     lockProblems(work, p);

@@ -1,5 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import { readState } from './state.mjs';
 
 const START = '<!-- nqt:ui:start -->';
@@ -64,41 +65,45 @@ export function buildSummary(work) {
       if (a >= 0 && b > a) text = text.slice(0, a) + block + text.slice(b + END.length);
       else text = `${text.replace(/\s*$/, '')}\n\n${block}\n`;
     }
-    const re = /(!\[[^\]]*\]\()([^)\s]+)(\))/g;
+    // ![alt](path) or ![alt](<path with spaces>)
+    const re = /(!\[[^\]]*\]\()(?:<([^>\n]+)>|([^)\s]+))(\))/g;
+    const decoded = (link) => { try { return decodeURI(link); } catch { return link; } };
     const targets = new Map(); // link -> abs source
+    const lost = (link) => { if (!missing.includes(link)) missing.push(link); };
     for (const m of text.matchAll(re)) {
-      const link = m[2];
-      if (/^([a-z][a-z0-9+.-]*:|#|img\/)/i.test(link)) continue;
-      targets.set(link, resolve(sumDir, decodeURI(link)));
+      const link = m[2] ?? m[3];
+      if (/^img\//i.test(link)) { if (!existsSync(join(sumDir, decoded(link)))) lost(link); continue; }
+      // A web address or an anchor is left alone; "C:/…" is a file.
+      if (/^#|^[a-z][a-z0-9+.-]+:/i.test(link)) continue;
+      const abs = [link, decoded(link)].map((l) => resolve(sumDir, l)).find((p) => existsSync(p));
+      if (abs) targets.set(link, abs);
+      else lost(link);
     }
-    const sources = new Set([...targets.values()].filter((p) => existsSync(p)));
-    const count = new Map();
-    for (const p of sources) count.set(basename(p), (count.get(basename(p)) ?? 0) + 1);
-    // The name comes from the path under WORK, so it is unique and the same on every run.
+    // The name comes from the path under WORK, so it is the same on every run. Different paths that
+    // give one name (a-b/c, a/b-c; or files outside WORK) are told apart by a hash of the path.
+    const pathOf = (p) => slash(relative(work, p));
+    const plain = (p) => pathOf(p).split('/').filter((x) => x && x !== '.' && x !== '..').join('-').replace(/[\s:<>()%#?]+/g, '-');
+    const sources = new Set(targets.values());
     const names = new Map(); // abs -> name
     for (const p of sources) {
-      const parts = slash(relative(work, p)).split('/').filter((x) => x && x !== '.' && x !== '..');
-      names.set(p, parts.join('-'));
+      const name = plain(p);
+      const clash = /-/.test(pathOf(p)) || pathOf(p).startsWith('..') || isAbsolute(pathOf(p));
+      names.set(p, clash ? `${createHash('sha256').update(pathOf(p)).digest('hex').slice(0, 6)}-${name}` : name);
     }
     for (const [p, name] of names) {
       mkdirSync(imgDir, { recursive: true });
       copyFileSync(p, join(imgDir, name));
       copied.push(`img/${name}`);
     }
-    text = text.replace(re, (all, pre, link, post) => {
-      const abs = targets.get(link);
-      if (!abs) return all;
-      if (!names.has(abs)) {
-        if (!missing.includes(link)) missing.push(link);
-        return all;
-      }
-      return `${pre}img/${names.get(abs)}${post}`;
+    text = text.replace(re, (all, pre, angled, bare, post) => {
+      const abs = targets.get(angled ?? bare);
+      return abs ? `${pre}img/${names.get(abs)}${post}` : all;
     });
     writeFileSync(resultsFile, text, 'utf8');
   }
 
   const state = readState(work);
-  const log = readJson(join(sumDir, 'qa-log.json'), []);
+  const log = [].concat(readJson(join(sumDir, 'qa-log.json'), []));
   const title = (existsSync(join(work, 'ticket.md')) ? readFileSync(join(work, 'ticket.md'), 'utf8') : '')
     .split(/\r?\n/).find((l) => /^#+\s/.test(l))?.replace(/^#+\s*/, '') ?? 'Ticket';
   const f = state?.flags ?? {};

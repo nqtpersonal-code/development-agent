@@ -4,7 +4,7 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, join, basename } from 'node:path';
 import { getDataDir, ensureDataDir, loadConfig, projectConfig } from './lib/config.mjs';
-import { STEPS, newState, readState, writeState, setStep, setWaiting, setFlag, resumeState, reopenFrom } from './lib/state.mjs';
+import { STEPS, progress, nextRound, newState, readState, writeState, setStep, setWaiting, setFlag, resumeState, reopenFrom } from './lib/state.mjs';
 import { scanLeaks, projectNamesFrom, fixtureNames } from './lib/leaks.mjs';
 import { walkFiles, readText, rel } from './lib/files.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -83,6 +83,7 @@ const pluginRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BY = ['owner', 'product-owner', 'lead'];
 function answerer(args) {
   const by = args.by === undefined ? (args['by-po'] ? 'product-owner' : 'owner') : args.by;
+  if (by === true) throw new Error(`--by needs one of ${BY.join(', ')}`);
   if (!BY.includes(by)) throw new Error(`bad value for --by: ${by}`);
   return by;
 }
@@ -150,7 +151,8 @@ const commands = {
   },
   state(args) {
     const workDir = args._[0];
-    if (!workDir) throw new Error('usage: state <workDir> [--init project ticket] [--resume] [--set step=status] [--flag name=value] [--reopen step] [--wait kind text] [--clear-wait]');
+    if (!workDir) throw new Error('usage: state <workDir> [--init project ticket] [--resume] [--set step=status] [--flag name=value] [--reopen step] [--next-round checklist|converge] [--wait kind text] [--clear-wait [--answer "…" [--by owner|product-owner|lead] [--reason "…"] [--red-line]]]');
+    answerer(args);
     if (args.init) writeState(workDir, newState(args.init, args._[1] ?? ''));
     if (args.resume) resumeState(workDir);
     const before = readState(workDir)?.current;
@@ -178,6 +180,7 @@ const commands = {
       const { dir, files } = reopenFrom(workDir, String(args.reopen)).archived;
       console.log(dir ? `old results moved to ${slash(dir)}/: ${files.join(', ')}` : 'old results: none to move');
     }
+    if (args['next-round'] !== undefined) console.log(`${args['next-round']} round: ${nextRound(workDir, args['next-round'])}`);
     if (args.wait) setWaiting(workDir, { kind: args.wait, text: args._.slice(1).join(' ') });
     if (args['clear-wait']) {
       if (answered.length) {
@@ -189,14 +192,14 @@ const commands = {
           const text = existsSync(file) ? readFileSync(file, 'utf8') : briefSkeleton();
           writeFileSync(file, addOwnerAnswers(text, briefAnswers, new Date().toISOString().slice(0, 10), { byPo: by === 'product-owner' }), 'utf8');
         }
-        for (const id of answered) logAnswer(workDir, { id, answer, by });
+        for (const id of answered) logAnswer(workDir, { id, answer, by, reason: typeof args.reason === 'string' ? args.reason : '', redLine: Boolean(args['red-line']) });
       }
       setWaiting(workDir, null);
     }
     const s = readState(workDir);
     if (!s) return void console.log('no state');
-    const done = STEPS.filter((x) => ['done', 'skipped'].includes(s.steps[x])).length;
-    console.log(`ticket ${s.project}/${s.ticket}: step ${s.current} (${done}/${STEPS.length} done)`);
+    const { done, of } = progress(s);
+    console.log(`ticket ${s.project}/${s.ticket}: step ${s.current} (${done}/${of} done)`);
     console.log(s.waitingFor ? `waiting: ${s.waitingFor.kind}: ${s.waitingFor.text}` : 'waiting: nothing');
     if (boundary) console.log('boundary: suggest /clear now — run state --wait clear, tell the owner how to continue, and END your turn (do not start the next step)');
     // A finished step hands over the next step's instructions in the same call.
@@ -407,6 +410,7 @@ const commands = {
     if (system !== 'gitlab' && system !== 'github') throw new Error('usage: ticket-auth --system gitlab|github|manual');
     const r = ticketAuth(system);
     console.log(`ticket-auth: ${r.status} (${r.tool})`);
+    if (r.detail) console.log(`  ${r.detail.split(/\r?\n/).filter(Boolean).slice(0, 3).join('\n  ')}`);
     if (r.status !== 'ok') console.log(`login: ${r.login}`);
     return r.status === 'ok' ? 0 : 1;
   },
@@ -480,7 +484,7 @@ const commands = {
   'graph-build'(args) {
     const dataDir = getDataDir();
     const root = resolve(args.root ?? process.cwd());
-    let project = typeof args.project === 'string' ? args.project : resolveProject({ root, dataDir }).project;
+    const project = typeof args.project === 'string' ? args.project : resolveProject({ root, dataDir }).project;
     if (!project) throw new Error('usage: graph-build --project <name> [--root dir]');
     const r = ensureGraph(root, join(dataDir, 'work', project, '_graph'));
     console.log(`graph: ${r.status}: ${r.note}`);
@@ -537,7 +541,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       }
     }
     const nick = Object.keys(cfg.nicknames.agents).length || Object.keys(cfg.nicknames.steps).length ? JSON.stringify(cfg.nicknames) : 'none';
-    const done = STEPS.filter((x) => ['done', 'skipped'].includes(s.steps[x])).length;
+    const { done, of } = progress(s);
     console.log(`PLUGIN="${slash(pluginRoot)}"\nDATA="${slash(dataDir)}"\nPROJECT=${project} (${found.source})\nPROJECT_ROOT="${slash(root)}"\nWORK="${slash(work)}"\nLANGUAGE=${cfg.language}`);
     console.log(`nicknames: ${nick}`);
     const overrides = Object.entries(cfg.agentModels);
@@ -552,10 +556,12 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     console.log(`mode: ${auto ? `autopilot — the product-owner agent answers for the owner, red lines included; cost cap $${cfg.autopilot.maxCostUsd}` : 'with the owner'}${flags.fast ? '; fast path (small ticket)' : ''}`);
     console.log(`design bias: ${cfg.designBias}${{ ask: ' (new code gets a seam for growth; the owner decides the structure choices that matter; existing logic stays untouched)', extensible: ' (new code gets a seam for growth; existing logic stays untouched)', minimal: ' (smallest change only)' }[cfg.designBias]}`);
     console.log(`choices: ${flags.mode && flags.testMode && flags.ticketSystem ? `${flags.mode} · ${flags.testMode} · ${flags.ticketSystem}` : 'missing'}`);
-    console.log(`converge rounds: ${cfg.project?.converge?.maxRounds ?? 3}`);
+    const maxRounds = Math.floor(Number(cfg.project?.converge?.maxRounds));
+    const usedRounds = readState(work).rounds.converge;
+    console.log(`converge rounds: ${maxRounds >= 1 ? maxRounds : 3}${usedRounds ? ` (${usedRounds} used)` : ''}`);
     console.log(runtimeLine);
     console.log(`project.md: ${existsSync(join(dataDir, 'projects', project, 'project.md')) ? 'present' : 'missing (setup will detect it)'}`);
-    console.log(`step: ${s.current} (${done}/${STEPS.length} done); waiting: ${s.waitingFor ? `${s.waitingFor.kind}: ${s.waitingFor.text}` : 'nothing'}`);
+    console.log(`step: ${s.current} (${done}/${of} done); waiting: ${s.waitingFor ? `${s.waitingFor.kind}: ${s.waitingFor.text}` : 'nothing'}`);
     const runner = runnerStatus(work);
     console.log(`runner: ${runner.running ? `running (pid ${runner.pid}, since ${runner.startedAt})` : runner.orphan ? `not running, but the session of a killed runner still works (pid ${runner.orphan.pids.join(', ') || 'unknown'}, since ${runner.orphan.startedAt})` : 'not running'}`);
     const old = lastHistory(work);
@@ -624,6 +630,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const step = typeof args.step === 'string' ? args.step : '';
     const ids = [];
     if (args.from) {
+      if (args.id !== undefined || args.text !== undefined || args['text-file'] !== undefined) throw new Error('ask takes either --from with --q, or --id with --text / --text-file');
       const from = String(args.from);
       if (/[\\/]clarify[\\/]study[\\/]/.test(resolve(from))) throw new Error('a question found in clarify/study is asked from clarify/clarify.md (nqt:clarifier puts it there): its own id would collide with the same id of the main flow');
       const stem = basename(from).replace(/\.[^.]*$/, '');

@@ -6,6 +6,12 @@ export const STEPS = [
   'setup', 'analysis', 'screens', 'risk', 'brief', 'architect', 'checklist', 'test-design', 'free-qa',
   'design', 'plan', 'plan-check', 'implement', 'review', 'converge', 'report', 'final-checks', 'done',
 ];
+// "done" only says that nothing is left: it is not counted as a step.
+export function progress(s) {
+  const steps = STEPS.slice(0, -1);
+  return { done: steps.filter((x) => ['done', 'skipped'].includes(s.steps?.[x])).length, of: steps.length };
+}
+
 const STATUSES = ['pending', 'running', 'waiting', 'done', 'skipped'];
 
 const file = (workDir) => join(workDir, 'state.json');
@@ -90,9 +96,18 @@ export function reopenFrom(workDir, step) {
   const s = load(workDir);
   const archived = archiveResults(workDir, step, STEPS);
   for (const x of STEPS.slice(STEPS.indexOf(step))) s.steps[x] = 'pending';
+  for (const x of ['checklist', 'converge']) if (STEPS.indexOf(x) >= STEPS.indexOf(step)) s.rounds[x] = 0;
   s.waitingFor = null;
   s.current = step;
   return { ...writeState(workDir, s), archived };
+}
+
+// Rounds are counted here, not in a session's memory: a run cut off in the middle goes on counting.
+export function nextRound(workDir, what) {
+  if (!['checklist', 'converge'].includes(what)) throw new Error(`rounds are counted for checklist or converge, got: ${what}`);
+  const s = load(workDir);
+  s.rounds[what] = (Number(s.rounds[what]) || 0) + 1;
+  return writeState(workDir, s).rounds[what];
 }
 
 // Called when a run resumes: a clear-suggestion has done its job once the

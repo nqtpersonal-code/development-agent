@@ -49,11 +49,11 @@ test('runs fresh sessions until the ticket is done, and logs each one', async ()
   assert.equal(r.cost, 0.5 * r.sessions);
   assert.equal(readState(work).current, 'final-checks');
   assert.equal(lines.length, r.sessions);
-  assert.match(lines[0], new RegExp(`\(4/${STEPS.length} done\)`));
+  assert.match(lines[0], new RegExp(`\\(4/${STEPS.length - 1} done\\)`));
   assert.equal(STEPS.length, 18);
 });
 
-test('stops and waits for the owner at a red line', async () => {
+test('stops when a session leaves a question for the owner', async () => {
   const { work, claude, root } = setup('redline');
   const r = await runAutopilot({ root, work, ticket: '7', claude });
   assert.equal(r.reason, 'needs-owner');

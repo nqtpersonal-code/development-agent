@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, cpSync, renameSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, readdirSync, cpSync, renameSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { parseFrontmatter } from './frontmatter.mjs';
@@ -77,15 +77,27 @@ export function ensureDataDir(dataDir, pluginRoot) {
   }
   const cfg = join(dataDir, 'config.md');
   if (!existsSync(cfg)) {
-    writeFileSync(cfg, DEFAULT_CONFIG, 'utf8');
-    created.push('config.md');
+    try {
+      writeFileSync(cfg, DEFAULT_CONFIG, { encoding: 'utf8', flag: 'wx' });
+      created.push('config.md');
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+    }
   }
   const starters = join(pluginRoot, 'starter-patterns');
   if (existsSync(starters)) {
     for (const pack of readdirSync(starters)) {
       const dest = join(dataDir, 'patterns', pack);
       if (!existsSync(dest)) {
-        cpSync(join(starters, pack), dest, { recursive: true });
+        // Copied beside it, then renamed: runs that start at the same moment never see half a pack.
+        const part = `${dest}.${process.pid}.tmp`;
+        cpSync(join(starters, pack), part, { recursive: true });
+        try {
+          renameSync(part, dest);
+        } catch (e) {
+          rmSync(part, { recursive: true, force: true });
+          if (!existsSync(dest)) throw e;
+        }
         created.push(`patterns/${pack}`);
       }
     }

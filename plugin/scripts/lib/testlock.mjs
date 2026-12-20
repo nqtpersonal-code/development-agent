@@ -21,11 +21,12 @@ export function lockTests(work) {
   const hash = hashOf(work);
   const round = (state.testsLock?.round ?? 0) + 1;
   const lock = { hash, at: new Date().toISOString(), round };
-  writeState(work, { ...state, testsLock: lock });
-  keepLockedScenarios(work, FILE, round);
   const id = `lock-${round}`;
   logQuestion(work, { id, text: 'Test scenarios locked', step: 'test-design' });
   logAnswer(work, { id, answer: 'locked', by: 'lead' });
+  keepLockedScenarios(work, FILE, round);
+  // Last: a lock that is not in the log, or has no copy, must not count.
+  writeState(work, { ...state, testsLock: lock });
   return lock;
 }
 

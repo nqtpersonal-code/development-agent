@@ -513,3 +513,11 @@ Owner yêu cầu để tiết kiệm chi phí.
 - **Hỏi trước khi bắt đầu:** luồng chính không thấy tài liệu clarify nào thì hỏi một
   lần (`start-0`) có muốn tương tác 1-1 để clarify trước không. Có: chạy clarify rồi
   quay lại luồng chính. Script `start` quyết định lúc nào hỏi.
+
+## 13. Bổ sung 2026-12-20: runner và session không chồng nhau
+
+- Mỗi session của runner mang một mã riêng (`--session-id`), ghi trong
+  `autopilot.lock`. Runner chết mà session còn chạy thì tìm lại được theo mã đó:
+  `start` báo, `autopilot` từ chối chạy thêm, `autopilot --stop` dừng cả hai.
+- Session quá 2 giờ, hoặc runner bị ngắt, thì cả cây tiến trình bị dừng.
+- Số vòng converge và checklist đếm trong `state.json` (`--next-round`).

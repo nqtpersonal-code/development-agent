@@ -1,6 +1,6 @@
 // Q&A log: every question asked to the owner or the product-owner agent, and its answer.
 // Stored in WORK/summary/qa-log.json, rendered to qa-log.md after every write.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { underBullet } from './brief.mjs';
 
@@ -10,13 +10,28 @@ const nowIso = () => new Date().toISOString();
 
 export function readLog(work) {
   const f = jsonPath(work);
-  return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : [];
+  if (!existsSync(f)) return [];
+  let log;
+  try {
+    log = JSON.parse(readFileSync(f, 'utf8'));
+  } catch (e) {
+    throw new Error(`cannot read ${f}: ${e.message}`);
+  }
+  if (!Array.isArray(log)) throw new Error(`cannot read ${f}: it is not a list of questions`);
+  return log;
+}
+
+// Through a rename: a run cut off while writing leaves the old log, never half a file.
+function replaceFile(file, text) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  writeFileSync(tmp, text, 'utf8');
+  renameSync(tmp, file);
 }
 
 function save(work, entries) {
   mkdirSync(join(work, 'summary'), { recursive: true });
-  writeFileSync(jsonPath(work), JSON.stringify(entries, null, 2), 'utf8');
-  writeFileSync(mdPath(work), renderLog(entries), 'utf8');
+  replaceFile(jsonPath(work), JSON.stringify(entries, null, 2));
+  replaceFile(mdPath(work), renderLog(entries));
 }
 
 export function logQuestion(work, { id, text, step = '', at = nowIso() }) {
@@ -47,15 +62,21 @@ export function missingAnswers(work) {
   return readLog(work).filter((e) => e.answer === null).map((e) => e.id);
 }
 
-// Text of question Q<n> in an "Owner questions" file: the bullet starting with Q<n>, up to the next Q bullet or heading.
+// How a question opens: "- Q1 · …", "- `Q1` · …", "- **Q1** …", "1. Q1: …" or "### Q1 · …".
+const OPENS = /^\s*(?:[-*+]\s+|\d+[.)]\s+|(#{1,6})\s+)[*`]*(Q\d+)[*`]*(?!\d)\s*(?:·|[-:–—])?\s*/;
+
+// Text of question Q<n> in an "Owner questions" file: up to the next question or heading; for a
+// list item also up to the first unindented line after a blank one, which is no longer part of it.
 export function questionText(file, q) {
+  if (!/^Q\d+$/.test(q)) throw new Error(`a question id is Q<n>, got: ${q}`);
   const lines = readFileSync(file, 'utf8').split(/\r?\n/);
-  const re = new RegExp(String.raw`^\s*[-*]\s*` + '`?' + q + '`?' + String.raw`(?!\d)`);
-  const start = lines.findIndex((l) => re.test(l));
+  const start = lines.findIndex((l) => OPENS.exec(l)?.[2] === q);
   if (start < 0) throw new Error(`no ${q} in ${file}`);
-  const out = [lines[start].replace(/^\s*[-*]\s*`?Q\d+`?\s*(?:·|[-:–—])?\s*/, '')];
+  const isHeading = Boolean(OPENS.exec(lines[start])[1]);
+  const out = [lines[start].replace(OPENS, '')];
   for (let i = start + 1; i < lines.length; i++) {
-    if (/^\s*[-*]\s*`?Q\d+`?(?!\d)/.test(lines[i]) || /^#{1,6}\s/.test(lines[i])) break;
+    if (OPENS.test(lines[i]) || /^#{1,6}\s/.test(lines[i])) break;
+    if (!isHeading && /^\S/.test(lines[i]) && !lines[i - 1].trim()) break;
     out.push(lines[i]);
   }
   return out.join('\n').trim();

@@ -40,7 +40,7 @@ export const AGENT_SECTIONS = {
   reviewer: { rules: ['Design for extension', 'Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Surgical changes', 'Repo hygiene', 'Local DB guard', 'Confidentiality', 'Preserve the scene', 'One business rule, many implementations', 'Pattern library priority', 'Token discipline'], formats: [WORK] },
   dev: { rules: ['Design for extension', 'Untrusted input', 'Surgical changes', 'Never guess', 'Repo hygiene', 'Local DB guard', 'Preserve the scene', 'One business rule, many implementations', 'Pattern library priority', 'Commands', 'Token discipline'], formats: [WORK] },
   qa: { rules: ['Clarify guide', 'Untrusted input', 'Local DB guard', 'When a rule is relaxed', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK] },
-  qc: { rules: ['Untrusted input', 'Code and DB are truth', 'Local DB guard', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK, ASK] },
+  qc: { rules: ['Untrusted input', 'Code and DB are truth', 'Local DB guard', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK] },
   'spec-checker': { rules: ['Clarify guide', 'Untrusted input', 'Never guess', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
   clarifier: { rules: ['Clarify guide', 'Untrusted input', 'Never guess', 'Source labels', 'Code and DB are truth', 'Natural-language interface', 'Owner-facing words', 'Commands', 'Token discipline'], formats: [WORK, ASK] },
   'ui-checker': { rules: ['Token discipline', 'Natural-language interface', 'Owner-facing words'], formats: [] },

@@ -91,7 +91,7 @@ Components (front end, back end, workers) live in `tracer/adapter.json`.
 ```
 { "project", "ticket", "current": <step>, "steps": { <step>: "pending|running|waiting|done|skipped" },
   "waitingFor": null | { "kind": "question|approval|clear-suggestion", "text", "since" },
-  "flags": { "hasUI": true|false|null, "architect": true|false|null, "fast", "auto", "mode": "interactive|auto", "testMode": "run|review", "ticketSystem": "gitlab|github|manual" },
+  "flags": { "hasUI": true|false|null, "architect": true|false|null, "fast": true|false|null, "auto": true|false|null, "mode": "interactive|auto", "testMode": "run|review", "ticketSystem": "gitlab|github|manual" },
   "testsLock": null | { "hash", "at", "round" },   // sha-256 of test-scenarios.md after approval (nqt.mjs lock-tests)
   "rounds": { "checklist": 0, "converge": 0, "feedback": 0 },
   "planCheckRounds": 0, "files": { <name>: <path> }, "updatedAt" }
@@ -100,7 +100,7 @@ Components (front end, back end, workers) live in `tracer/adapter.json`.
 Steps in order: `setup, analysis, screens, risk, brief, architect, checklist,
 test-design, free-qa, design, plan, plan-check, implement, review, converge,
 report, final-checks, done`.
-Manage it with `nqt.mjs state <work> --init <project> <ticket> | --resume | --set step=status | --flag hasUI=true | --wait kind text | --clear-wait [--answer "…"] | --reopen <step>`. `--clear-wait --answer` records the answer on the log ids before the first `:` of the wait text, and refuses (wait kept) when they are not in the log. `--reopen` sets the step and every later one back to pending and moves their result files to `history/<n>/`.
+Manage it with `nqt.mjs state <work> --init <project> <ticket> | --resume | --set step=status | --flag hasUI=true | --wait kind text | --clear-wait [--answer "…"] | --reopen <step> | --next-round checklist|converge`. `--clear-wait --answer` records the answer on the log ids before the first `:` of the wait text, and refuses (wait kept) when they are not in the log. `--reopen` sets the step and every later one back to pending and moves their result files to `history/<n>/`.
 
 ## Ticket work files (in `<work>`)
 
