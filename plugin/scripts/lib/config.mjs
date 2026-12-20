@@ -14,7 +14,8 @@ language: vi
 #   extensible = the same, decided without asking
 #   minimal    = the smallest change only
 designBias: ask
-# Model per agent, overriding the plugin's default (sonnet for most agents, haiku for setup and ui-checker).
+# Model per agent, overriding the plugin's default: haiku for easy work (setup, ui-checker), opus where a mistake
+# is expensive (code-tracer, architect, reviewer, product-owner), sonnet for all the others.
 # Values: haiku | sonnet | opus | inherit (= the model of your session). A project can override it in project.md.
 agentModels:
   # reviewer: opus
@@ -23,6 +24,7 @@ agentModels:
 # first. A run stops when its cost passes maxCostUsd.
 autopilot:
   maxCostUsd: 10
+  # model: sonnet     # model of the lead in an automatic run (haiku | sonnet | opus | inherit)
   # redLines:
   #   - deleting or rewriting existing data in bulk
   #   - how money is calculated
@@ -116,7 +118,8 @@ const asAutopilot = (v) => {
   const a = asMap(v);
   const cost = Number(a.maxCostUsd);
   const lines = [].concat(a.redLines ?? []).map(String).filter(Boolean);
-  return { maxCostUsd: Number.isFinite(cost) && cost > 0 ? cost : 10, redLines: lines.length ? lines : DEFAULT_RED_LINES };
+  const model = MODELS.includes(String(a.model)) ? String(a.model) : 'sonnet';
+  return { model, maxCostUsd: Number.isFinite(cost) && cost > 0 ? cost : 10, redLines: lines.length ? lines : DEFAULT_RED_LINES };
 };
 
 export function loadConfig(dataDir) {

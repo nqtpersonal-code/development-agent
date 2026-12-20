@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Returns only the requested "## " sections of a markdown file, so each agent
@@ -16,6 +16,16 @@ export function ruleSections(file, headings) {
 
 const WORK = 'Ticket work files (in `<work>`)';
 const ASK = 'Owner questions';
+
+// Which agents run on which model, read from the agent files so nothing has to repeat the list.
+export function agentModelTiers(pluginRoot) {
+  const tiers = { haiku: [], sonnet: [], opus: [] };
+  for (const f of readdirSync(join(pluginRoot, 'agents')).filter((n) => n.endsWith('.md')).sort()) {
+    const model = /^model:\s*(\S+)/m.exec(readFileSync(join(pluginRoot, 'agents', f), 'utf8'))?.[1];
+    (tiers[model] ??= []).push(f.slice(0, -3));
+  }
+  return tiers;
+}
 
 // What each agent must know, fetched in one command (`nqt.mjs brief-for <agent>`).
 export const AGENT_SECTIONS = {

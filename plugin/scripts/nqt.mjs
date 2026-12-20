@@ -27,7 +27,7 @@ import { detectHost, fetchTicket } from './lib/githost.mjs';
 import { resolveProject, rememberProject } from './lib/project-id.mjs';
 import { listRepos, resolveComponents } from './lib/workspace.mjs';
 import { snapshot, compareSnapshots, detectComponents, adapterNeeded } from './lib/health.mjs';
-import { ruleSections, agentBrief, stepGuide } from './lib/docs.mjs';
+import { ruleSections, agentBrief, stepGuide, agentModelTiers } from './lib/docs.mjs';
 import { planCheck } from './lib/plancheck.mjs';
 import { checkWork, CHECKED_STEPS } from './lib/workcheck.mjs';
 import { findSilenced } from './lib/silenced.mjs';
@@ -43,6 +43,7 @@ import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, plainText, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
 import { logQuestion, logAnswer, hasQuestion, questionText, nextId, readLog } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
+import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
 import { runSql } from './lib/sql.mjs';
@@ -539,7 +540,8 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     console.log(`PLUGIN="${slash(pluginRoot)}"\nDATA="${slash(dataDir)}"\nPROJECT=${project} (${found.source})\nPROJECT_ROOT="${slash(root)}"\nWORK="${slash(work)}"\nLANGUAGE=${cfg.language}`);
     console.log(`nicknames: ${nick}`);
     const overrides = Object.entries(cfg.agentModels);
-    console.log(`agent models: each agent's own (sonnet; haiku for setup and ui-checker)${overrides.length ? `; pass model= when dispatching: ${overrides.map(([a, m]) => `${a}=${m}`).join(', ')}` : ''}`);
+    const tiers = agentModelTiers(pluginRoot);
+    console.log(`agent models: opus for ${tiers.opus.join(', ')}; haiku for ${tiers.haiku.join(', ')}; sonnet for the rest (each agent's own)${overrides.length ? `; pass model= when dispatching: ${overrides.map(([a, m]) => `${a}=${m}`).join(', ')}` : ''}`);
     // Autopilot only for this session: --auto, or NQT_AUTOPILOT=1 set by the autopilot runner. Opening the
     // ticket normally afterwards is "with the owner" (the main session: "good enough?", feedback); the flag stays only
     // as a record that the product-owner agent answered some questions (the final report lists them).
@@ -719,6 +721,30 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     console.log(`summary: ${r.copied.length} image(s) copied, ${r.missing.length} missing`);
     for (const m of r.missing.slice(0, 4)) console.log(`  missing: ${m}`);
   },
+  // final-checks <WORK> --project p [--root dir] [--timeout minutes]: the project's unit tests (runTests)
+  // and lint / type check (runChecks), only after the owner said the result is good enough.
+  // final-checks <WORK> --accept unit-tests|lint-types --reason "…": the owner keeps a failure.
+  async 'final-checks'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: final-checks <WORK> --project p [--root dir] [--timeout minutes] | <WORK> --accept unit-tests|lint-types --reason "…"');
+    if (args.accept !== undefined) {
+      const c = acceptFailure(work, String(args.accept), args.reason === true ? '' : args.reason);
+      console.log(`final-checks: ${c.name} failure accepted — ${c.accepted}`);
+      return 0;
+    }
+    const ctx = projectContext(args);
+    const minutes = Number(args.timeout) > 0 ? Number(args.timeout) : 30;
+    // Tests may write to the database they are configured for.
+    if (ctx.dbUrl) assertLocalDb(ctx.dbUrl, ctx.confirmedLocalHosts);
+    const r = await runFinalChecks({ work, root: ctx.root, runTests: ctx.fm.runTests, runChecks: ctx.fm.runChecks, timeoutMs: minutes * 60 * 1000 });
+    for (const c of r.checks) {
+      console.log(`${c.name}: ${c.status}${c.status === 'none' ? ` (${c.note})` : ` (${c.seconds} s)${c.note ? ` — ${c.note}` : ''}`}`);
+      if (c.status !== 'fail') continue;
+      for (const l of logTail(work, c.name)) console.log(`  ${l}`);
+      console.log(`  full log: ${slash(join(work, 'checks', `${c.name}.log`))}`);
+    }
+    return r.checks.some((c) => c.status === 'fail') ? 1 : 0;
+  },
   'lock-tests'(args) {
     const work = args._[0];
     if (!work) throw new Error('usage: lock-tests <WORK>');
@@ -787,7 +813,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const r = runAutopilot({
       root, work, ticket, dataDir, project: typeof args.project === 'string' ? args.project : undefined, maxCostUsd,
       maxSessions: Number(args['max-sessions']) > 0 ? Number(args['max-sessions']) : 12,
-      model: typeof args.model === 'string' ? args.model : undefined,
+      model: typeof args.model === 'string' ? args.model : cfg.autopilot.model === 'inherit' ? undefined : cfg.autopilot.model,
       feedback: typeof args.feedback === 'string' ? slash(resolve(args.feedback)) : undefined,
       onSession: (line) => console.log(`  ${line}`),
     });

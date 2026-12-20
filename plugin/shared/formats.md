@@ -45,8 +45,9 @@ baseBranch: dev                  # or main
 branchPattern: feature/{ticket}-{slug}
 commitConvention: <e.g. conventional commits, or "follow git log">
 runApp: <command(s) to start each component, with absolute paths so app-check can tell which folder runs>
-runTests: <command to run the test suite, or none>
-writeTests: no                  # yes = the project requires automated tests for changes (write them its way); no = never add tests or test frameworks
+runTests: <command that runs all unit tests once from the project folder, or none>
+runChecks: <lint and type check, e.g. npm run lint && npm run typecheck, or none>   # both run only in the final checks, after the owner says the result is good enough
+writeTests: no                  # yes = the project requires automated tests for changes (written during implementation, run in the final checks); no = never add tests or test frameworks
 appUrl: http://localhost:5173      # the web app; its port is checked with nqt.mjs app-check
 apiUrl: http://localhost:3101      # the server, when separate
 dbEngine: postgres | mysql | sqlserver
@@ -98,7 +99,7 @@ Components (front end, back end, workers) live in `tracer/adapter.json`.
 
 Steps in order: `setup, analysis, screens, risk, brief, architect, checklist,
 test-design, free-qa, design, plan, plan-check, implement, review, converge,
-report, done`.
+report, final-checks, done`.
 Manage it with `nqt.mjs state <work> --init <project> <ticket> | --resume | --set step=status | --flag hasUI=true | --wait kind text | --clear-wait [--answer "…"] | --reopen <step>`. `--clear-wait --answer` records the answer on the log ids before the first `:` of the wait text, and refuses (wait kept) when they are not in the log. `--reopen` sets the step and every later one back to pending and moves their result files to `history/<n>/`.
 
 ## Ticket work files (in `<work>`)
@@ -147,6 +148,7 @@ under the headings is in the owner's language. An empty section says "none".
 | `ui/ui-report.md` | ui-checker | the findings in user language, with the screenshots per viewport under `ui/<screen-slug>/` (qc's qa-report.md points to it) |
 | `history/` | `nqt.mjs state --reopen`, `lock-tests` | `history/<n>/`: the results moved away by the n-th reopen (`review.md`, `superpowers-review.md`, `qa-report.md`, `summary/test-results.md` with `summary/img/`, `ui/`, `final-report.md`, those the reopened steps make again), for reference only, never a current result; `history/test-scenarios.lock-<r>.md`: the scenarios as approved at lock round r |
 | `autopilot.lock` | `nqt.mjs autopilot` | pid and start time of the runner working on this ticket; a second one refuses to start while that pid is alive; removed when the runner stops |
+| `final-checks.json`, `checks/` | `nqt.mjs final-checks` | result of the project's unit tests (`unit-tests`) and lint / type check (`lint-types`): pass / fail / none, accepted failures with the reason, the state of the code they ran on; full output in `checks/<name>.log` |
 | `final-report.md` | orchestrator | in autopilot first a **Decisions made for you** section (from `po-decisions.md`, lowest confidence first, each with what would change); what changed (natural language), TC → where implemented → which test proves it, review and QA results, not tested, **Already in the system before this ticket** (seen, not changed), Technical part: commits and diff summary |
 
 ### ticket-brief.md sections

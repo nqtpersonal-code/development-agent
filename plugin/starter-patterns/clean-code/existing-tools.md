@@ -12,9 +12,9 @@ A linter's finding is a fact; an agent's opinion about style is not. When the pr
 - Exit code 1 when there is a finding; the output lists `file:line [tool rule, severity] message`.
 
 ## How to use the result
-- **dev**: before finishing, run it with the base branch from `project.md`; fix findings on the lines you added; leave every other warning alone. A finding you cannot fix without touching other code goes in the notes.
-- **reviewer**: run it, report each error-level finding on added lines as **important** (a warning as **minor**) with the line, unless the project's team rules say otherwise. A tool finding needs no extra proof; its rule id is the evidence.
-- Both: a formatter check (`prettier --check`, `dotnet format --verify-no-changes`) is worth running only when the project already uses that formatter, only on the changed files, and a failure is fixed on the added lines only.
+- **When**: only in the final checks, after the owner says the result is good enough; never during implementation or review.
+- **dev** (`FINAL_CHECKS=yes`): use it to tell the errors on lines this ticket added (fix them) from older ones (leave them, report them). A finding you cannot fix without touching other code goes in the notes.
+- A formatter check (`prettier --check`, `dotnet format --verify-no-changes`) is worth running only when the project already uses that formatter, only on the changed files, and a failure is fixed on the added lines only.
 
 ## What this does not replace
 A clean lint run says nothing about whether the ticket is met, whether a business rule is duplicated, or whether the change points are all patched. Those stay with the tracer, the reviewer and QA.

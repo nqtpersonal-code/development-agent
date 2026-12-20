@@ -61,7 +61,7 @@ Save: `S --flag mode=interactive|auto --flag testMode=run|review --flag ticketSy
 **`mode=auto`** → this session does not work the ticket; the background runner does. Read the last 8 lines of `WORK/autopilot.log` (if it exists):
 - **`runner: running`** (whatever the mode) → tell the owner the progress from those lines (step reached, sessions, cost); never start a second runner (`autopilot` refuses one anyway) and do not work the ticket here. End your turn.
 - **Runner stopped unfinished** (`runner: not running` and the last line is `stop: cost-cap | stuck | error | too-many-sessions | needs-owner`, or there is no `stop:` line after the last `start:`: it was killed, for example by a restart of the computer) → say why in one line and the step reached, then one question (logged with `ask --id approval-next` + `answer --by owner`): `Continue automatically (Recommended)` · `Switch to interactive`. On `cost-cap`, add a second question in the same call: the new cap (`$<double the old>` recommended, two other amounts). Switch → `S --flag mode=interactive`, then run the flow here (3). Continue → start the runner as below (with `--max-cost` when a new cap was given).
-- **Ticket finished** (`step: done`, or the log's last line is `stop: finished`) and the owner has not yet said whether it is good enough → section 5 from "Summary".
+- **Ticket finished** (`step: final-checks` or `done`, or the log's last line is `stop: finished`) and the owner has not yet said whether it is good enough → section 5 from "Summary".
 - **No runner yet** → start it:
   1. Tell the owner in one or two lines, in `LANGUAGE`: the team works the ticket alone; the product-owner agent answers questions from the ticket, the owner's earlier decisions and how the system already works; red lines (bulk data changes, how money is calculated, permissions, personal data, a self-contradicting ticket) do not stop it — it picks the narrowest option that keeps today's behaviour and tags it `[RED LINE]`, listed first in the Q&A log and the final report; it stops only at the cost cap (default from `config.md`, $10, or the owner's "max $N") or when it is stuck (usually an environment failure: a DB or app that will not start); nothing is pushed.
   2. The ticket text must be reachable without anyone pasting it later: when `ticketSystem=manual` and `WORK/ticket.md` does not exist (start's work files), ask once now — in plain text — for the ticket text or a file path; save pasted text verbatim to a UTF-8 file in the scratchpad.
@@ -80,11 +80,11 @@ Save: `S --flag mode=interactive|auto --flag testMode=run|review --flag ticketSy
    A waiting question **without a log id** (`Q1, Q2`, plain words: a ticket from an older version) → ask it again through `ask`: `N ask "WORK" --from "WORK/<file>.md" --q Q1,Q2` when its file is known, else `--id approval-next --text-file <f>`; then `S --wait question "<the ids it printed>: <what>"` and go on as usual. `--clear-wait --answer` refuses a wait whose ids are not in the log, and keeps it.
    `start` prints `code changed since analysis: …` → the code under places the impact map relies on changed after it was written (a pull, a rebase, someone else's commit). Before anything else, dispatch `nqt:code-tracer` with `TASK=re-check` for exactly those files, update the map, and tell the owner in one line if a conclusion changed. `code moved since analysis … none cited` needs nothing.
 2. `start` already printed the current step's instructions, and every `state --set <step>=done|skipped` prints the next step's instructions in the same call — follow them; there is no separate call per step. Use `guide --step <step>` only for a step you have not been shown (e.g. `build-adapter`, `doubt`, `fast-path`). Never read the whole flow.
-3. Announce each step to the owner with its name (in `LANGUAGE`) and position, e.g. "Step Analysis (2/16)".
+3. Announce each step to the owner with its name (in `LANGUAGE`) and position, e.g. "Step Analysis (2/17)".
 
 Short path (`start` printed `fast path`): after analysis, follow `guide --step fast-path` instead of the guides of the steps it skips.
 
-Order: setup → analysis → screens → risk → brief → architect → checklist → test-design → free-qa → design → plan → plan-check → implement → review → converge → report.
+Order: setup → analysis → screens → risk → brief → architect → checklist → test-design → free-qa → design → plan → plan-check → implement → review → converge → report → final-checks.
 
 | step | display name |
 |---|---|
@@ -104,11 +104,12 @@ Order: setup → analysis → screens → risk → brief → architect → check
 | review | Review |
 | converge | Test rounds (code ↔ spec) |
 | report | Report |
+| final-checks | Final checks (unit tests, lint) |
 
 Show these names translated into `LANGUAGE`; nicknames from `start` replace them.
 
 Dispatching:
-- Models: each agent runs on its own model (sonnet; haiku for setup and ui-checker). When `start` prints `pass model= when dispatching: reviewer=opus, …`, pass that model in the dispatch of that agent.
+- Models: each agent runs on its own model (`start` prints them: opus where a mistake is expensive, haiku for easy work, sonnet for the rest). Every **other** subagent you or a superpowers skill dispatches gets an explicit `model=`: `sonnet`, or `haiku` for a purely mechanical job (copy, rename, list, collect); never leave it out, it would run on this session's model. When `start` prints `pass model= when dispatching: reviewer=opus, …`, pass that model in the dispatch of that agent.
 - nqt agents: `nqt:product-owner` (autopilot only), `nqt:setup`, `nqt:ba`, `nqt:code-tracer`, `nqt:screen-designer`, `nqt:system-explainer`, `nqt:architect`, `nqt:risk-analyst`, `nqt:spec-checker`, `nqt:qa`, `nqt:plan-checker`, `nqt:dev`, `nqt:reviewer`, `nqt:qc`, `nqt:ui-checker` (bare names if your harness lists them without the prefix). Coding and fixes go to `nqt:dev`; planning and plan fixes go to general-purpose subagents, as the guide says.
 - Pass paths, not content: `PLUGIN`, `DATA`, `PROJECT`, `TICKET`, `PROJECT_ROOT`, `WORK`, `LANGUAGE` + step inputs. `qa` always gets `TEST_MODE` (= `testMode` from the choices); `qc` gets `TEST_MODE`, `ROUND`, `BASE` and `PREV`. Owner corrections given at an approval are appended to `WORK/corrections.md` (`- <date> · <approval log id> · <the owner's words, verbatim>`, never rewritten), and **every** `nqt:ba` `MODE=brief` dispatch passes `CORRECTIONS_FILE=WORK/corrections.md` when it exists. Agents read files and load their own rules.
 - Never open the agents' work files to re-check or recount them; read their ≤15-line return. Need more detail? Ask the agent to put it in its return next time. Open a file only for a part you must show the owner verbatim.
@@ -137,7 +138,7 @@ The report step ends here (both modes; in automatic mode the runner has finished
 
 Ask (logged: `ask --id approval-next`): **Is the result good enough to finish?** `Good enough (Recommended)` · `Not yet` (the owner writes the comment in the "Other" box). Record the answer with `answer --by owner`.
 
-- **Good enough** → `S --set report=done` (if not already done); remind the owner to review the diff and push themselves; suggest `/nqt:retro <ticket>` in a fresh session.
+- **Good enough** → `S --set report=done` (if not already done), then `guide --step final-checks` and follow it here, in both modes: the project's unit tests, lint and type check run now, for the first time. When they are done, remind the owner to review the diff and push themselves; suggest `/nqt:retro <ticket>` in a fresh session. A session that resumes at `final-checks` after the owner already said good enough (the approval is in the Q&A log) does not ask again.
 - **Not yet** → feedback round `n` (1, 2, … — one more than the highest `feedback-<n>.md` among the work files):
   1. `N ask "WORK" --id F<n> --text-file <f>` (the question as asked) and `N answer "WORK" --q F<n> --file <f2> --by owner`, where `<f2>` is a UTF-8 file that holds the owner's comment verbatim and nothing else (the whole file is the answer; log only).
   2. **Sort and decide here, in both modes, before anything runs** (the owner is in this session): sort each point as **code** (the code does not do what the brief says) · **test** (a scenario is wrong or missing) · **small change** (a small change to what is asked) · **large change** (a new screen, a change to how data is stored). Tell the owner the sorting in two or three lines. Ask the owner now (logged, `ask --id approval-next`) whatever the fixes need decided — always, for a large change: `Make it a new ticket (Recommended)` · `Do it in this ticket`.
@@ -162,6 +163,7 @@ Nobody is at the keyboard. Run the same flow, with these changes:
 - Converge round limit reached → stop the rounds, put the unmatched part first in the final report and go on to the report (no extra rounds).
 - `/clear` boundaries: do what `boundary:` says and end the session; the runner starts a fresh one.
 - **Feedback round** (the runner's prompt names a `feedback-<n>.md`): the owner's session already sorted it and decided every question in it, so the product-owner decides none of it. Read it first; before the step you are at, apply each item **not yet ticked** as section 5, step 4 says for its kind (test or small change → the product-owner approves the updated scenarios, then `lock-tests`), commit, then tick it (`- [x]`) in the file. Skip ticked items: every later session gets the same prompt. All items ticked → the round is done; just continue the flow.
+- Never run `final-checks`: it waits for the owner's "good enough". The report says that unit tests, lint and type checks have not run yet.
 - The report step ends with `S --set report=done` (the runner then stops); the "good enough?" question is asked later in the owner's session.
 - The **final report starts with "Decisions made for you"** (from `WORK/po-decisions.md`): red-line decisions first, then the others lowest confidence first, each with its source and what would change if the owner chose differently, so the owner reviews them before pushing.
 

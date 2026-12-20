@@ -67,7 +67,7 @@ function scriptsOf(root, component) {
   const pkg = join(dir, 'package.json');
   if (existsSync(pkg)) {
     const s = JSON.parse(readFileSync(pkg, 'utf8')).scripts ?? {};
-    return Object.fromEntries(['dev', 'start', 'start:dev', 'serve', 'build', 'test'].filter((k) => s[k]).map((k) => [k, s[k]]));
+    return Object.fromEntries(['dev', 'start', 'start:dev', 'serve', 'build', 'test', 'lint', 'typecheck', 'type-check', 'check'].filter((k) => s[k]).map((k) => [k, s[k]]));
   }
   const csproj = existsSync(dir) ? readdirSync(dir).find((n) => n.endsWith('.csproj')) : null;
   return csproj ? { run: `dotnet run --project ${component.root}/${csproj}` } : {};

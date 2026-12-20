@@ -5,7 +5,7 @@ Read only the section of the step you are on: `node "PLUGIN/scripts/nqt.mjs" gui
 message to the owner in `LANGUAGE` ("rules.md → Owner-facing words"). Every
 dispatch passes `PLUGIN`, `DATA`, `PROJECT`, `TICKET`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`.
 
-Order: setup → analysis → screens → risk → brief → architect → checklist → test-design → free-qa → design → plan → plan-check → implement → review → converge → report.
+Order: setup → analysis → screens → risk → brief → architect → checklist → test-design → free-qa → design → plan → plan-check → implement → review → converge → report → final-checks.
 
 **Questions rule** (SKILL.md, section 4): every question to the owner — or, in autopilot, to `nqt:product-owner` — is logged first with `N ask` (from an agent's file: `--from "WORK/<file>.md" --q Q1,Q2` → ids `<file stem>-Q<n>`; otherwise `--id approval-next` / `free-next` / `<id>` with `--text-file`), and its answer recorded with `N answer --q <id> … --by owner|product-owner|lead` (only file-question answers such as `ba-Q1` go into the brief's Owner answers; the others are log-only) (non-ASCII or several lines: a UTF-8 file with only the words, `--q <id> --file <f>`; several answers in one file: each starts with `<id>: ` and runs on to the next id, `--file <f>` alone; red line: `--red-line`, one call per question). "Ask" and "approval" below always mean exactly that. When you re-dispatch an agent that writes questions, tell it to number new questions after the last id it already wrote, so log ids stay unique.
 
@@ -132,7 +132,19 @@ Each round `k` (from 1):
 2. In autopilot (`start` printed `mode: autopilot`) the report opens with **Decisions made for you** from `WORK/po-decisions.md`: `[RED LINE]` decisions first, then the others lowest confidence first, each in one line with its source and confidence and what would change if the owner chose differently. Failures left after the converge round limit come right after it. Each feedback round adds an entry under **Rounds** (the earlier ones are in the `final-report.md` of `results before the last reopen:`; copy them).
    **Checkpoint 7** — what changed for users; TC → where implemented → proof table; review and test-round results (screenshots for UI, `file:line` in code review mode); what was not tested; **already in the system before this ticket** (problems or odd data the team saw but did not change, e.g. a deleted student still listed on another page — from impact.md, review.md and qa-report.md); then a "Technical part" with commits per repo (`git log BASE..HEAD --oneline` in each repo from `N repos`). The owner pushes; suggest `/nqt:retro <ticket>` in a fresh session.
 3. `N summary "WORK"`, then `N check-work "WORK" --step report --root "PROJECT_ROOT"` — a logged question without an answer, a TC missing from the test results, or scenarios changed after the lock → fix that first (record the answer; `qc` again; `qa` + approval + `lock-tests`).
-4. Interactive → the **"Is the result good enough to finish?"** round of SKILL.md (section 5); `S --set report=done` only when the owner says good enough. Autopilot → `S --set report=done`; the owner is asked in their own session.
+4. Interactive → the **"Is the result good enough to finish?"** round of SKILL.md (section 5); `S --set report=done` only when the owner says good enough; it prints the final checks, which start then. Autopilot → `S --set report=done`; the owner is asked in their own session.
+
+## final-checks
+
+Only after the owner said the result is **good enough** (both modes; in automatic mode the runner has stopped and you are in the main session). This is the first and only place where the project's unit tests, lint and type check run.
+
+1. `N final-checks "WORK" --project PROJECT --root "PROJECT_ROOT"` in the background (it can take minutes; `--timeout <minutes>`, default 30). It runs `runTests`, then `runChecks` from project.md, all of both even when the first fails, and prints pass / fail with the end of each log. `none` because project.md has no command while the project clearly has one (a `test`, `lint` or `typecheck` script, a test project) → ask the owner once for the command (logged), write it into project.md, run again.
+2. All pass or `none` → point 5.
+3. A failure → `nqt:dev` `MODE=fix` `FINAL_CHECKS=yes` with `FINDINGS=<the failing tests or rules, and the path of the log>`. It returns for each failure: **caused by this change** (fixed) or **there before** (untouched by the diff; not fixed). A test is never weakened, skipped or deleted to pass; a test that contradicts an agreed TC is a question for the owner.
+   - The fix changed what the app does (not only tests, types or formatting) → `nqt:reviewer` on the fix, then **all** locked scenarios again (`nqt:qc`, as in converge), and tell the owner what changed since they said good enough.
+   - Then run point 1 again: the results must be of the final code.
+4. Failures that were there before the ticket → tell the owner which, and ask (logged): `Leave them, they are not from this ticket (Recommended)` · `Fix them too`. Leave → `N final-checks "WORK" --accept unit-tests|lint-types --reason "<owner's words>"`. Still failing after 3 fix rounds → show what is left and ask the same way.
+5. `N check-work "WORK" --step final-checks --root "PROJECT_ROOT"` (it fails when the code changed after the checks), add a **Final checks** section to `WORK/final-report.md` (each command, result, accepted failures with the reason), `N summary "WORK"`, `S --set final-checks=done`. Tell the owner the result in one line, then that they review the diff and push themselves.
 
 ## fast-path
 
@@ -144,7 +156,7 @@ Only when the owner (or, in autopilot, the product-owner agent) chose the short 
 5. `S --set free-qa=skipped --set design=skipped`.
 6. **plan + plan-check + implement in one dispatch**: `nqt:dev` with `MODE=fast`. It writes a short `WORK/plan.md` (≤ 3 tasks), runs the plan-check script itself, then builds it. No plan approval on this path.
    Then `check-work --step implement`; `S --set plan=done --set plan-check=done --set implement=done` (no superpowers code review on this path; the nqt reviewer runs next).
-7. **review**, **converge** (UI checker only if a screen changed) and **report** as usual.
+7. **review**, **converge** (UI checker only if a screen changed), **report** and **final-checks** as usual.
 
 If anything found later breaks a fast-path condition (another must-patch place, a data change, a new server call), stop, tell the owner, `S --flag fast=false`, and continue with the full flow from the step you are at.
 

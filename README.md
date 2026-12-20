@@ -66,12 +66,14 @@ The first time with a project, the team detects what it can and asks you a few q
 
 **Cost cap (automatic mode):** the cap applies to each automatic run, not to the whole ticket. Continuing a stopped run, and each feedback round you send back to automatic, starts a new run with its own cap; `WORK/autopilot.log` shows what each run cost.
 
-**Cost:** agents run on Sonnet (Haiku for setup and the UI checker) whatever model your session uses. To give one agent a stronger model, add it to `config.md`:
+**Cost:** each agent has its own model, whatever model your session uses: Haiku for easy work (setup, UI checker), Opus where a mistake is expensive (code tracer, architect, reviewer, product owner), Sonnet for all the others. The lead of an automatic run uses Sonnet; in interactive mode the lead is your own session, so start it on Sonnet to save more. To change one agent, add it to `config.md`:
 
 ```
 agentModels:
-  reviewer: opus
+  reviewer: sonnet
 ```
+
+**Unit tests, lint and type checks run once, at the end.** When the project requires unit tests (`writeTests: yes`), they are written with the code but not run. After you say the result is good enough, the final checks run all of them (`runTests`, `runChecks` in `project.md`); what this ticket broke is fixed, what was broken before is shown to you. If a fix changes behaviour, the test scenarios run again.
 
 ## Connecting to a GitLab (or GitHub) project
 

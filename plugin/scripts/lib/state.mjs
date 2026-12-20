@@ -4,7 +4,7 @@ import { archiveResults } from './history.mjs';
 
 export const STEPS = [
   'setup', 'analysis', 'screens', 'risk', 'brief', 'architect', 'checklist', 'test-design', 'free-qa',
-  'design', 'plan', 'plan-check', 'implement', 'review', 'converge', 'report', 'done',
+  'design', 'plan', 'plan-check', 'implement', 'review', 'converge', 'report', 'final-checks', 'done',
 ];
 const STATUSES = ['pending', 'running', 'waiting', 'done', 'skipped'];
 
@@ -37,6 +37,8 @@ export function migrateState(s) {
   const finished = old.report === 'done' || old.done === 'done';
   if (old.checklist === undefined && (finished || settled('test-design'))) steps.checklist = 'skipped';
   if (old.converge === undefined && finished) steps.converge = 'skipped';
+  // 0.17 ended at the report: a ticket finished then does not reopen for the final checks.
+  if (old['final-checks'] === undefined && finished) steps['final-checks'] = 'skipped';
   s.steps = steps;
   const d = newState(s.project, s.ticket);
   s.flags = { ...d.flags, ...(s.flags ?? {}) };

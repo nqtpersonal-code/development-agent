@@ -77,7 +77,7 @@ test('setStep rejects unknown steps and statuses', () => {
 });
 
 test('new step order has checklist and converge, no qa', () => {
-  assert.deepEqual(STEPS, ['setup','analysis','screens','risk','brief','architect','checklist','test-design','free-qa','design','plan','plan-check','implement','review','converge','report','done']);
+  assert.deepEqual(STEPS, ['setup','analysis','screens','risk','brief','architect','checklist','test-design','free-qa','design','plan','plan-check','implement','review','converge','report','final-checks','done']);
 });
 test('migrateState turns a 0.16 state into the new order', () => {
   const old = { project: 'p', ticket: '1', current: 'qa', steps: { setup:'done', analysis:'done', screens:'skipped', risk:'skipped', brief:'done', 'test-design':'done', 'free-qa':'done', architect:'skipped', design:'done', plan:'done', 'plan-check':'done', implement:'done', review:'done', qa:'running', report:'pending', done:'pending' }, flags: { hasUI: true, architect: false, fast: null, auto: null }, waitingFor: null };

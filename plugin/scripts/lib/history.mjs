@@ -9,6 +9,7 @@ const RESULTS = [
   ['review', 'review.md'], ['review', 'superpowers-review.md'],
   ['converge', 'qa-report.md'], ['converge', 'summary/test-results.md'], ['converge', 'summary/img'], ['converge', 'ui'],
   ['report', 'final-report.md'],
+  ['final-checks', 'final-checks.json'], ['final-checks', 'checks'],
 ];
 
 const rounds = (work) => {

@@ -44,12 +44,13 @@ test('runs fresh sessions until the ticket is done, and logs each one', () => {
   const lines = [];
   const r = runAutopilot({ root, work, ticket: '7', claude, onSession: (l) => lines.push(l) });
   assert.equal(r.reason, 'finished');
-  assert.equal(r.sessions, Math.ceil((STEPS.length - 1) / 4));
+  // The runner's work ends at the report; the final checks wait for the owner's "good enough".
+  assert.equal(r.sessions, Math.ceil((STEPS.indexOf('report') + 1) / 4));
   assert.equal(r.cost, 0.5 * r.sessions);
-  assert.equal(readState(work).current, 'done');
+  assert.equal(readState(work).current, 'final-checks');
   assert.equal(lines.length, r.sessions);
   assert.match(lines[0], new RegExp(`\(4/${STEPS.length} done\)`));
-  assert.equal(STEPS.length, 17);
+  assert.equal(STEPS.length, 18);
 });
 
 test('stops and waits for the owner at a red line', () => {

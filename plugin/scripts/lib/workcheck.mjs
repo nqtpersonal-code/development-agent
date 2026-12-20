@@ -4,6 +4,7 @@ import { criteriaIds, changePointFiles, MUST, FORBID, tcPattern } from './planch
 import { checkLinks } from './links.mjs';
 import { lockStatus } from './testlock.mjs';
 import { missingAnswers } from './qalog.mjs';
+import { finalCheckProblems } from './finalchecks.mjs';
 
 // Definition of done for each step's work files, checked by script so an agent
 // that skipped part of its job is sent back before anyone builds on its output.
@@ -216,6 +217,9 @@ const CHECKS = {
     const results = read(work, 'summary/test-results.md') ?? '';
     for (const id of criteriaIds(read(work, 'ticket-brief.md') ?? '')) if (!tcPattern(id).test(results)) p.push(`summary/test-results.md does not mention ${id}`);
   },
+  'final-checks'(work, p, _warnings, root) {
+    p.push(...finalCheckProblems(work, root));
+  },
 };
 
 export const CHECKED_STEPS = Object.keys(CHECKS);
@@ -234,7 +238,7 @@ export function checkWork(work, step, { root } = {}) {
   if (!check) throw new Error(`no check for step "${step}" (have: ${CHECKED_STEPS.join(', ')})`);
   const problems = [];
   const warnings = [];
-  check(work, problems, warnings);
+  check(work, problems, warnings, root);
   if (root && LINK_FILES[step]) problems.push(...checkLinks({ work, root, files: LINK_FILES[step] }));
   return { step, problems, warnings };
 }

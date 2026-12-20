@@ -477,3 +477,18 @@ kết quả mới nhất, nó là 1 yếu tố bổ sung để giảm khả năn
 - Cách chống ghi trùng trong `qa-log.md` (theo mã câu hỏi + thời điểm).
 - Tên ảnh trong `summary/img/`.
 - Nội dung `summary/index.md` ngoài các mục bắt buộc.
+
+## 11. Bổ sung 2026-12-20: model theo độ khó, unit test và lint chạy cuối
+
+Owner yêu cầu để tiết kiệm chi phí.
+
+- **Model:** việc dễ dùng haiku (`setup`, `ui-checker`), việc cần chính xác cao
+  dùng opus (`code-tracer`, `architect`, `reviewer`, `product-owner`), còn lại
+  sonnet, kể cả lead của runner tự động và subagent do superpowers gọi.
+  `agentModels` vẫn ghi đè được. *(Agent nào vào nhóm nào: Claude quyết.)*
+- **Unit test:** project quy định thì viết lúc implement, **không chạy**. Lint và
+  check kiểu cũng không chạy lúc implement và review.
+- **Bước `final-checks`** (mới, sau report): chỉ chạy khi owner đã xác nhận
+  "đạt", ở cả hai chế độ. Chạy toàn bộ `runTests` và `runChecks` bằng script.
+  Lỗi do ticket gây ra thì dev sửa; lỗi có sẵn thì hỏi owner. Bản sửa đổi hành vi
+  thì chạy lại toàn bộ kịch bản QC. Cổng kiểm báo lỗi nếu code đổi sau khi chạy.
