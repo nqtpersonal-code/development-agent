@@ -154,7 +154,7 @@ agent's output. Eight starter packs ship with the plugin: `clean-code`, `dense-f
 
 ## Where your data lives
 
-Everything stays outside the plugin and outside the project repos, in `~/.nqt/` (override with env `NQT_DATA_DIR`). Not under `~/.claude`: Claude Code protects every file there, so agents could not write their work files without a prompt. Data from the old place, `~/.claude/nqt/`, is moved on first use:
+Everything stays outside the plugin and outside the project repos. The first time you work a ticket, the team asks where to keep it: `~/.nqt/` by default, or a folder you name. Change it later with `node <plugin>/scripts/nqt.mjs data-dir --set "D:/nqt-data" --move` (copies the files; the old folder is kept until you delete it). The env variable `NQT_DATA_DIR` wins over both. Not under `~/.claude`: Claude Code protects every file there, so agents could not write their work files without a prompt. Data from the old place, `~/.claude/nqt/`, is moved on first use:
 
 ```
 ~/.nqt/

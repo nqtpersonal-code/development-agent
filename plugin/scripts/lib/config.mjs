@@ -51,8 +51,26 @@ go in projects/<project-name>/review-rules/.
 // The data folder lives outside ~/.claude: Claude Code protects every file under ~/.claude, so
 // agents could not write their work files there without a prompt (and never in an unattended run).
 // Data from the old place is moved once; if the move fails (a file in use), the old place is used.
+// Where the owner chose to keep it (data-dir --set), one line in a file outside it.
+export const locationFile = (home = homedir()) => join(home, '.nqt-location');
+
+function chosenDir(home) {
+  const f = locationFile(home);
+  if (!existsSync(f)) return null;
+  return readFileSync(f, 'utf8').replace(/^\uFEFF/, '').trim() || null;
+}
+
+// Where the data folder comes from: env, the owner's choice, or the default (unused yet → "new").
+export function dataDirSource({ home = homedir(), env = process.env } = {}) {
+  if (env.NQT_DATA_DIR) return 'env';
+  if (chosenDir(home)) return 'chosen';
+  return existsSync(join(home, '.nqt')) || existsSync(join(home, '.claude', 'nqt')) ? 'default' : 'new';
+}
+
 export function getDataDir({ home = homedir(), env = process.env } = {}) {
   if (env.NQT_DATA_DIR) return env.NQT_DATA_DIR;
+  const chosen = chosenDir(home);
+  if (chosen) return chosen;
   const dir = join(home, '.nqt');
   const legacy = join(home, '.claude', 'nqt');
   if (!existsSync(dir) && existsSync(legacy)) {

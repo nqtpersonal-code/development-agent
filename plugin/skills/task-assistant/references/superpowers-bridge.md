@@ -20,7 +20,8 @@ The lead keeps the main session thin: planning, plan fixes, coding and fixes run
 
 ## design
 
-Ask the owner (an approval checkpoint, logged with `ask --id approval-next`; recommendation first) whether to run brainstorming again before coding:
+**Approved proposal** (`start` prints `proposal: approved`) and the brief has no open questions → **skip** without asking anyone: the approach was settled with the owner.
+Otherwise ask the owner (an approval checkpoint, logged with `ask --id approval-next`; recommendation first) whether to run brainstorming again before coding:
 - recommend **skip** when the brief has no open questions and either `architecture.md` exists or the change is small (few change points, risk `quick` or none);
 - recommend **run** when the architect step was skipped and the change is not small, or something is still undecided.
 
@@ -43,7 +44,7 @@ Dispatch **one general-purpose subagent** with `model=sonnet` (not this session)
 ## plan-check
 
 1. `node "PLUGIN/scripts/nqt.mjs" plan-check "WORK"` — every TC has a task, every must-patch place is in the plan, no do-not-touch place is.
-2. **Small ticket** (≤ 4 plan tasks, ≤ 3 must-patch points, no smell rated `full`, no architect step): the script is the check.
+2. **Small ticket** (≤ 4 plan tasks, ≤ 3 must-patch points, no smell rated `full`, no architect step), or an **approved proposal** with no smell rated `full` and no architect step: the script is the check.
    **Otherwise**: also dispatch `nqt:plan-checker` once (`ROUND=1`); it grades findings `blocker / should / note`.
 3. Blockers (script failures or plan-checker blockers) → dispatch one general-purpose subagent (`model=sonnet`) to fix the plan:
    > Fix `WORK/plan.md` for exactly these findings: <findings>. Change only what they need. Never remove or weaken how any TC is checked; if a finding seems to need that, return it instead of applying it. Return ≤5 lines.

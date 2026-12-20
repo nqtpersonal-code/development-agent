@@ -298,3 +298,11 @@ test('the separate clarify command is gone and nothing sends anyone to it', () =
     assert.doesNotMatch(readFileSync(f, 'utf8'), /clarify-ticket|nqt:clarifier|Clarify guide|MODE=clarify|DEPTH=full/, f);
   }
 });
+
+test('with an approved proposal, the steps that repeat it are skipped without asking', () => {
+  const g = (s) => cli({}, 'guide', '--step', s).stdout;
+  assert.match(g('screens'), /Approved proposal[^\n]*screens=skipped/);
+  assert.match(g('checklist'), /Approved proposal[^\n]*checklist=skipped/);
+  assert.match(g('plan-check'), /approved proposal[^\n]*the script is the check/);
+  assert.match(g('design'), /Approved proposal[^\n]*skip\*\* without asking/);
+});

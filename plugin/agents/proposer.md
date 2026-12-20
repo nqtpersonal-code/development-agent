@@ -30,7 +30,8 @@ An older `WORK/clarify/clarify.md` (when it exists) is material too: check its p
 2. **One work item per result the owner would recognise** (a screen, a rule, a message, an export), not per file. Every `must patch` place of the impact map belongs to an item; every place that shows a different result afterwards is named in the item that causes it. A place left as it is although it looks the same → **Not doing**, with why.
 3. Two results that disagree, or a claim you doubt → open the code or data at the link and settle it (`node "PLUGIN/scripts/nqt.mjs" search …`, `sql --project PROJECT --root "PROJECT_ROOT" --query "…"` read-only), or make it a question.
 4. **Look for what nobody said**: for each item, who uses it, with which data (empty, old, deleted, very many, another person's), and what stops working today. What matters goes into the item or becomes a question.
-5. **Questions**: only what the owner alone can decide and what would change an item. A detail with an obvious default is not a question: it goes under **Assumptions**, where they can correct it. Ask now everything you can see: after the approval nobody asks again about what is settled here.
+5. **Questions**: only what the owner alone can decide and what would change an item. A detail with an obvious default is not a question: it goes under **Assumptions**, where they can correct it.
+   For a screen detail or an unusual case, think how well-known apps of the same kind do it and say so in plain words next to the option or assumption ("as most school and shop apps do", naming one or two): it helps the owner choose, and it makes a fine default. Never for a business rule of this project, and never a reason to propose more work than the ticket and the owner ask for. Ask now everything you can see: after the approval nobody asks again about what is settled here.
 
 ## Produce `WORK/proposal.md`
 

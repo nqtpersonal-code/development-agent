@@ -3,7 +3,11 @@
 // lines) and writes full results to files when results are large.
 import { fileURLToPath } from 'node:url';
 import { dirname, join, basename } from 'node:path';
-import { getDataDir, ensureDataDir, loadConfig, projectConfig } from './lib/config.mjs';
+import { getDataDir, ensureDataDir, loadConfig, projectConfig, dataDirSource, locationFile } from './lib/config.mjs';
+import { architectRule } from './lib/architectrule.mjs';
+import { cpSync as copyTree, readdirSync as listDir } from 'node:fs';
+import { homedir } from 'node:os';
+import { isAbsolute } from 'node:path';
 import { STEPS, progress, nextRound, newState, readState, writeState, setStep, setWaiting, setFlag, resumeState, reopenFrom } from './lib/state.mjs';
 import { scanLeaks, projectNamesFrom, fixtureNames } from './lib/leaks.mjs';
 import { walkFiles, readText, rel } from './lib/files.mjs';
@@ -496,6 +500,11 @@ const commands = {
   // One call at the start of /nqt:task-assistant: data dir, doctor, project,
   // config, work dir and state, and the ticket fetched when still missing.
   start(args) {
+    // The first time, the owner says where the tickets' files go; nothing is created before that.
+    if (!args.auto && !args.here && dataDirSource() === 'new') {
+      console.log(`start: need-data-dir — first use: ask the owner where to keep the nqt files (default ${slash(getDataDir())}), then data-dir --set "<folder>" (or --default), then run start again`);
+      return 5;
+    }
     const dataDir = getDataDir();
     ensureDataDir(dataDir, pluginRoot);
     const root = resolve(args.root ?? process.cwd());
@@ -620,6 +629,44 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (r.missingMustPatch.length) console.log(`must-patch places not in the plan: ${r.missingMustPatch.join(', ')}`);
     if (r.touchesForbidden.length) console.log(`plan touches do-not-touch places: ${r.touchesForbidden.join(', ')}`);
     return r.verdict === 'pass' ? 0 : 1;
+  },
+  // data-dir: where the nqt files are and why. data-dir --set <folder> [--move] | --default: the owner's choice.
+  'data-dir'(args) {
+    const source = dataDirSource();
+    const now = getDataDir();
+    if (args.set === undefined && !args.default) return void console.log(`data dir: ${slash(now)} (${{ env: 'from NQT_DATA_DIR', chosen: `chosen, kept in ${slash(locationFile())}`, default: 'the default', new: 'the default, not created yet' }[source]})`);
+    if (source === 'env') throw new Error('NQT_DATA_DIR is set and wins over a choice: change or remove that variable instead');
+    const to = args.default ? join(homedir(), '.nqt') : String(args.set);
+    if (!args.default && (args.set === true || !isAbsolute(to))) throw new Error('data-dir --set needs a full folder path, e.g. D:/nqt-data');
+    const used = existsSync(now) && listDir(now).length > 0;
+    if (used && resolve(to) !== resolve(now)) {
+      if (!args.move) throw new Error(`${slash(now)} already holds nqt files: add --move to copy them to the new folder (the old one is kept; delete it yourself once you checked)`);
+      if (existsSync(to) && listDir(to).length) throw new Error(`${slash(to)} is not empty: choose an empty or new folder`);
+      copyTree(now, to, { recursive: true });
+    }
+    if (args.default) { if (existsSync(locationFile())) writeFileSync(locationFile(), '', 'utf8'); }
+    else writeFileSync(locationFile(), `${resolve(to)}\n`, 'utf8');
+    ensureDataDir(getDataDir(), pluginRoot);
+    console.log(`data dir: ${slash(getDataDir())}${used && args.move ? ` — copied from ${slash(now)}, which is kept` : ''}`);
+  },
+  // architect-rule <WORK>: whether the technical design step runs, from the size and complexity of the change.
+  // In autopilot the verdict is applied and logged; interactive, it is the recommendation the owner sees.
+  'architect-rule'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: architect-rule <WORK>');
+    const state = readState(work);
+    if (!state) throw new Error(`no state.json in ${work}`);
+    const r = architectRule(work);
+    if (!r.ready) return void console.log(`architect: not decided — ${r.why.join('; ')}; re-dispatch nqt:ba to add them, then run this again`) ?? 1;
+    const verdict = r.run ? 'run' : 'skip';
+    if (!state.flags.auto) return void console.log(`architect: recommend ${verdict} — ${r.why.join('; ')}; ask the owner with this recommendation first`);
+    const vi = projectConfig(getDataDir(), state.project).language === 'vi';
+    const id = nextId(work, 'approval-next');
+    logQuestion(work, { id, step: 'architect', text: vi ? 'Có chạy bước thiết kế kỹ thuật không?' : 'Run the technical design step?' });
+    logAnswer(work, { id, by: 'lead', answer: r.run ? (vi ? 'Chạy' : 'Run') : (vi ? 'Bỏ qua' : 'Skip'), reason: `${vi ? 'Theo quy tắc' : 'By rule'}: ${r.why.join('; ')}` });
+    setFlag(work, 'architect', r.run);
+    if (!r.run) setStep(work, 'architect', 'skipped');
+    console.log(`architect: ${verdict} by rule — ${r.why.join('; ')}; logged as ${id}${r.run ? '' : '; step skipped'}`);
   },
   // fast-path <WORK>: in autopilot, takes the short path when the analysis leaves nothing to decide about it.
   'fast-path'(args) {

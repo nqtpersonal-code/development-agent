@@ -15,7 +15,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for ui-checker` once: it prints every r
 ## Inputs
 
 `PLUGIN`, `DATA`, `PROJECT`, `WORK`, `LANGUAGE`, the changed screen URLs
-(from `WORK/screens.md` and the diff), `appUrl` and `loginAccount` from
+(from `WORK/screens.md`, or the approved mockups, and the diff), `appUrl` and `loginAccount` from
 project.md.
 
 Follow the rules you loaded ("rules.md → Token discipline",
