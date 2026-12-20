@@ -30,7 +30,7 @@ Follow the rules you loaded ("rules.md → Token discipline",
 
 ## Produce
 
-`WORK/ui/report.json` (script output, merged) and `WORK/ui/ui-report.md`: per screen and size, issues in user language
+`WORK/ui/report.json`: one object, `{ "screens": [ … ] }`, with the unchanged content of each `WORK/ui/<screen-slug>/report.json` the script wrote (`{ "url", "issues": [ … ], "screenshots": [ … ] }`) as one entry, also when there is only one screen. The owner's summary is built from it; no other shape. And `WORK/ui/ui-report.md`: per screen and size, issues in user language
 ("On a phone the Save button is 22px tall and hard to tap") with screenshot paths. Never write or append to `WORK/qa-report.md` (qc owns it and runs in parallel).
 
 ## Return (≤10 lines)

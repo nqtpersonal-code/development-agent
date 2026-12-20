@@ -38,7 +38,7 @@ From `WORK/ticket-brief.md`, `WORK/screens.md`, `WORK/trace/impact.md`, and `WOR
 | `api` | the rule runs on the server: call it with real data, check the response and the rows before/after (also server-side `R…`) | request, response excerpt, rows before/after |
 | `browser` | the user-visible flow itself is the criterion: a new or changed screen flow, client-side logic | Playwright steps and screenshots |
 
-Unit tests are never QA evidence. One `browser` scenario per changed screen flow (its main path); edge cases go to `code` or `api`. Unchanged screens are not driven by browser unless a re-check point lives only there. Layout is the ui-checker's job. End with a count per method.
+Unit tests are never QA evidence. One `browser` scenario per changed screen flow (its main path); edge cases go to `code` or `api`. Unchanged screens are not driven by browser unless a re-check point lives only there. Layout is the ui-checker's job. Each scenario opens with its id (a heading, the first cell of a table row, or the start of a list item): the scripts read the ids from there and ask for a result for each. End with a count per method.
 
 ## Update mode → `WORK/test-scenarios.md`
 

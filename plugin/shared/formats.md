@@ -99,7 +99,7 @@ Components (front end, back end, workers) live in `tracer/adapter.json`.
 Steps in order: `setup, analysis, screens, risk, brief, architect, checklist,
 test-design, free-qa, design, plan, plan-check, implement, review, converge,
 report, done`.
-Manage it with `nqt.mjs state <work> --init <project> <ticket> | --resume | --set step=status | --flag hasUI=true | --wait kind text | --clear-wait`.
+Manage it with `nqt.mjs state <work> --init <project> <ticket> | --resume | --set step=status | --flag hasUI=true | --wait kind text | --clear-wait [--answer "…"] | --reopen <step>`. `--clear-wait --answer` records the answer on the log ids before the first `:` of the wait text, and refuses (wait kept) when they are not in the log. `--reopen` sets the step and every later one back to pending and moves their result files to `history/<n>/`.
 
 ## Ticket work files (in `<work>`)
 
@@ -139,11 +139,14 @@ under the headings is in the owner's language. An empty section says "none".
 | `implementation-notes.md` | dev | for a bug ticket a `## Hypotheses` section (3–5 ranked, testable causes and what each test showed); tasks done, commits per repo, self-check results, test data created and removed, contradictions with the brief, late change points |
 | `superpowers-review.md` | orchestrator | superpowers' code review of the branch: verdict and findings (≤20 lines) |
 | `review.md` | reviewer | findings (severity, business consequence, link), rules used or "no rules", Technical appendix |
-| `qa-report.md` | qc | app-check result (run mode), per scenario pass/fail with evidence (data before/after, responses, screenshots, or `file:line` in review mode), **Spec to code** table (each TC → where it is implemented, `file:line` → its scenarios' results; no place found = not matched), Test data (created / removed, or "none"), not tested, Already in the system, per failure a proposed triage `dev` / `qa` / `unclear` |
+| `qa-report.md` | qc | app-check result (run mode), one line per scenario id (every TC / P / X / R of `test-scenarios.md`) with pass / fail / not tested on that line and its evidence (data before/after, responses, screenshots, or `file:line` in review mode), **Spec to code** table (each TC → where it is implemented, `file:line` → its scenarios' results; no place found = not matched), Test data (created / removed, or "none"), not tested, Already in the system, per failure a proposed triage `dev` / `qa` / `unclear` |
 | `summary/test-results.md` | qc | summary table first; per TC: the user's words, how it was checked, result, evidence with image links to the original paths relative to `summary/` (e.g. `../ui/tc2/375.png`); **Rounds** section; the UI part sits between `<!-- nqt:ui:start -->` and `<!-- nqt:ui:end -->` markers written once, empty, and filled by `nqt.mjs summary` |
 | `summary/index.md`, `summary/qa-log.md`, `summary/img/` | `nqt.mjs summary` | overview, every question and answer, images copied from `ui/` and `qa/` with links rewritten (agents never copy images) |
 | `feedback-<n>.md` | orchestrator | the owner's remarks for feedback round `n` verbatim; one checkbox item per decided point (`- [ ] <code / test / small change / large change>: …`, ticked `- [x]` once its fix is committed; ticked items are never redone); a `## Requirement changes` section of `Q<k>` bullets (logged as `feedback-<n>-Q<k>`); a last line `Reopen: <step>` |
-| `ui/` + `ui/report.json` + `ui/ui-report.md` | ui-checker | screenshots per viewport, the script report, and the findings in user language (qc's qa-report.md points to it) |
+| `ui/report.json` | ui-checker | the only shape: `{ "screens": [ { "url", "issues": [ { "viewport", "type", "selector", "detail" } ], "screenshots": [ "<path>" ] } ] }`, one entry per screen, each the unchanged result `ui-check` wrote to `ui/<screen-slug>/report.json`; `nqt.mjs summary` reads it and reports any other content as "not checked" |
+| `ui/ui-report.md` | ui-checker | the findings in user language, with the screenshots per viewport under `ui/<screen-slug>/` (qc's qa-report.md points to it) |
+| `history/` | `nqt.mjs state --reopen`, `lock-tests` | `history/<n>/`: the results moved away by the n-th reopen (`review.md`, `superpowers-review.md`, `qa-report.md`, `summary/test-results.md` with `summary/img/`, `ui/`, `final-report.md`, those the reopened steps make again), for reference only, never a current result; `history/test-scenarios.lock-<r>.md`: the scenarios as approved at lock round r |
+| `autopilot.lock` | `nqt.mjs autopilot` | pid and start time of the runner working on this ticket; a second one refuses to start while that pid is alive; removed when the runner stops |
 | `final-report.md` | orchestrator | in autopilot first a **Decisions made for you** section (from `po-decisions.md`, lowest confidence first, each with what would change); what changed (natural language), TC → where implemented → which test proves it, review and QA results, not tested, **Already in the system before this ticket** (seen, not changed), Technical part: commits and diff summary |
 
 ### ticket-brief.md sections
@@ -155,7 +158,7 @@ under the headings is in the owner's language. An empty section says "none".
 5. Impact summary (from `trace/impact.md`, owner part), including variants
 6. Change points — table: place (user-facing name + file link) · category (`must patch` / `do not touch` / `re-check`, in English) · sibling group · owner decision
 7. Fix mode — `Refactor allowed: yes/no` (from the ticket or the owner; default no) and, per smell, the chosen option from `risk.md`
-8. Owner answers (`<file>-Q<n> → answer`, dated; only answers to questions from a work file — start, approval, free Q&A and feedback answers live in `summary/qa-log.md` only)
+8. Owner answers (`- <file>-Q<n> → answer`, dated, the owner's words verbatim; the further lines of a long answer are indented under its bullet and belong to it; only answers to questions from a work file — start, approval, free Q&A and feedback answers live in `summary/qa-log.md` only)
 9. Open questions — must be empty before design
 
 ## Owner questions

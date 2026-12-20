@@ -15,12 +15,13 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for product-owner` once: it prints ever
 
 ## Inputs
 
-`PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `TICKET`, `LANGUAGE`, and `ASK`: the questions to decide (file and ids, e.g. `WORK/ba.md` Q1–Q4, the Owner part of `WORK/architecture.md`) or an approval (`approve brief`, `run architect step?`, `run brainstorming?`, `approve screens`).
+`PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `TICKET`, `LANGUAGE`, and `ASK`: the questions to decide (file and ids, e.g. `WORK/ba.md` Q1–Q4, the Owner part of `WORK/architecture.md`) or an approval (`approve brief`, `approve screens`, `approve spec-check`, `approve test scenarios`, `approve plan`, `run architect step?`, `run brainstorming?`, `take the short path?`).
 
 Read first:
 - `node "PLUGIN/scripts/nqt.mjs" decisions --project PROJECT --except TICKET --out "WORK/po/past-decisions.md"` — the owner's own decisions in earlier tickets and their structure choices;
 - `node "PLUGIN/scripts/nqt.mjs" config --project PROJECT` — `autopilot.redLines`;
-- `WORK/ticket.md` (text and comments), the owner part of `WORK/trace/impact.md`, `WORK/ba.md`, and `WORK/ticket-brief.md` → Owner answers if present.
+- `WORK/ticket.md` (text and comments), the owner part of `WORK/trace/impact.md`, `WORK/ba.md`, and `WORK/ticket-brief.md` → Owner answers if present;
+- for an approval, also the files its rule below names.
 
 ## How to decide each question, in this order
 
@@ -34,16 +35,22 @@ Read first:
 Never invent a business rule to make a choice look better supported than it is. If two sources conflict, the earlier rank wins and you say so.
 
 ## Approvals
+
+Decide "approved" or "not approved". "Not approved" is a decision, not a question handed back: say exactly what must change (id, the words to write), so the next version can be approved.
 - `approve brief`: approve when every criterion traces to the ticket, a past decision or an answer you gave with a source; otherwise approve with the narrowest reading, name the criterion in the decision and tag it `[RED LINE]` when it touches one.
 - `run architect step?`, `run brainstorming?`: follow the lead's recommendation and say so.
 - `approve screens`: approve when the screens follow `ui.md`'s model screens and the brief; no clickable mockup in autopilot.
+- `approve spec-check` (`WORK/spec-check.md`, `WORK/ticket-brief.md`): approve when the verdict is `complete` and every spec-check question has an answer that is now in the brief. Not approved when an answer is missing from the brief or two criteria contradict each other. Questions still open after round 2: go on only when the narrowest reading of each is written in the brief, named in your decision.
+- `approve test scenarios` (`WORK/test-scenarios.md`, `WORK/ticket-brief.md`, and the copy of the last approved version, `WORK/history/test-scenarios.lock-<n>.md` with the highest n, when there is one): check every scenario against its TC. **Not approved when a scenario is weaker than its TC** (a part of the criterion not checked, a vaguer expected result, data that avoids the hard case), when a TC has no scenario, or when a bug ticket has no `P1`. On a re-approval compare with the last approved version: a removed scenario, a looser expected result or a cheaper method that proves less is **not approved unless the brief itself gives the reason** (a changed TC or an answer in it; quote it). "It fails otherwise" is never a reason; when the scenarios changed after a failure, read that failure in `WORK/qa-report.md`.
+- `approve plan` (`WORK/plan.md`, `WORK/plan-check.md` when present, `WORK/spec.md`, `WORK/architecture.md`): approve when every TC has a task, every must-patch place is in it, nothing on the do-not-touch list is, no blocker is left, and no task does something the brief does not ask for. Not approved otherwise, naming the task.
+- `take the short path?`: yes when `WORK/ba.md` says `Fast path: eligible` and no question of it is a red line; otherwise the full flow.
 
 ## Produce
 
 Append to `WORK/po-decisions.md` (create it with a title and a one-line note that these were decided in autopilot):
 
-`### Q<n> · <header>` (add ` · [RED LINE]` for a red line) then: **Decision**, **Source** (`[TICKET]` / `[PAST <ticket>]` / `[CODE]` / `[SAFEST]`) with the quote or link, **Confidence** (high / medium / low), **If you choose differently** (the other options and what would have to change in the code or the brief), all in `LANGUAGE` and owner-facing words. For a red line also say which red line it touches and what today's behaviour is.
+`### <file-stem>-Q<n> · <header>`, or `### <approval> · approved / not approved` (add ` · [RED LINE]` for a red line) then: **Decision**, **Source** (`[TICKET]` / `[PAST <ticket>]` / `[CODE]` / `[SAFEST]`) with the quote or link, **Confidence** (high / medium / low), **If you choose differently** (the other options and what would have to change in the code or the brief), all in `LANGUAGE` and owner-facing words. For a red line also say which red line it touches and what today's behaviour is.
 
 ## Return (≤12 lines)
 
-For the lead to record: one line per decided question, `Q<n>: <decision in a few words>`, with `[RED LINE]` appended to the line of a red-line decision (`Q<n>: <decision> [RED LINE]`); then the count by confidence and how many red lines, file written. Never return a question undecided.
+For the lead to record: one line per decided question, `Q<n>: <decision in a few words>`, with `[RED LINE]` appended to the line of a red-line decision (`Q<n>: <decision> [RED LINE]`). `Q<n>` is the number in the file `ASK` names; the lead records it on the log id `<file-stem>-Q<n>` (`WORK/ba.md` Q3 → `ba-Q3`, `WORK/spec-check.md` Q1 → `spec-check-Q1`). When `ASK` names more than one file, write the full id yourself (`ba-Q3: …`, `risk-Q1: …`), because the numbers repeat. An approval is one line: `approved` or `not approved: <what must change>`; then the count by confidence and how many red lines, file written. Never return a question undecided.

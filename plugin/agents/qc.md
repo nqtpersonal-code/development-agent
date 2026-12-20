@@ -16,7 +16,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for qc` once: it prints every rule and 
 
 ## Inputs
 
-`PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `TEST_MODE` (`run` | `review`), `ROUND` (converge round, from 1), `BASE` (base commit or branch for `git diff BASE...HEAD`), and `PREV` (round 2+: the failures of the last round and who fixed what).
+`PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `TEST_MODE` (`run` | `review`), `ROUND` (converge round, from 1), `BASE` (base commit or branch for `git diff BASE...HEAD`), and `PREV` (round 2+, or round 1 after a feedback round: the last `qa-report.md`, the last `test-results.md` when it was moved to `WORK/history/<n>/`, the failures and who fixed what). `PREV` tells you what changed; its results are never this round's results.
 
 ## Run
 
@@ -47,12 +47,12 @@ with the three pieces of evidence in one line each: what the TC says (quote, TC 
 
 ## Produce
 
-`WORK/qa-report.md`: app-check result (run mode), per scenario pass/fail with method and evidence (every `TCn` gets its own result line: pass / fail / not tested), the **Spec to code** table, **Test data** (rows created and removed, or "none"), what could not be tested and why, **Already in the system** (odd data or behaviour you saw that the ticket did not cause), the triage list, and a short **UI** line pointing to `ui/ui-report.md` when it exists (the ui-checker runs in parallel and writes only that file; never edit it).
+`WORK/qa-report.md`: app-check result (run mode), per scenario pass/fail with method and evidence (**every scenario id of `test-scenarios.md`**, `TC…`, `P…`, `X…` and `R…`, gets its own line with the id and pass / fail / not tested on that same line; `check-work` refuses a report that leaves one out or groups them as "R1–R4"), the **Spec to code** table, **Test data** (rows created and removed, or "none"), what could not be tested and why, **Already in the system** (odd data or behaviour you saw that the ticket did not cause), the triage list, and a short **UI** line pointing to `ui/ui-report.md` when it exists (the ui-checker runs in parallel and writes only that file; never edit it).
 
 `WORK/summary/test-results.md` (owner-facing words in `LANGUAGE`, TC ids in English):
 1. A summary table first: one row per TC, result, one-line reason.
 2. Per TC: the requirement in the user's words, how it was checked, the result, the evidence. Images are linked by their **original path relative to `summary/`** (`![TC2 on phone](../ui/tc2/375.png)`, `../qa/tc3.png`); `nqt.mjs summary` copies them into `summary/img/` and rewrites the links. **Never copy images yourself.** In review mode the evidence is `file:line` links.
-3. A **Rounds** section: per round, the cases that failed, the triage, who fixed (from `PREV`), the result next round. Keep earlier rounds; add this one.
+3. A **Rounds** section: per round, the cases that failed, the triage, who fixed (from `PREV`), the result next round. Keep earlier rounds (after a feedback round, copy them from the `test-results.md` in `PREV`); add this one.
 4. The UI part sits between `<!-- nqt:ui:start -->` and `<!-- nqt:ui:end -->`. When the file is new, write the two markers once, one under the other, empty; when it exists, leave them and what is between them untouched (`nqt.mjs summary` fills it from the ui-checker's report).
 
 ## Excuses to refuse

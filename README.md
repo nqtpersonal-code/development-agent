@@ -64,6 +64,8 @@ The first time with a project, the team detects what it can and asks you a few q
 
 **Small tickets** (a bug or a change with at most three places to patch, no new screen, no change to how data is stored or to a server call) get a **short path** offer after analysis: it skips screen design, risk analysis, technical design, brainstorming and the separate planning round; test approval, review and the test rounds still run.
 
+**Cost cap (automatic mode):** the cap applies to each automatic run, not to the whole ticket. Continuing a stopped run, and each feedback round you send back to automatic, starts a new run with its own cap; `WORK/autopilot.log` shows what each run cost.
+
 **Cost:** agents run on Sonnet (Haiku for setup and the UI checker) whatever model your session uses. To give one agent a stronger model, add it to `config.md`:
 
 ```
@@ -144,7 +146,7 @@ own existing conventions > team/personal review rules > pattern library.**
 Patterns are applied mainly to brand-new code or where the project has no
 convention yet; a conflict with existing convention is asked about, not
 auto-resolved. Any pattern actually used is named with a link in the
-agent's output. Two starter packs ship with the plugin.
+agent's output. Eight starter packs ship with the plugin: `clean-code`, `dense-form-mobile`, `dotnet-review`, `extensibility`, `migration-safety`, `schema-design`, `security-review` and `ui-defect-checklist`.
 
 ## Where your data lives
 
@@ -154,7 +156,7 @@ Everything stays outside the plugin and outside the project repos, in `~/.nqt/` 
 ~/.nqt/
 ├── config.md                 language, design bias, model per agent, autopilot cost cap and red lines, personal review rules folder, nicknames
 ├── review-rules/             your personal review rules (every .md)
-├── patterns/<pack>/          shared pattern library (two starter packs included)
+├── patterns/<pack>/          shared pattern library (the eight starter packs included)
 ├── runtime/                  only the DB drivers your projects use + playwright, each installed when first needed
 ├── projects/<project>/
 │   ├── project.md            detected facts: git host/repo, DB, run commands...

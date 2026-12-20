@@ -60,7 +60,7 @@ ticket brief format in your brief, with the **Change points** table (from impact
 with the owner's decision per row) and **Fix mode** (refactor allowed: from the
 ticket or the owner, default no; per smell, the option chosen in the owner answers).
 Keep **Owner answers** exactly as they are (the lead records them); only add to them.
-Keep every decision already in `WORK/ticket-brief.md` — requirements, criteria, Owner answers, corrections applied earlier — unless a new input (an owner answer, a correction, a changed source file) explicitly changes it; a rewrite never drops one silently. Apply every entry of `CORRECTIONS_FILE` (all of them, every time, not only the newest), each as an owner decision; one that clashes with a later owner answer goes under **Open questions**.
+Keep every decision already in `WORK/ticket-brief.md` (an Owner answer with indented lines under it is one answer: keep all its lines) — requirements, criteria, Owner answers, corrections applied earlier — unless a new input (an owner answer, a correction, a changed source file) explicitly changes it; a rewrite never drops one silently. Apply every entry of `CORRECTIONS_FILE` (all of them, every time, not only the newest), each as an owner decision; one that clashes with a later owner answer goes under **Open questions**.
 Criteria name what users see; each keeps its source label. Anything you cannot
 settle from these files goes under **Open questions** — never guess it.
 
