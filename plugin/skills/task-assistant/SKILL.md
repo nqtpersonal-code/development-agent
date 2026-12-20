@@ -37,6 +37,7 @@ Where to go next:
 - `choices: <mode> · <testMode> · <ticketSystem>` → tell the owner the three choices in one line (e.g. "GitLab · automatic · real run"), do not ask them again, go to 2.
 
 **`clarify guide:` printed** → a guide made with the owner is in `WORK/clarify/` ("Clarify guide" in the rules): tell the owner in one line that you found it and will weigh it, not copy it. No such line → work as usual and do not mention it.
+- `clarify study:` → the full study behind the guide is in `WORK/clarify/study/`; the agents use the file of their role as a head start and check it. Files it cites changed since → say so in the `nqt:code-tracer` dispatch, with the line as printed. No step is skipped because the study has that file.
 - The agents that use it read it themselves; you do nothing more than check that `ba.md` weighed it (`check-work --step analysis` does). Show the points `ba` adjusted or rejected, with why, at Checkpoint 1.
 - `unanswered: clarify-Q<n>` → add those questions to the first batch of the analysis step and record the answers on those ids (autopilot: the product-owner).
 - `newer than the analysis` → re-dispatch `nqt:ba` (analysis round) before going on when the brief is not approved yet. Already approved → ask (logged) whether the changes matter: `Weigh them now` (`state --reopen analysis` when the code is not written yet, else treat them as a feedback round, section 5) · `Leave the ticket as it is`.

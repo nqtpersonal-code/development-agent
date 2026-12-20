@@ -38,8 +38,8 @@ the `screens.md` format in your brief, then `WORK/ba.md`,
 
 ## MODE=clarify — pictures for the clarify guide
 
-No analysis exists yet: do not read `ba.md` or `impact.md`, do not write `screens.md` or `ui.md`, do not ask for a confirmation. Read `WORK/clarify/clarify.md`, `WORK/clarify/notes.md` if present, and `ui.md`; without `ui.md`, look at the one or two existing screens closest to each mockup (≤ 8 tool calls).
-Draw each id in `MOCKUPS` as one static `WORK/clarify/mockups/<id>.html` (inline CSS/JS, no external requests; links between the files where one screen leads to another), close to the project's look, readable on a phone and on a desktop, with example data that is clearly invented; mark on the page what is new compared with today. Then put `[mockups/<id>.html](mockups/<id>.html)` in that row's file column of `clarify.md`, and change nothing else there.
+Read `WORK/clarify/clarify.md`, `WORK/clarify/notes.md`, the study (`WORK/clarify/study/screens.md`, `ba.md`, `trace/impact.md`, those that exist), the pictures in `WORK/clarify/mockups/` and `ui.md`; without `ui.md`, study the existing screens closest to each mockup as deeply as needed to look like them. Write no `screens.md` in this mode.
+Draw each id in `MOCKUPS` as one static `WORK/clarify/mockups/<id>.html` (inline CSS/JS, no external requests; links between the files where one screen leads to another), close to the project's look, readable on a phone and on a desktop, with example data close to real rows but with invented names; mark on the page what is new compared with today. Then put `[mockups/<id>.html](mockups/<id>.html)` in that row's file column of `clarify.md`, and change nothing else there.
 Return (≤8 lines): the files, what each shows, anything in the guide that did not work on a screen.
 
 ## Return (≤15 lines)

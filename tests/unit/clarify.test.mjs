@@ -130,3 +130,69 @@ test('the agents that interpret the ticket know the guide is a reference, not a 
   }
   assert.match(readFileSync(join(plugin, 'skills', 'task-assistant', 'SKILL.md'), 'utf8'), /nqt:clarify-ticket/);
 });
+
+// --- the full study behind the guide ---
+import { syncStudy, studyFiles } from '../../plugin/scripts/lib/clarify.mjs';
+import { existsSync } from 'node:fs';
+import { spawnSync as sh } from 'node:child_process';
+
+test('syncStudy gives the agents the ticket, the owner answers and the notes, and keeps the rest of their brief', () => {
+  const w = tmp(), st = join(w, 'clarify', 'study');
+  put(join(w, 'ticket.md'), '# Vé');
+  put(join(w, 'clarify', 'notes.md'), '- 2026-12-20 · phải đếm buổi vắng\n');
+  put(join(w, 'ticket-brief.md'), '# Ticket brief\n\n## 8. Owner answers\n\n- clarify-Q1 → Không.\n  Trừ khi có giấy. (2026-12-20)\n\n## 9. Open questions\n');
+  syncStudy(w);
+  assert.equal(readFileSync(join(st, 'ticket.md'), 'utf8'), '# Vé');
+  assert.match(readFileSync(join(st, 'corrections.md'), 'utf8'), /phải đếm/);
+  const b = join(st, 'ticket-brief.md');
+  assert.match(readFileSync(b, 'utf8'), /clarify-Q1 → Không\.\n {2}Trừ khi có giấy/);
+  writeFileSync(b, readFileSync(b, 'utf8').replace(/(## 3\. Acceptance criteria\n)/, '$1- TC1: trừ đúng\n'));
+  put(join(w, 'ticket-brief.md'), '# Ticket brief\n\n## 8. Owner answers\n\n- clarify-Q1 → Có (2026-12-21)\n');
+  syncStudy(w);
+  const t = readFileSync(b, 'utf8');
+  assert.match(t, /TC1: trừ đúng/);
+  assert.match(t, /clarify-Q1 → Có/);
+  assert.doesNotMatch(t, /Không\./);
+  assert.equal(t.match(/clarify-Q1/g).length, 1);
+});
+
+test('the study never touches the main work files, and its questions must go through the guide', () => {
+  const w = withGuide();
+  put(join(w, 'clarify', 'study', 'ba.md'), '## Questions\n- `Q1` · a?\n');
+  const r = spawnSync(process.execPath, [script, 'ask', w, '--from', join(w, 'clarify', 'study', 'ba.md'), '--q', 'Q1'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout + r.stderr, /clarify\.md/);
+  assert.ok(!existsSync(join(w, 'summary', 'qa-log.json')));
+  assert.deepEqual(studyFiles(w), ['ba.md']);
+  assert.deepEqual(analysed(join(w, 'clarify', 'study')), []);
+});
+
+test('start says when the code changed after the study', () => {
+  const data = tmp(), root = tmp(), w = join(data, 'work', 'sample', '1');
+  const git = (...a) => sh('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: root, encoding: 'utf8' });
+  put(join(root, 'fee.ts'), 'a\n'); git('init', '-q'); git('add', '-A'); git('commit', '-qm', 'i');
+  put(join(w, 'clarify', 'clarify.md'), guide({ mockups: 'none' })); put(join(w, 'ticket.md'), '# t');
+  const st = join(w, 'clarify', 'study');
+  put(join(st, 'trace', 'impact.md'), `${IMPACT}see [fee.ts:1](fee.ts#L1)\n`); put(join(st, 'ba.md'), BA);
+  const env = { ...process.env, NQT_DATA_DIR: data, NQT_GRAPHIFY_CMD: `"${process.execPath}"` };
+  const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', env, cwd: root });
+  run('check-work', st, '--step', 'analysis', '--root', root);
+  put(join(root, 'fee.ts'), 'b\n'); git('commit', '-qam', 'x');
+  const s = run('start', '--ticket', '1', '--project', 'sample', '--root', root);
+  if (/MISSING/.test(s.stdout)) return;
+  assert.match(s.stdout, /clarify study: .*1 file\(s\) it cites changed/);
+});
+
+test('clarify does not cap the analysis: no tool-call or question limits, and the agents it uses exist', () => {
+  const skill = readFileSync(join(plugin, 'skills', 'clarify-ticket', 'SKILL.md'), 'utf8');
+  const clarifier = readFileSync(join(plugin, 'agents', 'clarifier.md'), 'utf8');
+  assert.doesNotMatch(clarifier, /≤ \d+ tool calls|light look/i);
+  for (const a of ['setup', 'code-tracer', 'ba', 'system-explainer', 'risk-analyst', 'architect', 'screen-designer', 'spec-checker', 'qa', 'clarifier']) {
+    assert.match(skill, new RegExp(`nqt:${a}\\b`), a);
+    assert.ok(existsSync(join(plugin, 'agents', `${a}.md`)), a);
+  }
+  assert.match(skill, /superpowers:brainstorming/);
+  assert.match(skill, /graph-build/);
+  assert.doesNotMatch(skill, /\bstate "WORK"|S --set|guide --step risk/);
+  assert.match(readFileSync(join(plugin, 'agents', 'code-tracer.md'), 'utf8'), /DEPTH=full/);
+});

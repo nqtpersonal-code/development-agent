@@ -69,18 +69,18 @@ export function stepGuide(pluginRoot, step) {
 // The work files each agent reads or writes: its brief carries only those rows of
 // the work-files table (every agent pays for every line of its brief on every turn).
 export const AGENT_FILES = {
-  ba: ['clarify/clarify.md', 'ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'ticket-brief.md', 'corrections.md', 'questionnaire.md'],
-  'code-tracer': ['clarify/clarify.md', 'ticket.md', 'trace/impact.json', 'trace/related.json', 'trace/impact-<branch>.md', 'trace/adapter-draft.json', 'trace/impact.md', 'trace/recheck-<n>.md'],
-  'screen-designer': ['clarify/clarify.md', 'clarify/mockups/', 'ba.md', 'trace/impact.md', 'screens.md', 'mockup/index.html'],
-  architect: ['clarify/clarify.md', 'trace/impact.md', 'trace/related.json', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md'],
+  ba: ['clarify/clarify.md', 'clarify/study/', 'ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'ticket-brief.md', 'corrections.md', 'questionnaire.md'],
+  'code-tracer': ['clarify/clarify.md', 'clarify/study/', 'ticket.md', 'trace/impact.json', 'trace/related.json', 'trace/impact-<branch>.md', 'trace/adapter-draft.json', 'trace/impact.md', 'trace/recheck-<n>.md'],
+  'screen-designer': ['clarify/clarify.md', 'clarify/study/', 'clarify/mockups/', 'ba.md', 'trace/impact.md', 'screens.md', 'mockup/index.html'],
+  architect: ['clarify/clarify.md', 'clarify/study/', 'trace/impact.md', 'trace/related.json', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md'],
   'risk-analyst': ['ba.md', 'trace/impact.md', 'risk.md'],
   reviewer: ['trace/impact.md', 'ticket-brief.md', 'test-scenarios.md', 'questions.md', 'architecture.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'superpowers-review.md', 'review.md'],
-  'product-owner': ['clarify/clarify.md', 'ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'architecture.md', 'ticket-brief.md', 'corrections.md', 'spec-check.md', 'test-scenarios.md', 'history/', 'spec.md', 'plan.md', 'plan-check.md', 'qa-report.md', 'po-decisions.md'],
+  'product-owner': ['clarify/clarify.md', 'clarify/study/', 'ticket.md', 'trace/impact.md', 'ba.md', 'screens.md', 'risk.md', 'architecture.md', 'ticket-brief.md', 'corrections.md', 'spec-check.md', 'test-scenarios.md', 'history/', 'spec.md', 'plan.md', 'plan-check.md', 'qa-report.md', 'po-decisions.md'],
   dev: ['ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md'],
-  qa: ['clarify/clarify.md', 'trace/impact.md', 'trace/related.json', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md'],
+  qa: ['clarify/clarify.md', 'clarify/study/', 'trace/impact.md', 'trace/related.json', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md'],
   qc: ['trace/impact.md', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'qa-report.md', 'ui/report.json', 'summary/test-results.md', 'history/'],
-  clarifier: ['ticket.md', 'clarify/clarify.md', 'clarify/notes.md', 'clarify/mockups/'],
-  'spec-checker': ['clarify/clarify.md', 'ticket-brief.md', 'screens.md', 'architecture.md', 'spec-check.md'],
+  clarifier: ['ticket.md', 'clarify/clarify.md', 'clarify/study/', 'clarify/notes.md', 'clarify/mockups/'],
+  'spec-checker': ['clarify/clarify.md', 'clarify/study/', 'ticket-brief.md', 'screens.md', 'architecture.md', 'spec-check.md'],
 };
 
 // Keeps the section's opening paragraphs, the table header, the rows for `files`,

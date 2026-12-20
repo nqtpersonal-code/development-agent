@@ -1,8 +1,10 @@
 // The clarify guide: WORK/clarify/clarify.md, agreed with the owner before the ticket is
 // worked (/nqt:clarify-ticket). The main flow treats it as a reference it must weigh.
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { missingAnswers } from './qalog.mjs';
+import { briefSkeleton, ownerAnswers, setOwnerAnswers } from './brief.mjs';
+import { changesSinceStamp } from './stamp.mjs';
 
 export const GUIDE = 'clarify/clarify.md';
 const SECTIONS = ['Understanding', 'Expected output', 'Out of scope', 'Flows to add', 'Flows to change', 'Mockups', 'Open points'];
@@ -27,6 +29,37 @@ export function readGuide(work) {
     points: uniq(ids('G').map(([id]) => id)),
     mockups: ids('M').map(([id, l]) => ({ id, file: /\]\((mockups\/[^)]+)\)/.exec(l)?.[1] ?? null })),
   };
+}
+
+// WORK/clarify/study is a work folder of its own: the analysis agents get it as their WORK, so a
+// full analysis for the guide never touches the files, ids or steps of the main flow.
+export const studyDir = (work) => join(work, 'clarify', 'study');
+
+// What the owner provides (ticket, answers, notes) is copied in; what the agents wrote there stays.
+export function syncStudy(work) {
+  const to = studyDir(work);
+  mkdirSync(to, { recursive: true });
+  if (existsSync(join(work, 'ticket.md'))) copyFileSync(join(work, 'ticket.md'), join(to, 'ticket.md'));
+  if (existsSync(join(work, 'clarify', 'notes.md'))) copyFileSync(join(work, 'clarify', 'notes.md'), join(to, 'corrections.md'));
+  const main = join(work, 'ticket-brief.md');
+  const brief = join(to, 'ticket-brief.md');
+  const body = existsSync(main) ? ownerAnswers(readFileSync(main, 'utf8')) : '';
+  writeFileSync(brief, setOwnerAnswers(existsSync(brief) ? readFileSync(brief, 'utf8') : briefSkeleton(), body), 'utf8');
+  return to;
+}
+
+const RESULTS = ['trace/impact.md', 'ba.md', 'questions.md', 'risk.md', 'screens.md', 'approaches.md', 'architecture.md', 'spec-check.md', 'test-scenarios.md'];
+export const studyFiles = (work) => RESULTS.filter((f) => existsSync(join(studyDir(work), f)));
+
+// The line about the study `start` prints: what there is to build on, and whether the code moved since.
+export function studyLine(work, root) {
+  const files = studyFiles(work);
+  if (!files.length) return null;
+  const changed = changesSinceStamp(studyDir(work), root).repos;
+  const cited = changed.reduce((n, r) => n + r.cited.length, 0);
+  const note = changed.some((r) => r.unknown) ? '; its commit is no longer in this repo: check every place again'
+    : cited ? `; ${cited} file(s) it cites changed since` : '';
+  return `clarify study: clarify/study/ has ${files.join(', ')}${note}`;
 }
 
 export function guideProblems(work) {

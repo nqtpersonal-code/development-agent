@@ -45,6 +45,28 @@ export const isFileQuestion = (id) => /^([A-Za-z][\w-]*-)?Q\d+$/.test(id);
 // report can list them for the owner and they never count as the owner's own precedent.
 export const PO_TAG = '[decided by the product-owner agent]';
 
+// Where the body of the "Owner answers" section starts and ends; null without the section.
+function answersRange(text) {
+  const head = /^##[^\n]*Owner answers[^\n]*\n/im.exec(text);
+  if (!head) return null;
+  const start = head.index + head[0].length;
+  const next = text.slice(start).search(/^## /m);
+  return { start, end: next === -1 ? text.length : start + next };
+}
+
+export function ownerAnswers(text) {
+  const r = answersRange(text.replace(/\r\n/g, '\n'));
+  return r ? text.replace(/\r\n/g, '\n').slice(r.start, r.end).trim() : '';
+}
+
+// Replaces the whole section; everything else in the brief stays.
+export function setOwnerAnswers(text, body) {
+  const t = text.replace(/\r\n/g, '\n');
+  const r = answersRange(t);
+  if (!r) return `${t.trimEnd()}\n\n## Owner answers\n\n${body}\n`;
+  return `${t.slice(0, r.start)}${body ? `\n${body}\n` : ''}\n${t.slice(r.end)}`;
+}
+
 export function addOwnerAnswers(text, answers, date, { byPo = false } = {}) {
   const lines = answers.map(({ q, a }) => `- ${q} → ${underBullet(a)} (${date})${byPo ? ` ${PO_TAG}` : ''}`).join('\n');
   const head = /^##[^\n]*Owner answers[^\n]*\n/im.exec(text);

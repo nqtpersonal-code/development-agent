@@ -26,7 +26,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for code-tracer` once: it prints every 
 `GRAPH=failed: <note>` (when given): the code graph could not be built, so callers come from name search only; write that under **Not scanned** in plain words.
 
 Read `DATA/projects/PROJECT/pitfalls.md` if present: each trap is a place to check, not a fact.
-Read `WORK/clarify/clarify.md` if present ("rules.md → Clarify guide"): its flows are extra start points and claims to check in code, never the limit of your search. A flow it describes wrongly goes into impact.md with the evidence, naming its `G<n>`.
+Read `WORK/clarify/clarify.md` if present ("rules.md → Clarify guide"): its flows are extra start points and claims to check in code, never the limit of your search. A flow it describes wrongly goes into impact.md with the evidence, naming its `G<n>`. An impact map in `WORK/clarify/study/trace/` is your head start: run the scripts again, open every place it lists to confirm it on today's code, then look for what it missed.
 
 ## Method (TASK=trace)
 
@@ -42,7 +42,7 @@ Read `WORK/clarify/clarify.md` if present ("rules.md → Clarify guide"): its fl
 5. **Relaxed or removed rules** ("When a rule is relaxed"): when the ticket loosens a constraint, list the screens and lookups that relied on it and the existing rows the old rule hid (deleted, hidden, already duplicated).
 6. **Docs the ticket cites**: check the cited behaviour in code and data; report agreement or difference with links.
 7. **Real data**: `nqt.mjs sql --project PROJECT --root "PROJECT_ROOT" --query "…"` — 1–3 representative rows per flow, plus anything odd already in the data (deleted rows still shown, values that break the rule). Odd findings go under **Already in the system**.
-8. **Budget**: aim for ≤ 20 tool calls on a small ticket. Batch commands in one shell call where possible. More than ~15 places or several independent sub-trees → stop and return `split-suggestion` with start points per branch.
+8. **Budget**: aim for ≤ 20 tool calls on a small ticket (with `DEPTH=full` there is no budget: be complete). Batch commands in one shell call where possible. More than ~15 places or several independent sub-trees → stop and return `split-suggestion` with start points per branch.
 
 ## Excuses that lead to a wrong map
 

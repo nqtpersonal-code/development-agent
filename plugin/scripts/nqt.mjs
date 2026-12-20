@@ -43,7 +43,7 @@ import { stampCode, changesSinceStamp } from './lib/stamp.mjs';
 import { briefSkeleton, parseAnswers, plainText, addOwnerAnswers, isFileQuestion } from './lib/brief.mjs';
 import { logQuestion, logAnswer, hasQuestion, questionText, nextId, readLog } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
-import { readGuide, guideProblems, agreeGuide, guideLine } from './lib/clarify.mjs';
+import { readGuide, guideProblems, agreeGuide, guideLine, syncStudy, studyLine } from './lib/clarify.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { setupDetect } from './lib/setup.mjs';
@@ -579,6 +579,8 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     console.log(`work files: ${files.join(', ') || 'none yet'}`);
     const guide = guideLine(work);
     if (guide) console.log(guide);
+    const study = studyLine(work, root);
+    if (study) console.log(study);
     if (s.current !== 'done') console.log(`\n${stepGuide(pluginRoot, s.current)}`);
   },
   guide(args) {
@@ -622,6 +624,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const ids = [];
     if (args.from) {
       const from = String(args.from);
+      if (/[\\/]clarify[\\/]study[\\/]/.test(resolve(from))) throw new Error('a question found in clarify/study is asked from clarify/clarify.md (nqt:clarifier puts it there): its own id would collide with the same id of the main flow');
       const stem = basename(from).replace(/\.[^.]*$/, '');
       for (const q of String(args.q ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
         logQuestion(work, { id: `${stem}-${q}`, text: questionText(from, q), step });
@@ -748,13 +751,17 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     }
     return r.checks.some((c) => c.status === 'fail') ? 1 : 0;
   },
-  // clarify <WORK> [--agree]: the state of the clarify guide; --agree marks it agreed (dated) once nothing is open.
+  // clarify <WORK> [--agree] [--sync] [--root dir]: the state of the clarify guide and its study; --agree marks the guide
+  // agreed (dated) once nothing is open; --sync copies the ticket, the owner's answers and notes into clarify/study.
   clarify(args) {
     const work = args._[0];
-    if (!work) throw new Error('usage: clarify <WORK> [--agree]');
+    if (!work) throw new Error('usage: clarify <WORK> [--sync] [--agree] [--root dir]');
+    if (args.sync) console.log(`study: ${slash(syncStudy(work))} has the ticket, the owner's answers and the notes`);
+    const study = studyLine(work, resolve(args.root ?? process.cwd()));
+    if (study) console.log(study);
     if (!readGuide(work)) {
       console.log('clarify guide: none yet (clarify/clarify.md)');
-      return 1;
+      return args.sync ? 0 : 1;
     }
     if (args.agree) agreeGuide(work, new Date().toISOString().slice(0, 10));
     console.log(guideLine(work));

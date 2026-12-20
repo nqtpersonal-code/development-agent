@@ -505,3 +505,8 @@ Owner yêu cầu để tiết kiệm chi phí.
   Guide là **tham khảo**: `ba` phải ghi kết luận cho từng điểm `G<n>` (giữ, chỉnh,
   bác, hỏi) kèm lý do, `check-work --step analysis` kiểm. Câu trả lời của owner
   (`clarify-Q<n>`) là quyết định, không hỏi lại.
+- **Mục đích (owner nói rõ sau):** cho ticket phức tạp, phân tích tương tác đầy đủ
+  context trước khi cho AI chạy, dùng đủ agent, tool, skill, không giới hạn. Các
+  agent phân tích chạy với `WORK=clarify/study/`, nên dùng được nguyên vẹn mà không
+  đụng file, mã câu hỏi hay bước của luồng chính. `clarifier` gộp kết quả và câu hỏi
+  của mọi agent vào guide. Luồng chính lấy bản study làm điểm xuất phát và kiểm lại.
