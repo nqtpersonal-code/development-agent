@@ -50,3 +50,14 @@ test('check-work implement checks the repos only when it is given the project fo
   assert.deepEqual(checkWork(work, 'implement').problems, []);
   assert.match(checkWork(work, 'implement', { root, base: 'main' }).problems.join(), /never committed/);
 });
+
+test('a bug handled because the request needs it must name the requirement it protects', () => {
+  const work = tmp();
+  const notes = (body) => writeFileSync(join(work, 'implementation-notes.md'), `# notes\n## Handled because the request needs it\n${body}\n## Already in the system\n- x\n`);
+  notes('none');
+  assert.deepEqual(checkWork(work, 'implement').problems, []);
+  notes('- orphan attendance rows are skipped in the new total (TC16)');
+  assert.deepEqual(checkWork(work, 'implement').problems, []);
+  notes('- fixed the old date helper on the way');
+  assert.match(checkWork(work, 'implement').problems.join(), /name the requirement \(TC<n> or G<n>\)/);
+});

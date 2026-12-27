@@ -5,7 +5,7 @@ import { checkLinks } from './links.mjs';
 import { lockStatus } from './testlock.mjs';
 import { missingAnswers, readLog } from './qalog.mjs';
 import { finalCheckProblems } from './finalchecks.mjs';
-import { briefAgainstProposal, foundBeyondMissing, factsUnchecked, unreportedSeen, unweighedItems } from './proposal.mjs';
+import { briefAgainstProposal, foundBeyondItems, foundBeyondMissing, sectionOf, factsUnchecked, unreportedSeen, unweighedItems } from './proposal.mjs';
 import { factStatus } from './facts.mjs';
 import { commitProblems } from './commits.mjs';
 import { outsideTheChange } from './reviewscope.mjs';
@@ -162,6 +162,7 @@ const CHECKS = {
       if (!/ticket kind/i.test(ba)) p.push('ba.md does not give the ticket kind (bug / change / feature)');
       if (!/fast path/i.test(ba)) p.push('ba.md does not say whether the short path is eligible (Fast path: eligible / not eligible, with why)');
       if (foundBeyondMissing(work, ba)) p.push('ba.md has no "Found beyond the list" section (what the same need implies that the approved proposal did not list; write "none" when empty)');
+      for (const l of foundBeyondItems(ba).noId) p.push(`ba.md → "Found beyond the list": start the line with B<n> · (B1, B2 …) so the final report can name it: ${l}`);
       const unchecked = factsUnchecked(work, ba);
       if (unchecked.length) p.push(`ba.md has no "Proposal facts checked" line for ${unchecked.join(', ')} (an assumption of the approved proposal is a fact to check against the code and data, not a decision: \`A<n> · confirmed | wrong | cannot tell · evidence\`)`);
       const open = unweighedItems(work, ba);
@@ -198,6 +199,10 @@ const CHECKS = {
       const c = commitProblems({ root, base });
       p.push(...c.problems);
       warnings.push(...c.warnings);
+    }
+    // A bug handled because the request needs it must name the requirement it protects, so "fixed on the way" cannot pass as this.
+    for (const l of (sectionOf(notes ?? '', 'Handled because the request needs it') ?? '').split(/\r?\n/).filter((x) => /^\s*[-*]\s+\S/.test(x) && !/^\s*[-*]\s*(none|không có)\.?\s*$/i.test(x))) {
+      if (!/\b(TC|G|R|X|M)\d+\b/.test(l)) p.push(`implementation-notes.md → "Handled because the request needs it": name the requirement (TC<n> or G<n>) that would be wrong otherwise: ${l.trim().slice(0, 100)}`);
     }
     // A bug is fixed after its cause is known: ranked hypotheses, each tested, come first.
     if (notes && /ticket kind[^\n]*\bbug\b/i.test(read(work, 'ba.md') ?? '') && !/hypothes[ei]s/i.test(notes)) {
@@ -256,6 +261,7 @@ const CHECKS = {
   },
   report(work, p, warnings, root, base) {
     const finalText = read(work, 'final-report.md') ?? '';
+    for (const id of foundBeyondItems(read(work, 'ba.md') ?? '').ids) if (finalText && !new RegExp(`(^|[^\\w-])${id}(?![\\w-])`).test(finalText)) p.push(`${id} of ba.md → "Found beyond the list" is named nowhere in final-report.md: put it under "Already in the system" (tag [same need] when it follows from the same need), or say what became of it`);
     if (finalText && !finalText.includes(APPENDIX.START)) p.push('final-report.md has no appendix: run `nqt.mjs report-embed "WORK" --root "PROJECT_ROOT"` (every question and answer, the result of every test case and the technical facts, in this one file)');
     if (finalText) {
       const un = unnamedInReport(work, finalText);

@@ -163,6 +163,18 @@ export function foundBeyondMissing(work, baText) {
   return approved(work) && sectionOf(baText, 'Found beyond the list') === null;
 }
 
+// The items of ba.md → "Found beyond the list": bullets that open with B<n>; a bullet without an id is returned in `noId`.
+export function foundBeyondItems(baText) {
+  const sec = sectionOf(baText, 'Found beyond the list');
+  const ids = [], noId = [];
+  for (const l of (sec ?? '').split(/\r?\n/)) {
+    if (!/^\s*[-*]\s+\S/.test(l) || /^\s*[-*]\s*(none|không có|không)\.?\s*$/i.test(l)) continue;
+    const m = l.match(/^\s*[-*]\s+[*`]*(B\d+)\b/);
+    if (m) ids.push(m[1]); else noId.push(l.trim().slice(0, 80));
+  }
+  return { ids, noId };
+}
+
 // The proposal's assumptions are facts to check, not decisions: A1, A2 … by the order of the bullets in its Assumptions section.
 export function assumptionIds(work) {
   if (!approved(work)) return [];

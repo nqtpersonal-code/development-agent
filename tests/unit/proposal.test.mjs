@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmp } from '../helpers/tmp.mjs';
-import { approveProposal, assumptionIds, factsUnchecked, briefAgainstProposal, currentItems, nextPart, proposalGate, proposalLines, proposalProblems, proposalStatus, readProposal, runnerGate, unreportedSeen } from '../../plugin/scripts/lib/proposal.mjs';
+import { approveProposal, assumptionIds, factsUnchecked, briefAgainstProposal, currentItems, nextPart, proposalGate, proposalLines, proposalProblems, proposalStatus, readProposal, runnerGate, unreportedSeen, foundBeyondItems } from '../../plugin/scripts/lib/proposal.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
 import { logAnswer, logQuestion, readLog } from '../../plugin/scripts/lib/qalog.mjs';
 import { agentBrief } from '../../plugin/scripts/lib/docs.mjs';
@@ -381,4 +381,16 @@ test('the seen-nearby items of a proposal are not work items, and the open ones 
   assert.deepEqual(unreportedSeen(w, 'Already in the system: nothing'), ['S1']);
   assert.deepEqual(unreportedSeen(w, '[same need] S1: the export'), []);
   assert.deepEqual(unreportedSeen(ticket(), ''), [], 'a draft binds nobody');
+});
+
+test('every item found beyond the list has an id and must be named in the final report', () => {
+  const ba = '## Found beyond the list\n- B1 · a deleted student is still listed ([x.ts:1](x.ts#L1)); same need\n- an unnumbered line\n- B2 · odd status values\n## Next\n';
+  assert.deepEqual(foundBeyondItems(ba), { ids: ['B1', 'B2'], noId: ['- an unnumbered line'] });
+  assert.deepEqual(foundBeyondItems('## Found beyond the list\nnone\n'), { ids: [], noId: [] });
+  const w = approvedTicket();
+  put(join(w, 'ba.md'), ba);
+  put(join(w, 'final-report.md'), '# R\n[same need] B1: deleted student\n## Technical notes\n<!-- nqt:appendix:start -->\n');
+  const r = checkWork(w, 'report').problems.join('\n');
+  assert.match(r, /B2 of ba\.md/);
+  assert.doesNotMatch(r, /B1 of ba\.md/);
 });
