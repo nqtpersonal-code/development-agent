@@ -58,6 +58,7 @@ import { appCheck, stopApps } from './lib/appcheck.mjs';
 import { parseTicketRef } from './lib/githost.mjs';
 import { ticketAuth } from './lib/ticketauth.mjs';
 import { auditPitfalls } from './lib/pitfalls.mjs';
+import { changeOf, pairedFiles, selectRules } from './lib/reviewscope.mjs';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 
 function projectContext(args) {
@@ -692,6 +693,30 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     setFlag(work, 'architect', r.run);
     if (!r.run) setStep(work, 'architect', 'skipped');
     console.log(`architect: ${verdict} by rule — ${r.why.join('; ')}; logged as ${id}${r.run ? '' : '; step skipped'}`);
+  },
+  // review-rules --project <name> --root <dir> [--base <branch>]: the review rule files to read for this change.
+  // A rule file with `appliesTo: <globs>` in its front matter is read only when a changed file matches.
+  'review-rules'(args) {
+    const root = resolve(args.root ?? process.cwd());
+    const dataDir = getDataDir();
+    const project = typeof args.project === 'string' ? args.project : resolveProject({ root, dataDir }).project;
+    if (!project) throw new Error('cannot tell which project this folder belongs to; pass --project <name>');
+    const cfg = projectConfig(dataDir, project);
+    const base = typeof args.base === 'string' ? args.base : cfg.project?.baseBranch;
+    const { changed } = changeOf(root, base);
+    const { apply, skipped } = selectRules({ dirs: [cfg.reviewRules.personal, cfg.teamReviewRules], paths: changed.map((c) => c.path) });
+    console.log(`review rules: ${apply.length} to read, ${skipped.length} left out (${changed.length} changed file(s))`);
+    for (const a of apply) console.log(`read: ${slash(a.file)} — ${a.why}`);
+    for (const s of skipped) console.log(`left out: ${slash(s.file)} — applies to ${s.globs.join(', ')}; no changed file matches`);
+  },
+  // paired-files --root <dir> [--base <branch>]: files that usually change together and did not (translations, model snapshots, schema + migration).
+  'paired-files'(args) {
+    const root = resolve(args.root ?? process.cwd());
+    const base = typeof args.base === 'string' ? args.base : undefined;
+    const { changed, all } = changeOf(root, base);
+    const found = pairedFiles({ changed, all });
+    console.log(found.length ? `paired files: ${found.length} to look at` : 'paired files: none');
+    for (const f of found) console.log(`  - ${f}`);
   },
   // pitfalls-audit [--project <name>] [--root <dir>]: the lines of the project's pitfalls.md worth a
   // second look (dead link, no link, old, near-duplicate) and whether the file has grown too big.

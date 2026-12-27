@@ -8,6 +8,7 @@ import { finalCheckProblems } from './finalchecks.mjs';
 import { briefAgainstProposal, unweighedItems } from './proposal.mjs';
 import { factStatus } from './facts.mjs';
 import { commitProblems } from './commits.mjs';
+import { outsideTheChange } from './reviewscope.mjs';
 
 // Definition of done for each step's work files, checked by script so an agent
 // that skipped part of its job is sent back before anyone builds on its output.
@@ -210,9 +211,11 @@ const CHECKS = {
     if (!/^#{1,6}[^\n]*repl(y|ies)/im.test(q)) p.push('questionnaire.md has no "Replies" block to paste the answers back into');
     for (const id of ids) if (!new RegExp(`^\\s*Q${id}\\s*:`, 'm').test(replies)) p.push(`Q${id} has no reply line ("Q${id}:") in the Replies block`);
   },
-  review(work, p) {
+  review(work, p, warnings, root, base) {
     const review = needFile(work, 'review.md', p);
     if (review && !/critical|important|minor|no findings/i.test(review)) p.push('review.md has no severity for its findings (or "no findings")');
+    // With the project folder known: a critical or important finding must be about what this change touched.
+    if (review && root) warnings.push(...outsideTheChange({ reviewText: review, root, base }));
   },
   // The spec-check of the brief: a verdict, or the questions it raised.
   checklist(work, p) {

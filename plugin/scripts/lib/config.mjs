@@ -28,7 +28,7 @@ autopilot:
   # redLines:
   #   - deleting or rewriting existing data in bulk
   #   - how money is calculated
-# Folder of your PERSONAL review rules (every .md inside is read). Empty = <data dir>/review-rules
+# Folder of your PERSONAL review rules (every .md inside is read, unless its front matter has appliesTo: [globs] and no changed file matches). Empty = <data dir>/review-rules
 reviewRules:
   personal:
 # The plugin's source folder (git repo), so /nqt:retro proposes agent/workflow fixes in the right place. Empty: retro asks.

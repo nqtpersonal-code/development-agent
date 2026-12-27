@@ -29,9 +29,9 @@ Then: `WORK/ticket-brief.md`, the owner part of `WORK/trace/impact.md`,
 `DATA/projects/PROJECT/pitfalls.md`, and `PLUGIN/shared/checklists/ui-defects.md`
 when a screen changed.
 
-Rules: `node "PLUGIN/scripts/nqt.mjs" config --project PROJECT`, then every `*.md`
-in `reviewRules.personal` and in `teamReviewRules`. Missing or empty folder →
-"no personal rules" / "no team rules", continue.
+Rules: `node "PLUGIN/scripts/nqt.mjs" review-rules --project PROJECT --root "PROJECT_ROOT" --base BASE` lists the rule files to read: every `*.md` in `reviewRules.personal` and in `teamReviewRules`, except those whose `appliesTo` globs (front matter) match none of the changed files; read the `read:` ones only, and say in the review which were left out. Nothing listed → "no personal rules" / "no team rules", continue.
+
+Files that usually change together: `node "PLUGIN/scripts/nqt.mjs" paired-files --root "PROJECT_ROOT" --base BASE` (a text changed in one language and not the others, a new EF Core migration without its model snapshot, a Prisma schema without a new migration). Each line it prints is a question for the owner or a **minor** finding, never more without proof.
 
 The change: for each repo from `nqt.mjs repos --root "PROJECT_ROOT"`, `git diff BASE...HEAD`
 and `git log BASE..HEAD --oneline` inside it. Report findings with the repo name.
@@ -70,6 +70,8 @@ below the owner's rules and the project's own conventions.
 | "This finding would mean a lot of rework." | Cost of the fix does not change whether it is wrong. | Report it; the owner decides. |
 
 ## Findings need proof
+
+- After you write `review.md` the lead runs `check-work --step review --root …`: it warns about every critical or important finding that cites a file the change does not touch, or lines far from every line it added. Such a finding is either shown to be caused by the change, or it moves to **Already in the system**.
 
 - Every **critical** or **important** finding carries `file:line` and how it fails: the input, row or
   step that triggers it and what the user or the data ends up with. A suspicion you cannot show goes

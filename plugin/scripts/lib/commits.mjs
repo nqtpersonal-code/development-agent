@@ -7,7 +7,7 @@ import { listRepos } from './workspace.mjs';
 const git = (dir, ...args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8' });
 
 // The first of the project's base branch (local or origin/), main, master that exists in the repo; null when none.
-function baseOf(dir, base) {
+export function baseOf(dir, base) {
   for (const b of [base, base && `origin/${base}`, 'main', 'master'].filter(Boolean)) if (git(dir, 'rev-parse', '--verify', '--quiet', b).status === 0) return b;
   return null;
 }

@@ -10,7 +10,7 @@
 ```
 <dataDir>/
 ├── config.md                    language, reviewRules.personal, pluginSourceDir, nicknames
-├── review-rules/                personal review rules (*.md), default location
+├── review-rules/                personal review rules (*.md), default location; a rule file may start with front matter `appliesTo: ["*.sql", "api/**"]` (globs): it is then read only when a changed file matches
 ├── patterns/<pack>/index.md     global pattern library
 ├── runtime/                     only the DB drivers your projects use (pg, mysql2 or mssql) and playwright, each installed when first needed
 ├── projects/_map.json            remembered project names (git remote → project, or folder → project)
