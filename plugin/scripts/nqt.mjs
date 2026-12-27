@@ -34,6 +34,7 @@ import { listRepos, resolveComponents } from './lib/workspace.mjs';
 import { snapshot, compareSnapshots, detectComponents, adapterNeeded } from './lib/health.mjs';
 import { ruleSections, agentBrief, currentGuide, stepGuide, agentModelTiers } from './lib/docs.mjs';
 import { planCheck } from './lib/plancheck.mjs';
+import { planWaves, parseTasks, changedFiles, waveSplit, contractCheck } from './lib/planwaves.mjs';
 import { fastPathRule } from './lib/fastpath.mjs';
 import { checkWork, CHECKED_STEPS } from './lib/workcheck.mjs';
 import { findSilenced } from './lib/silenced.mjs';
@@ -627,7 +628,10 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const brief = readFileSync(join(work, 'ticket-brief.md'), 'utf8');
     const plan = readFileSync(join(work, 'plan.md'), 'utf8');
     const r = planCheck({ brief, plan, outOfScopeCriteria: String(args['out-of-scope'] ?? '').split(',').filter(Boolean) });
+    const w = planWaves(plan);
+    if (w.errors.length) r.verdict = 'revise';
     console.log(`plan-check: ${r.verdict}`);
+    for (const e of w.errors) console.log(`order of the tasks: ${e}`);
     if (r.uncoveredCriteria.length) console.log(`criteria with no task: ${r.uncoveredCriteria.join(', ')}`);
     if (r.missingMustPatch.length) console.log(`must-patch places not in the plan: ${r.missingMustPatch.join(', ')}`);
     if (r.touchesForbidden.length) console.log(`plan touches do-not-touch places: ${r.touchesForbidden.join(', ')}`);
@@ -708,6 +712,70 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     console.log(`review rules: ${apply.length} to read, ${skipped.length} left out (${changed.length} changed file(s))`);
     for (const a of apply) console.log(`read: ${slash(a.file)} — ${a.why}`);
     for (const s of skipped) console.log(`left out: ${slash(s.file)} — applies to ${s.globs.join(', ')}; no changed file matches`);
+  },
+  // plan-waves <WORK>: which tasks of plan.md may run side by side (waves of at most 3), or what is wrong with their order.
+  'plan-waves'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: plan-waves <WORK>');
+    const w = planWaves(readFileSync(join(work, 'plan.md'), 'utf8'));
+    for (const e of w.errors) console.log(`error: ${e}`);
+    if (w.errors.length) return 1;
+    console.log(`parallel: ${w.parallel ? 'yes' : 'no'}`);
+    w.waves.forEach((ids, i) => console.log(`wave ${i + 1}: ${ids.map((n) => `Task ${n}`).join(' | ')}`));
+    for (const n of w.notes) console.log(`note: ${n}`);
+    return 0;
+  },
+  // contract-check <WORK> --root <dir> --wave <n>: compares the code written up to wave n with the "## Contracts" table.
+  'contract-check'(args) {
+    const work = args._[0];
+    const root = resolve(args.root ?? process.cwd());
+    const n = Number(args.wave);
+    if (!work || !n) throw new Error('usage: contract-check <WORK> --root <dir> --wave <n>');
+    const plan = readFileSync(join(work, 'plan.md'), 'utf8');
+    const w = planWaves(plan);
+    if (w.errors.length) throw new Error(w.errors[0]);
+    const read = (f) => { try { return readFileSync(join(root, f), 'utf8'); } catch { return null; } };
+    const cc = contractCheck({ plan, wave: n, waves: w.waves, read });
+    for (const x of cc.warnings) console.log(`warning: ${x}`);
+    for (const x of cc.problems) console.log(`mismatch: ${x}`);
+    console.log(cc.problems.length ? `contract-check: ${cc.problems.length} mismatch(es)` : 'contract-check: ok');
+    return cc.problems.length ? 1 : 0;
+  },
+  // wave-commit <WORK> --root <dir> --wave <n> [--message-prefix <text>]: after a wave, commits each task's own files, one commit per task;
+  // a file changed that no task of the wave declared stops it (nothing is committed).
+  'wave-commit'(args) {
+    const work = args._[0];
+    const root = resolve(args.root ?? process.cwd());
+    const n = Number(args.wave);
+    if (!work || !n) throw new Error('usage: wave-commit <WORK> --root <dir> --wave <n>');
+    const plan = readFileSync(join(work, 'plan.md'), 'utf8');
+    const w = planWaves(plan);
+    if (w.errors.length || !w.waves[n - 1]) throw new Error(w.errors[0] ?? `no wave ${n}`);
+    const tasks = parseTasks(plan);
+    const { perTask, outside } = waveSplit(tasks, w.waves[n - 1], changedFiles(root));
+    if (outside.length) {
+      console.log(`wave ${n}: stopped, changed files that no task of this wave declared: ${outside.slice(0, 8).join(', ')}`);
+      return 1;
+    }
+    const read = (f) => { try { return readFileSync(join(root, f), 'utf8'); } catch { return null; } };
+    const cc = contractCheck({ plan, wave: n, waves: w.waves, read });
+    for (const x of cc.warnings) console.log(`contract warning: ${x}`);
+    if (cc.problems.length) {
+      for (const x of cc.problems) console.log(`contract mismatch: ${x}`);
+      console.log(`wave ${n}: stopped, the code does not match the contracts table; nothing is committed`);
+      return 1;
+    }
+    const prefix = typeof args['message-prefix'] === 'string' ? args['message-prefix'] : 'feat';
+    for (const id of w.waves[n - 1]) {
+      const files = perTask[id];
+      const t = tasks.find((x) => x.id === id);
+      if (!files.length) { console.log(`Task ${id}: no file changed`); continue; }
+      const add = spawnSync('git', ['add', '--', ...files], { cwd: root, encoding: 'utf8' });
+      const c = add.status === 0 && spawnSync('git', ['commit', '-q', '-m', `${prefix}: ${t.title}`, '--', ...files], { cwd: root, encoding: 'utf8' });
+      if (!c || c.status !== 0) { console.log(`Task ${id}: commit failed: ${(c.stderr || add.stderr || '').trim().slice(0, 200)}`); return 1; }
+      console.log(`Task ${id}: committed ${files.length} file(s)`);
+    }
+    return 0;
   },
   // paired-files --root <dir> [--base <branch>]: files that usually change together and did not (translations, model snapshots, schema + migration).
   'paired-files'(args) {

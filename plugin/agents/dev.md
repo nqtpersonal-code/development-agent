@@ -17,7 +17,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for dev` and `node "PLUGIN/scripts/nqt.
 ## Inputs
 
 `PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `MODE`
-(`plan`, `task` or `fix`) + the mode's inputs below.
+(`plan`, `task` or `fix`) + the mode's inputs below. `WAVE=yes` (with `MODE=task`): other tasks are being written at the same moment in the same folder. Touch only the files in this task's `Files:` line; **do not commit** (the lead commits each task's files after the wave), do not build or start the app, do not run `git add`, `git stash` or `git checkout`. Return the list of files you changed. A file outside your `Files:` that you need → stop and report it as `NEEDS_CONTEXT`. Everything your task calls, imports or reads from outside its own files must already exist in the repo or be in a contract of `## Contracts` that your task uses (then use exactly its route, function name and field names, never your own guess); otherwise stop and report `NEEDS_CONTEXT` naming it.
 
 For a screen that has an approved mockup in `WORK/proposal/mockups/`, build what it shows with the project's own components and style.
 

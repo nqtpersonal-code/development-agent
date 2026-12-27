@@ -18,7 +18,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for plan-checker` once: it prints every
 `PLUGIN`, `DATA`, `PROJECT`, `WORK`, `ROUND` (1 or 2), and in round 2 the `FINDINGS` to confirm.
 
 Start with `node "PLUGIN/scripts/nqt.mjs" plan-check "WORK"` (criteria coverage,
-must-patch and do-not-touch places — do not redo those by hand). Then read
+must-patch and do-not-touch places, and the order of the tasks — cycles, unknown `Needs`, contracts, files edited by two tasks — do not redo those by hand). What the script cannot see: a task whose `Needs` is missing although it plainly uses code another task writes (a function, a table, a component it imports), and a `Contract` line too vague for two people to build against it (route, request and response, or signature must be spelled out) — both are **blockers** when the plan declares `Needs`. Then read
 `WORK/plan.md`, `WORK/ticket-brief.md`, the owner part of `WORK/trace/impact.md`,
 `WORK/architecture.md` / `WORK/spec.md` if present, `DATA/projects/PROJECT/pitfalls.md`.
 
