@@ -263,7 +263,7 @@ test('finding 8: each lock keeps a copy, so a re-approval can be compared with i
 test('finding 11: reopen moves the old results away, so no gate passes on them', () => {
   const w = converge(REPORT('| P1 | pass |\n| TC1 | pass |\n| TC2 | pass |\n| X1 | pass |\n| R1 | pass |'));
   for (const s of STEPS) setStep(w, s, 'done');
-  for (const f of ['review.md', 'superpowers-review.md', 'final-report.md', 'summary/test-results.md', 'summary/img/a.png', 'ui/report.json']) put(join(w, f), 'minor TC1 TC2');
+  for (const f of ['review.md', 'superpowers-review.md', 'final-report.md', 'summary/test-results.md', 'summary/img/a.png', 'ui/report.json']) put(join(w, f), 'minor TC1 TC2\n## Technical notes\nnone\n<!-- nqt:appendix:start -->');
   assert.deepEqual(checkWork(w, 'report').problems, []);
   const r = nqt('state', w, '--reopen', 'converge');
   assert.equal(r.status, 0, r.stderr);

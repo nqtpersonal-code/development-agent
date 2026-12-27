@@ -180,6 +180,10 @@ DB, never values — passwords are never written anywhere.
 
 Updating or reinstalling the plugin keeps this data.
 
+## The final report
+
+`final-report.md` is one file: the lead's account (decisions made for you, what was done, test results, what was not checked, what was already wrong in the system, technical notes) and an appendix made by script (`nqt.mjs report-embed`): every question with its options, the answer, who answered and why, ordered *must review* (red line, differs from the approved proposal, a changed machine answer), *should review* (decided automatically with low or medium confidence), *for reference*; the result of every test case; and the technical facts read from git (files and functions changed, database, routes, configuration). All of it is in the language set in `config.md`.
+
 ## Running plan tasks side by side
 
 On a plan of more than 4 tasks, each task may declare `Needs:` (what must exist first), `Contract:` (an interface it provides or uses) and `Files:` (every file it touches), with a `## Contracts` table at the top of the plan (route or function, request fields, response fields). `plan-check` then refuses cycles, unknown tasks, a contract nobody provides and two tasks editing one file with no order between them. `plan-waves` prints the waves: tasks with nothing between them run together, at most 3 at a time; a task that touches the database runs alone. The agents of a wave do not commit: `wave-commit` first compares the code with the Contracts table (`contract-check`: the route and every named field must be in the code), then commits each task's own files, one commit per task, and stops if a file changed that no task declared. A plan without `Needs:` runs one task after the other, as before.

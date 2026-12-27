@@ -9,6 +9,7 @@ import { briefAgainstProposal, foundBeyondMissing, factsUnchecked, unreportedSee
 import { factStatus } from './facts.mjs';
 import { commitProblems } from './commits.mjs';
 import { outsideTheChange } from './reviewscope.mjs';
+import { APPENDIX, technicalFacts, unnamedInReport } from './reviewguide.mjs';
 
 // Definition of done for each step's work files, checked by script so an agent
 // that skipped part of its job is sent back before anyone builds on its output.
@@ -253,7 +254,21 @@ const CHECKS = {
     if (!heading(report, /spec[\s_-]*to[\s_-]*code/)) p.push("qa-report.md has no \"Spec to code\" table (each TC → where it is implemented → its scenarios' results)");
     if (!heading(report, /test data/)) p.push('qa-report.md has no "Test data" section (created / removed, or "none")');
   },
-  report(work, p, warnings) {
+  report(work, p, warnings, root, base) {
+    const finalText = read(work, 'final-report.md') ?? '';
+    if (finalText && !finalText.includes(APPENDIX.START)) p.push('final-report.md has no appendix: run `nqt.mjs report-embed "WORK" --root "PROJECT_ROOT"` (every question and answer, the result of every test case and the technical facts, in this one file)');
+    if (finalText) {
+      const un = unnamedInReport(work, finalText);
+      for (const id of un.must) p.push(`final-report.md does not name ${id}, a decision that needs the owner's review (red line, differs from the proposal, or changed): see summary/review-guide.md`);
+      for (const id of un.should) warnings.push(`final-report.md does not name ${id}, decided automatically with low or medium confidence (summary/review-guide.md)`);
+      if (!/^#{1,6}[^\n]*technical notes/im.test(finalText)) p.push('final-report.md has no "Technical notes" section (functions and logic changed, database and routes, configuration): start from summary/technical-facts.md');
+      else if (root) {
+        const t = technicalFacts(root, base);
+        const named = (x) => finalText.includes(x.split('/').pop());
+        for (const d of t.db) if (!named(d.file)) p.push(`final-report.md "Technical notes" does not mention the database file ${d.file}: say which table or column it adds or changes`);
+        for (const r of t.routes) if (!finalText.includes(r.split(' — ')[0].split(' ')[1] || '\u0000')) warnings.push(`final-report.md does not mention the route ${r.split(' — ')[0]}`);
+      }
+    }
     for (const f of factStatus(work).unsettled) warnings.push(`${f.id} could not be settled in the analysis: ${f.text.slice(0, 160)} — final-report.md must name it under what was not checked`);
     for (const id of missingAnswers(work)) p.push(`${id} was asked but has no answer in summary/qa-log.md`);
     const reportText = read(work, 'final-report.md') ?? '';

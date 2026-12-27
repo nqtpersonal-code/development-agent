@@ -32,7 +32,8 @@ conclusion and opens an evidence link. Mark such sections "Technical part".
 ## Owner-facing words
 
 Owner-facing text never uses developer words. Replace them with what the
-owner sees, written in the configured language (examples below are English):
+owner sees, written in the configured language (examples below are English).
+This includes the text of every question and approval you log with `ask` ("Approve the brief …", "Approve the plan …"): the final report prints it, so it is in the configured language too, never in another one.
 
 | Do not write | Write instead |
 |---|---|

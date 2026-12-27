@@ -53,6 +53,7 @@ import { lockTests } from './lib/testlock.mjs';
 import { approveProposal, briefAgainstProposal, nextPart, proposalGate, proposalLines, proposalProblems, runnerGate } from './lib/proposal.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
+import { embedInReport, writeReviewGuide, writeTechnicalFacts } from './lib/reviewguide.mjs';
 import { setupDetect } from './lib/setup.mjs';
 import { runSql } from './lib/sql.mjs';
 import { appCheck, stopApps } from './lib/appcheck.mjs';
@@ -938,11 +939,38 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     }
     return left ? 1 : 0;
   },
+  // review-guide <WORK> [--short]: every answered question with its options, answer, who answered and why, in order of need to review
+  // (hard rules: red line / differs / changed = must; machine answer of low or medium confidence = should). --short prints only those two parts.
+  'review-guide'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: review-guide <WORK> [--short]');
+    const g = writeReviewGuide(work, projectConfig(getDataDir(), readState(work)?.project ?? '').language);
+    console.log(args.short ? g.short : `review guide: ${g.must.length} must review, ${g.should.length} should review, ${g.ref.length} for reference — summary/review-guide.md`);
+  },
+  // report-embed <WORK> --root <dir> [--base <branch>]: appends to final-report.md, in one file for the reader, every question and answer,
+  // the result of every test case and the technical facts (run again to refresh it).
+  'report-embed'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: report-embed <WORK> --root <dir> [--base <branch>]');
+    const lang = projectConfig(getDataDir(), readState(work)?.project ?? '').language;
+    const root = args.root ? resolve(String(args.root)) : undefined;
+    const base = typeof args.base === 'string' ? args.base : projectConfig(getDataDir(), readState(work)?.project ?? '').project?.baseBranch;
+    const r = embedInReport(work, root, base, lang);
+    console.log(`final-report.md: appendix written (${r.questions} question(s), ${r.hasTests ? 'test results' : 'NO test results'}, ${r.hasTech ? 'technical facts' : 'NO technical facts: pass --root'})`);
+  },
+  // tech-facts <WORK> --root <dir> [--base <branch>]: files and functions changed, database, routes, configuration; read from git.
+  'tech-facts'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: tech-facts <WORK> --root <dir> [--base <branch>]');
+    const t = writeTechnicalFacts(work, resolve(args.root ?? process.cwd()), typeof args.base === 'string' ? args.base : undefined, projectConfig(getDataDir(), readState(work)?.project ?? '').language);
+    console.log(t.text);
+  },
   summary(args) {
     const work = args._[0];
     if (!work) throw new Error('usage: summary <WORK>');
     const r = buildSummary(work);
-    console.log(`summary: ${r.copied.length} image(s) copied, ${r.missing.length} missing`);
+    const g = writeReviewGuide(work, projectConfig(getDataDir(), readState(work)?.project ?? '').language);
+    console.log(`summary: ${r.copied.length} image(s) copied, ${r.missing.length} missing; review guide: ${g.must.length} must review, ${g.should.length} should review, ${g.ref.length} for reference`);
     for (const m of r.missing.slice(0, 4)) console.log(`  missing: ${m}`);
   },
   // final-checks <WORK> --project p [--root dir] [--timeout minutes]: the project's unit tests (runTests)
