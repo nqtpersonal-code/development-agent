@@ -924,9 +924,10 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   'check-work'(args) {
     const work = args._[0];
     const step = args.step ?? args._[1];
-    if (!work || !step) throw new Error(`usage: check-work <WORK> --step <${CHECKED_STEPS.join('|')}> [--root <PROJECT_ROOT>]`);
+    if (!work || !step) throw new Error(`usage: check-work <WORK> --step <${CHECKED_STEPS.join('|')}> [--root <PROJECT_ROOT> [--base <branch>]]`);
     const root = args.root ? resolve(String(args.root)) : undefined;
-    const r = checkWork(work, String(step), { root });
+    const base = typeof args.base === 'string' ? args.base : projectConfig(getDataDir(), readState(work)?.project ?? '').project?.baseBranch;
+    const r = checkWork(work, String(step), { root, base });
     // The analysis is checked against the code as it is now: remember which code that was.
     if (String(step) === 'analysis' && root) stampCode(work, root);
     const warn = () => r.warnings.forEach((w) => console.log(`warning: ${w}`));
@@ -955,7 +956,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     for (const h of hits.slice(0, 12)) console.log(`  ${h.repo === '.' ? '' : `${h.repo}/`}${h.file}:${h.line} [${h.kind}] ${h.text}`);
     return 1;
   },
-  // autopilot --ticket <t> [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file]:
+  // autopilot --ticket <t> [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--max-wait hours] [--model m] [--feedback file]:
   // runs the ticket end to end in fresh headless sessions, the product-owner agent answering for the
   // owner, red lines included (tagged, never a stop), and stops when done, at the cost cap, on an environment failure, or when stuck.
   // autopilot --ticket <t> … --stop: ends the runner of this ticket and its session, also one left by a killed runner.
@@ -964,7 +965,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     ensureDataDir(dataDir, pluginRoot);
     const root = resolve(args.root ?? process.cwd());
     const ticketRef = String(args.ticket ?? args._[0] ?? '');
-    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--model m] [--feedback file] [--skip-proposal] [--stop]');
+    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--max-wait hours] [--model m] [--feedback file] [--skip-proposal] [--stop]');
     if (args.feedback !== undefined && (args.feedback === true || !existsSync(resolve(String(args.feedback))))) throw new Error(`--feedback needs a file that exists${args.feedback === true ? '' : ` (no ${args.feedback})`}`);
     if (typeof args.project === 'string') rememberProject({ root, dataDir, project: args.project });
     const found = resolveProject({ root, dataDir, explicit: typeof args.project === 'string' ? args.project : undefined });
@@ -1016,6 +1017,8 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       denied: checkDenials(cfg.project),
       root, work, ticket, dataDir, project: typeof args.project === 'string' ? args.project : undefined, maxCostUsd,
       maxSessions: Number(args['max-sessions']) > 0 ? Number(args['max-sessions']) : 12,
+      // Hours the run may wait in all for the account's usage limit to lift (0 = stop at the limit).
+      maxWaitHours: args['max-wait'] !== undefined && Number(args['max-wait']) >= 0 ? Number(args['max-wait']) : 6,
       model: typeof args.model === 'string' ? args.model : cfg.autopilot.model === 'inherit' ? undefined : cfg.autopilot.model,
       feedback: typeof args.feedback === 'string' ? slash(resolve(args.feedback)) : undefined,
       onSession: (line) => console.log(`  ${line}`),

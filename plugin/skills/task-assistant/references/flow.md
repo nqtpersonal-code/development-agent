@@ -184,7 +184,7 @@ Only when the owner (or, in autopilot, the product-owner agent) chose the short 
    **Autopilot**: brief and scenarios are approved in **one** dispatch: log two approvals (`ask --id approval-next` twice), then `nqt:product-owner` with `ASK=approve brief, approve test scenarios` (only the scenarios when the brief was approved by rule); record each line on its own id. Brief not approved → `nqt:ba` applies exactly that, then `nqt:qa` `MODE=update` for the criteria it changed; scenarios not approved → `nqt:qa` applies it; then ask again for what was not approved (and for the scenarios whenever the brief changed). Both approved → `lock-tests`, then `S --set brief=done --set architect=skipped --set checklist=skipped --set test-design=done`.
 5. `S --set free-qa=skipped --set design=skipped`.
 6. **plan + plan-check + implement in one dispatch**: `nqt:dev` with `MODE=fast`. It writes a short `WORK/plan.md` (≤ 3 tasks), runs the plan-check script itself, then builds it. No plan approval on this path.
-   Then `check-work --step implement`; `S --set plan=done --set plan-check=done --set implement=done` (no superpowers code review on this path; the nqt reviewer runs next).
+   Then `check-work --step implement --root "PROJECT_ROOT"`; `S --set plan=done --set plan-check=done --set implement=done` (no superpowers code review on this path; the nqt reviewer runs next).
 7. **review**, **converge** (UI checker only if a screen changed), **report** and **final-checks** as usual.
 
 If anything found later breaks a fast-path condition (another must-patch place, a data change, a new server call), stop, tell the owner, `S --flag fast=false`, and continue with the full flow from the step you are at.

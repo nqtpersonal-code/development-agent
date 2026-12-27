@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { killTree } from './proc.mjs';
 import { STEPS, progress, readState, setWaiting } from './state.mjs';
 import { acquireRunnerLock } from './runnerlock.mjs';
+import { usageLimit, waitFor } from './usagelimit.mjs';
 
 // Autopilot runner: one fresh headless Claude Code session per leg of the ticket
 // (a leg ends at a /clear boundary), so no session drags the whole ticket's context.
@@ -121,12 +122,13 @@ function runSession({ command, cwd, input, env, timeoutMs, onPid, onData }) {
   });
 }
 
-async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, model, feedback, denied, closeApps = () => [], claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
+async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, maxWaitHours = 6, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => new Date(), model, feedback, denied, closeApps = () => [], claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
   const logFile = join(work, 'autopilot.log');
   const log = (line) => appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8');
   log(`start: ticket ${ticket}, cost cap $${maxCostUsd}, at most ${maxSessions} sessions`);
   let cost = 0;
   let stalled = 0;
+  let waitedMs = 0;
   // A wait from an earlier interactive session: nobody answers it here, and it would end this run
   // after every session. The question itself stays open in the Q&A log.
   if (readState(work)?.waitingFor) setWaiting(work, null);
@@ -150,12 +152,27 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     // The session's own last words say why it ended; without them a stuck run cannot be read.
     if (meta.result) log(`  said: ${String(meta.result).replace(/\s+/g, ' ').slice(0, 600)}`);
     onSession(line);
+    const spent = progress.tokens();
+    if (spent) log(`  tokens by agent: ${spent}`);
     const stop = (reason, detail) => {
       // Before the stop line, which stays the log's last one.
       for (const l of closeApps()) log(l);
       log(`stop: ${reason}${detail ? ` — ${detail}` : ''}`);
       return { reason, detail, sessions: i, cost, step: s?.current ?? null };
     };
+    // The account's usage limit: wait for the reset and run this session again (it does not count), up to maxWaitHours in all.
+    const lim = meta.is_error ? usageLimit(meta.result, now()) : { limit: false };
+    if (lim.limit) {
+      const leftMs = maxWaitHours * 3_600_000 - waitedMs;
+      if (leftMs <= 0) return stop('error', `the usage limit was still reached after waiting ${maxWaitHours} hours: ${String(meta.result ?? '').slice(0, 200)}`);
+      const ms = waitFor(lim.until, now(), leftMs);
+      log(`waiting: usage limit reached; trying again at ${new Date(now().getTime() + ms).toISOString()}${lim.until ? '' : ' (the message gave no time)'}`);
+      await sleep(ms);
+      waitedMs += ms;
+      i -= 1;
+      before = s ?? before;
+      continue;
+    }
     if (meta.is_error) return stop('error', String(meta.result ?? '').slice(0, 300));
     if (!s) return stop('error', 'the session did not create the ticket state');
     if (s.current === 'done' || s.steps?.report === 'done') return stop('finished');

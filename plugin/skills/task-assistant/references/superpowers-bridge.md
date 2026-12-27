@@ -66,6 +66,6 @@ Stop and come back to the owner when a subagent reports something that contradic
 
 **Fixes** (from review, the test rounds or a feedback round): dispatch `nqt:dev` with `MODE=fix` and `FINDINGS=<the findings>`.
 
-Before it: `nqt.mjs check-work "WORK" --step implement` — problems → re-dispatch the same agent once with the problem list; still problems → tell the owner what is missing.
+Before it: `nqt.mjs check-work "WORK" --step implement --root "PROJECT_ROOT"` (with `--root` it also checks that the change is committed and the working tree holds nothing forgotten) — problems → re-dispatch the same agent once with the problem list; still problems → tell the owner what is missing.
 
 `S --set implement=done` (it prints the `/clear` boundary: follow it).

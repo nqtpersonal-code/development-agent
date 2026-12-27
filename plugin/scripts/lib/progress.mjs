@@ -4,6 +4,7 @@
 const EVERY_MS = 2 * 60 * 1000;
 
 const took = (ms) => (ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
+const thousands = (n) => (n >= 1000 ? `${Math.round(n / 1000)}k` : String(n));
 const calls = (n) => `${n} tool call${n === 1 ? '' : 's'}`;
 const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
@@ -15,6 +16,7 @@ function doing({ name, input = {} }) {
 
 export function sessionProgress(log, { now = Date.now, everyMs = EVERY_MS } = {}) {
   const agents = new Map(); // by the id of the tool call that started the agent
+  const spent = new Map(); // agent name → tokens this session
   let result = null;
   let buffer = '';
   const event = (e) => {
@@ -28,7 +30,9 @@ export function sessionProgress(log, { now = Date.now, everyMs = EVERY_MS } = {}
       const a = agents.get(e.tool_use_id);
       if (!a) return;
       agents.delete(e.tool_use_id);
-      log(`  agent ${a.name}: ${e.status === 'completed' ? 'done' : e.status} (${took(now() - a.since)}, ${calls(a.calls)})`);
+      const used = Number(e.usage?.total_tokens) || 0;
+      if (used) spent.set(a.name, (spent.get(a.name) ?? 0) + used);
+      log(`  agent ${a.name}: ${e.status === 'completed' ? 'done' : e.status} (${took(now() - a.since)}, ${calls(a.calls)}${used ? `, ${thousands(used)} tokens` : ''})`);
     } else if (e.type === 'assistant' && e.parent_tool_use_id) {
       const a = agents.get(e.parent_tool_use_id);
       if (!a) return;
@@ -53,6 +57,10 @@ export function sessionProgress(log, { now = Date.now, everyMs = EVERY_MS } = {}
       const parts = (buffer + chunk).split('\n');
       buffer = parts.pop();
       parts.forEach(line);
+    },
+    // "architect 186k, dev 90k": the tokens each kind of agent used this session, most first; '' when none reported any.
+    tokens() {
+      return [...spent].sort((x, y) => y[1] - x[1]).map(([n, t]) => `${n} ${thousands(t)}`).join(', ');
     },
     // The session's result, or null when it ended without one.
     end() {

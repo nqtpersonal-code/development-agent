@@ -14,7 +14,7 @@ function run(events, chunk = (s) => [s]) {
     t = at;
     for (const c of chunk(typeof e === 'string' ? e : json(e))) p.push(c);
   }
-  return { lines, result: p.end() };
+  return { lines, result: p.end(), tokens: p.tokens() };
 }
 
 test('an agent is logged when it starts, every few minutes while it works, and when it ends', () => {
@@ -44,4 +44,19 @@ test('lines cut anywhere, a plain json answer, noise and background commands are
   ]);
   assert.deepEqual(lines, []);
   assert.equal(result, null);
+});
+
+test('the tokens an agent used are logged when it ends and added up by kind of agent', () => {
+  const done = (id, total) => ({ type: 'system', subtype: 'task_notification', tool_use_id: id, status: 'completed', usage: { total_tokens: total } });
+  const { lines, tokens } = run([
+    [0, started],
+    [1000, done('t1', 90_400)],
+    [2000, { ...started, tool_use_id: 't2', subagent_type: 'nqt:architect' }],
+    [3000, done('t2', 186_000)],
+    [4000, { ...started, tool_use_id: 't3' }],
+    [5000, done('t3', 12_000)],
+  ]);
+  assert.equal(lines[1], 'agent ba: done (1s, 0 tool calls, 90k tokens)');
+  assert.equal(tokens, 'architect 186k, ba 102k');
+  assert.equal(run([[0, started]]).tokens, '');
 });

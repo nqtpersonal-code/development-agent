@@ -7,6 +7,7 @@ import { missingAnswers, readLog } from './qalog.mjs';
 import { finalCheckProblems } from './finalchecks.mjs';
 import { briefAgainstProposal, unweighedItems } from './proposal.mjs';
 import { factStatus } from './facts.mjs';
+import { commitProblems } from './commits.mjs';
 
 // Definition of done for each step's work files, checked by script so an agent
 // that skipped part of its job is sent back before anyone builds on its output.
@@ -185,8 +186,14 @@ const CHECKS = {
     if (/ticket kind[^\n]*\bbug\b/i.test(read(work, 'ba.md') ?? '') && !/\bP\d+\b/.test(scenarios)) p.push('bug ticket without a reproduction scenario P1 (prove the bug before the fix)');
     for (const id of uncoveredDecisions(work, scenarios)) p.push(`decision ${id} is named in no scenario: cite ${id} in the scenario that checks it, or list it under "Decisions without a scenario" with why`);
   },
-  implement(work, p) {
+  implement(work, p, warnings, root, base) {
     const notes = needFile(work, 'implementation-notes.md', p);
+    // With the project folder known: the change is committed and nothing is left in the working tree.
+    if (root) {
+      const c = commitProblems({ root, base });
+      p.push(...c.problems);
+      warnings.push(...c.warnings);
+    }
     // A bug is fixed after its cause is known: ranked hypotheses, each tested, come first.
     if (notes && /ticket kind[^\n]*\bbug\b/i.test(read(work, 'ba.md') ?? '') && !/hypothes[ei]s/i.test(notes)) {
       p.push('bug ticket without a "Hypotheses" section in implementation-notes.md (3–5 ranked, testable causes and what each test showed)');
@@ -266,12 +273,12 @@ const LINK_FILES = {
 };
 
 // With `root` (the project folder) the evidence links in the step's files are checked too.
-export function checkWork(work, step, { root } = {}) {
+export function checkWork(work, step, { root, base } = {}) {
   const check = CHECKS[step];
   if (!check) throw new Error(`no check for step "${step}" (have: ${CHECKED_STEPS.join(', ')})`);
   const problems = [];
   const warnings = [];
-  check(work, problems, warnings, root);
+  check(work, problems, warnings, root, base);
   if (root && LINK_FILES[step]) problems.push(...checkLinks({ work, root, files: LINK_FILES[step] }));
   return { step, problems, warnings };
 }
