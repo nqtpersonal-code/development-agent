@@ -5,7 +5,7 @@ import { checkLinks } from './links.mjs';
 import { lockStatus } from './testlock.mjs';
 import { missingAnswers, readLog } from './qalog.mjs';
 import { finalCheckProblems } from './finalchecks.mjs';
-import { briefAgainstProposal, unweighedItems } from './proposal.mjs';
+import { briefAgainstProposal, foundBeyondMissing, unreportedSeen, unweighedItems } from './proposal.mjs';
 import { factStatus } from './facts.mjs';
 import { commitProblems } from './commits.mjs';
 import { outsideTheChange } from './reviewscope.mjs';
@@ -160,6 +160,7 @@ const CHECKS = {
       if (!/screen design needed/i.test(ba)) p.push('ba.md does not say whether screen design is needed');
       if (!/ticket kind/i.test(ba)) p.push('ba.md does not give the ticket kind (bug / change / feature)');
       if (!/fast path/i.test(ba)) p.push('ba.md does not say whether the short path is eligible (Fast path: eligible / not eligible, with why)');
+      if (foundBeyondMissing(work, ba)) p.push('ba.md has no "Found beyond the list" section (what the same need implies that the approved proposal did not list; write "none" when empty)');
       const open = unweighedItems(work, ba);
       if (open.length) p.push(`ba.md → "Proposal" has no verdict (kept / changed / question) for ${open.join(', ')} of the proposal the owner approved`);
       for (const f of factStatus(work).open) p.push(`${f.id} of ba.md → "Need from tracer" has no answer in trace/facts.md: ${f.text.slice(0, 160)} — send it to nqt:code-tracer (TASK=facts), not back to the BA`);
@@ -253,6 +254,8 @@ const CHECKS = {
   report(work, p, warnings) {
     for (const f of factStatus(work).unsettled) warnings.push(`${f.id} could not be settled in the analysis: ${f.text.slice(0, 160)} — final-report.md must name it under what was not checked`);
     for (const id of missingAnswers(work)) p.push(`${id} was asked but has no answer in summary/qa-log.md`);
+    const reportText = read(work, 'final-report.md') ?? '';
+    for (const id of unreportedSeen(work, reportText)) warnings.push(`${id} of the proposal's "Seen nearby" is named nowhere in final-report.md: put it under "Already in the system" as [same need], or say what became of it`);
     // Decided after the scenarios were written (a divergence, a feedback round): say how it was checked.
     const checked = `${read(work, 'test-scenarios.md') ?? ''}\n${read(work, 'qa-report.md') ?? ''}\n${read(work, 'final-report.md') ?? ''}`;
     for (const id of uncoveredDecisions(work, checked)) warnings.push(`decision ${id} is named in no scenario, in qa-report.md nor in final-report.md: the final report must say how it was checked (or that it was not)`);

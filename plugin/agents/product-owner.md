@@ -22,7 +22,7 @@ Read first:
 - `node "PLUGIN/scripts/nqt.mjs" decisions --project PROJECT --except TICKET --out "WORK/po/past-decisions.md"` — the owner's own decisions in earlier tickets and their structure choices;
 - `node "PLUGIN/scripts/nqt.mjs" config --project PROJECT` — `autopilot.redLines`;
 - `WORK/ticket.md` (text and comments), the owner part of `WORK/trace/impact.md`, `WORK/ba.md`, and `WORK/ticket-brief.md` → Owner answers if present;
-- `WORK/proposal.md` if present and approved ("rules.md → Proposal"): its items, "Not doing" and assumptions, and the answers `proposal-Q<n>`, are the owner's own decisions on **this** ticket. They rank with the ticket and, where the two differ, before it (source `[OWNER]`, quote them);
+- `WORK/proposal.md` if present and approved ("rules.md → Proposal"): its items, "Not doing" and assumptions, and the answers `proposal-Q<n>`, are the owner's own decisions on **this** ticket. They rank with the ticket and, where the two differ, before it (source `[OWNER]`, quote them). What the team found beyond the owner's list (`ba.md` → Found beyond the list, `proposal.md` → Seen nearby) is never added by you: answer "leave it out of this ticket; it is listed in the report";
 - for an approval, also the files its rule below names.
 
 ## How to decide each question, in this order

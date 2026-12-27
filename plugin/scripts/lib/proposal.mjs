@@ -38,7 +38,21 @@ export function readProposal(work) {
     items: uniq(ids('G').map(([id]) => id)),
     mockups: ids('M').map(([id, l]) => ({ id, file: /\]\((proposal\/mockups\/[^)]+)\)/.exec(l)?.[1] ?? null })),
     ...parts(text),
+    seen: seenNearby(text),
   };
+}
+
+// "## Seen nearby": what the team saw next to the ticket and did not put in the work items.
+// `moved`: the owner asked for it to be added and it became a work item ("S2 · … → G4").
+function seenNearby(text) {
+  const body = sectionOf(text, 'Seen nearby') ?? '';
+  return body.split(/\r?\n/).map((l) => [idAtStart('S').exec(l)?.[1], l]).filter(([id]) => id).map(([id, l]) => ({ id, moved: /→\s*G\d+/.test(l) }));
+}
+
+// The seen-nearby items still open (not turned into work items) that the text names nowhere: they must reach the owner in the final report.
+export function unreportedSeen(work, reportText) {
+  if (!approved(work)) return [];
+  return readProposal(work).seen.filter((s) => !s.moved && !new RegExp(`\\b${s.id}\\b`).test(reportText)).map((s) => s.id);
 }
 
 // "## Parts": one line per part, "- Part 1 · G1, G2 — what it delivers"; none → the ticket is one part.
@@ -142,6 +156,11 @@ export function unweighedItems(work, baText) {
   const lines = (sectionOf(baText, 'Proposal\\b') ?? '').split(/\r?\n/);
   const weighed = new Set(lines.filter((l) => /\b(kept|changed|question)\b/i.test(l)).map((l) => idAtStart('G').exec(l)?.[1]).filter(Boolean));
   return currentItems(readProposal(work)).filter((id) => !weighed.has(id));
+}
+
+// With an approved proposal ba.md must say what it found beyond the owner's list, even if that is "none".
+export function foundBeyondMissing(work, baText) {
+  return approved(work) && sectionOf(baText, 'Found beyond the list') === null;
 }
 
 // The brief against the approved proposal.

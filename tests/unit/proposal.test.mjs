@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmp } from '../helpers/tmp.mjs';
-import { approveProposal, briefAgainstProposal, currentItems, nextPart, proposalGate, proposalLines, proposalProblems, proposalStatus, readProposal, runnerGate } from '../../plugin/scripts/lib/proposal.mjs';
+import { approveProposal, briefAgainstProposal, currentItems, nextPart, proposalGate, proposalLines, proposalProblems, proposalStatus, readProposal, runnerGate, unreportedSeen } from '../../plugin/scripts/lib/proposal.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
 import { logAnswer, logQuestion, readLog } from '../../plugin/scripts/lib/qalog.mjs';
 import { agentBrief } from '../../plugin/scripts/lib/docs.mjs';
@@ -203,7 +203,8 @@ test('the analysis answers every approved item; without an approved proposal not
   assert.equal(analysed(ticket()), '', 'a draft binds nobody');
   const w = approvedTicket();
   assert.match(analysed(w), /G1, G2/);
-  const row = '\n## Đối chiếu (Proposal)\n| G1 | kept | TC1 |\n';
+  assert.match(analysed(w), /no "Found beyond the list" section/);
+  const row = '\n## Found beyond the list\nnone\n## Đối chiếu (Proposal)\n| G1 | kept | TC1 |\n';
   assert.match(analysed(w, row), /for G2 of/);
   assert.match(analysed(w, `${row}| G2 | xem sau | |\n`), /for G2 of/);
   assert.equal(analysed(w, `${row}| G2 | question | ba-Q1 |\n`), '');
@@ -353,4 +354,20 @@ test('the next part starts only after the report and final checks, on the owner\
   assert.equal(s.current, 'analysis');
   assert.equal(s.steps.proposal, 'done');
   assert.throws(() => nextPart(w, 'approval-2'), /last part/);
+});
+
+test('the seen-nearby items of a proposal are not work items, and the open ones must reach the final report', () => {
+  const w = ticket();
+  const text = proposal().replace('## Not doing', '## Seen nearby\n- S1 · The same fee rule in the export ([export.ts:9](api/export.ts#L9))\n- S2 · The class list shows deleted students → G3\n\n## Not doing');
+  put(join(w, 'proposal.md'), text);
+  age(w);
+  const p = readProposal(w);
+  assert.deepEqual(p.items, ['G1', 'G2'], 'S lines are not work items');
+  assert.deepEqual(p.seen, [{ id: 'S1', moved: false }, { id: 'S2', moved: true }]);
+  say(w, 'approval-1', 'Duyệt');
+  approveProposal(w, 'approval-1', day);
+  setStep(w, 'proposal', 'done');
+  assert.deepEqual(unreportedSeen(w, 'Already in the system: nothing'), ['S1']);
+  assert.deepEqual(unreportedSeen(w, '[same need] S1: the export'), []);
+  assert.deepEqual(unreportedSeen(ticket(), ''), [], 'a draft binds nobody');
 });
