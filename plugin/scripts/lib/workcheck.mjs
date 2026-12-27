@@ -5,7 +5,7 @@ import { checkLinks } from './links.mjs';
 import { lockStatus } from './testlock.mjs';
 import { missingAnswers, readLog } from './qalog.mjs';
 import { finalCheckProblems } from './finalchecks.mjs';
-import { briefAgainstProposal, foundBeyondMissing, unreportedSeen, unweighedItems } from './proposal.mjs';
+import { briefAgainstProposal, foundBeyondMissing, factsUnchecked, unreportedSeen, unweighedItems } from './proposal.mjs';
 import { factStatus } from './facts.mjs';
 import { commitProblems } from './commits.mjs';
 import { outsideTheChange } from './reviewscope.mjs';
@@ -161,6 +161,8 @@ const CHECKS = {
       if (!/ticket kind/i.test(ba)) p.push('ba.md does not give the ticket kind (bug / change / feature)');
       if (!/fast path/i.test(ba)) p.push('ba.md does not say whether the short path is eligible (Fast path: eligible / not eligible, with why)');
       if (foundBeyondMissing(work, ba)) p.push('ba.md has no "Found beyond the list" section (what the same need implies that the approved proposal did not list; write "none" when empty)');
+      const unchecked = factsUnchecked(work, ba);
+      if (unchecked.length) p.push(`ba.md has no "Proposal facts checked" line for ${unchecked.join(', ')} (an assumption of the approved proposal is a fact to check against the code and data, not a decision: \`A<n> · confirmed | wrong | cannot tell · evidence\`)`);
       const open = unweighedItems(work, ba);
       if (open.length) p.push(`ba.md → "Proposal" has no verdict (kept / changed / question) for ${open.join(', ')} of the proposal the owner approved`);
       for (const f of factStatus(work).open) p.push(`${f.id} of ba.md → "Need from tracer" has no answer in trace/facts.md: ${f.text.slice(0, 160)} — send it to nqt:code-tracer (TASK=facts), not back to the BA`);

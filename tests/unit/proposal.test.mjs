@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { tmp } from '../helpers/tmp.mjs';
-import { approveProposal, briefAgainstProposal, currentItems, nextPart, proposalGate, proposalLines, proposalProblems, proposalStatus, readProposal, runnerGate, unreportedSeen } from '../../plugin/scripts/lib/proposal.mjs';
+import { approveProposal, assumptionIds, factsUnchecked, briefAgainstProposal, currentItems, nextPart, proposalGate, proposalLines, proposalProblems, proposalStatus, readProposal, runnerGate, unreportedSeen } from '../../plugin/scripts/lib/proposal.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
 import { logAnswer, logQuestion, readLog } from '../../plugin/scripts/lib/qalog.mjs';
 import { agentBrief } from '../../plugin/scripts/lib/docs.mjs';
@@ -21,7 +21,7 @@ const cli = (env, ...a) => spawnSync(process.execPath, [script, ...a], { encodin
 const day = { date: '2026-12-20' };
 const MOCKUP = 'proposal/mockups/M1.html';
 
-const proposal = ({ questions = 'none', mockups = `| M1 | Bảng phí | số buổi trừ | [mockup](${MOCKUP}) |` } = {}) => `# Đề xuất (Proposal)
+const proposal = ({ assumptions = 'none', questions = 'none', mockups = `| M1 | Bảng phí | số buổi trừ | [mockup](${MOCKUP}) |` } = {}) => `# Đề xuất (Proposal)
 Status: draft
 
 ## Cách hiểu (Understanding)
@@ -45,7 +45,7 @@ ${mockups}
 - Không sửa hóa đơn đã chốt.
 
 ## Assumptions
-none
+${assumptions}
 
 ## Questions
 ${questions}
@@ -208,6 +208,17 @@ test('the analysis answers every approved item; without an approved proposal not
   assert.match(analysed(w, row), /for G2 of/);
   assert.match(analysed(w, `${row}| G2 | xem sau | |\n`), /for G2 of/);
   assert.equal(analysed(w, `${row}| G2 | question | ba-Q1 |\n`), '');
+});
+
+test('an assumption of the proposal is a fact to check: each one needs confirmed, wrong or cannot tell', () => {
+  const w = approvedTicket({ assumptions: '- Mọi lớp chỉ có một giáo viên\n- Dữ liệu điểm danh không có dòng trùng' });
+  assert.deepEqual(assumptionIds(w), ['A1', 'A2']);
+  const ok = '\n## Found beyond the list\nnone\n## Đối chiếu (Proposal)\n| G1 | kept | TC1 |\n| G2 | kept | TC2 |\n';
+  assert.equal(factsUnchecked(w, ok).join(), 'A1,A2');
+  assert.deepEqual(factsUnchecked(w, `${ok}## Proposal facts checked\nA1 · confirmed · classes.service.ts:12\nA2 · wrong · 2 dòng trùng, ids 40 và 41\n`), []);
+  assert.equal(factsUnchecked(w, `${ok}## Proposal facts checked\nA1 · confirmed · x\nA2 · chắc đúng\n`).join(), 'A2');
+  assert.match(analysed(w, ok), /no "Proposal facts checked" line for A1, A2/);
+  assert.deepEqual(assumptionIds(approvedTicket()), []);
 });
 
 const brief = (diff) => `# Brief\n## Requirements\n- TC1: G1 trừ phí; G2 thêm cột\n## Change points\nnone\n${diff === null ? '' : `## 9. Khác so với đề xuất (Differences from the proposal)\n${diff}\n`}## 10. Owner answers\n`;

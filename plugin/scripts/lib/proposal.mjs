@@ -163,6 +163,22 @@ export function foundBeyondMissing(work, baText) {
   return approved(work) && sectionOf(baText, 'Found beyond the list') === null;
 }
 
+// The proposal's assumptions are facts to check, not decisions: A1, A2 … by the order of the bullets in its Assumptions section.
+export function assumptionIds(work) {
+  if (!approved(work)) return [];
+  const sec = sectionOf(readProposal(work).text, 'Assumptions');
+  if (sec === null) return [];
+  return sec.split(/\r?\n/).filter((l) => /^\s*[-*]\s+\S/.test(l) && !/^\s*[-*]\s*(none|không có|không|-)\.?\s*$/i.test(l)).map((_, i) => `A${i + 1}`);
+}
+
+// ba.md → "Proposal facts checked": one line per assumption, `A<n> · confirmed | wrong | cannot tell · evidence`.
+export function factsUnchecked(work, baText) {
+  const ids = assumptionIds(work);
+  if (!ids.length) return [];
+  const sec = sectionOf(baText, 'Proposal facts checked') ?? '';
+  return ids.filter((id) => !new RegExp(`\\b${id}\\b[^\\n]*\\b(confirmed|wrong|cannot tell)\\b`, 'i').test(sec));
+}
+
 // The brief against the approved proposal.
 export function briefAgainstProposal(work, brief) {
   if (!approved(work)) return { problems: [], same: false };

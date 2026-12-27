@@ -123,8 +123,9 @@ Each finding becomes a change point or a question for the owner.
 `WORK/proposal.md`, when its status is `approved`, is what the owner agreed to before the
 work started: work items `G<n>`, mockups `M<n>`, what is not done, assumptions. No such file, or
 a draft → work as usual and do not mention it.
-- An approved item, "Not doing" line or assumption is a **decision of the owner** (`[OWNER]`), like their
+- An approved item, "Not doing" line or answer about what the owner wants is a **decision of the owner** (`[OWNER]`), like their
   answers `proposal-Q<n>` and their words in `WORK/proposal/notes.md`. Never ask about it again, never drop or widen it silently.
+- **What the proposal says about facts is reference, not a decision**: its "Understanding" and each item's "today" (how the system works now), and its **Assumptions** (`A1`, `A2` … by order). Check each against the code and the real data, whatever the owner approved. Right → `confirmed`. Wrong or not true for all the data → `wrong`, and a question "differs from the proposal" with the evidence (the owner's decision about what to do stays; only the fact it rested on changes). Cannot be checked here → `cannot tell`, listed in the final report. ba.md has a section "Proposal facts checked", one line per assumption: `A<n> · confirmed | wrong | cannot tell · evidence`.
 - **Something has to differ** (the code or data shows an item cannot hold, another screen must change too, an
   item must be added or left out) → it is a question, marked "differs from the proposal" with the item id and the
   evidence. The owner answers it; in an automatic run the product-owner does.
