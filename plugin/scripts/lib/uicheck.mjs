@@ -9,7 +9,7 @@ export const DEFAULT_VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900 },
 ];
 
-// Runs inside the page. Measures checklist items 1-4 (ui-defects.md).
+// Runs inside the page. Measures the checklist items marked (measured) in ui-defects.md.
 function measure(isPhone) {
   const sel = (el) => {
     if (el.id) return `#${el.id}`;
@@ -38,9 +38,45 @@ function measure(isPhone) {
     for (const el of document.querySelectorAll('a, button, input, select, textarea, [role="button"]')) {
       if (!visible(el) || el.type === 'hidden') continue;
       const r = el.getBoundingClientRect();
-      if (Math.min(r.width, r.height) < 40) {
+      if (Math.min(r.width, r.height) < 44) {
         issues.push({ type: 'small-tap-target', selector: sel(el), detail: `${Math.round(r.width)}x${Math.round(r.height)}px` });
       }
+    }
+  }
+  // A control or image a screen reader or a voice user cannot name, and text too small to read.
+  const named = (el) => {
+    if (el.getAttribute('aria-label')?.trim() || el.getAttribute('aria-labelledby') || el.getAttribute('title')?.trim()) return true;
+    if (el.textContent.trim()) return true;
+    if ([...el.querySelectorAll('img')].some((i) => i.getAttribute('alt')?.trim())) return true;
+    return Boolean(el.querySelector('[aria-label]'));
+  };
+  const labelled = (el) => {
+    if (named(el) || el.closest('label')) return true;
+    return Boolean(el.id && document.querySelector(`label[for="${CSS.escape(el.id)}"]`));
+  };
+  const once = new Set();
+  const report = (type, el, detail) => {
+    const key = `${type}|${sel(el)}`;
+    if (once.has(key)) return;
+    once.add(key);
+    issues.push({ type, selector: sel(el), detail });
+  };
+  for (const el of document.querySelectorAll('a, button, [role="button"]')) {
+    if (visible(el) && !named(el)) report('unlabeled-control', el, 'no text, aria-label or title: only an icon');
+  }
+  for (const el of document.querySelectorAll('input, select, textarea')) {
+    if (visible(el) && !['hidden', 'submit', 'button', 'reset', 'image'].includes(el.type) && !labelled(el)) report('unlabeled-control', el, 'a field without a label');
+  }
+  for (const el of document.querySelectorAll('img')) {
+    if (visible(el) && !el.hasAttribute('alt')) report('image-no-alt', el, 'an image with no alt attribute (alt="" is fine for a decorative one)');
+  }
+  if (isPhone) {
+    for (const el of document.querySelectorAll('p, li, dd, td, label, input, select, textarea')) {
+      if (!visible(el)) continue;
+      const isField = /^(input|select|textarea)$/i.test(el.tagName);
+      if (!isField && (el.children.length || el.textContent.trim().length < 12)) continue;
+      const px = parseFloat(getComputedStyle(el).fontSize);
+      if (px < 16) report('small-text', el, `${px}px; a phone wants 16px${isField ? ' in a field (below it iPhones zoom in on focus)' : ' for reading text'}`);
     }
   }
   for (const el of document.querySelectorAll('input, select, textarea')) {

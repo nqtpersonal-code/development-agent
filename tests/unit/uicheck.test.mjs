@@ -23,3 +23,14 @@ test('a responsive page shows no defects', async () => {
   const r = await uiCheck({ url: url('good.html'), outDir: tmp(), dataDir: getDataDir() });
   assert.deepEqual(r.issues, []);
 });
+
+test('names, alt text and text size are measured; a tap target under 44px is small', async () => {
+  const r = await uiCheck({ url: url('bad.html'), outDir: tmp(), dataDir: getDataDir() });
+  const phone = r.issues.filter((i) => i.viewport === 'mobile');
+  const has = (type, selector) => phone.some((i) => i.type === type && i.selector === selector);
+  assert.ok(has('unlabeled-control', '#icon'), 'an icon-only button has no name');
+  assert.ok(has('unlabeled-control', '#name'), 'a field without a label');
+  assert.ok(has('image-no-alt', '#pic'));
+  assert.ok(has('small-text', '#note'));
+  assert.ok(!r.issues.some((i) => i.viewport === 'desktop' && i.type === 'small-text'), 'text size is judged on phones only');
+});
