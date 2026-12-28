@@ -34,6 +34,9 @@ fs.writeFileSync(count, String(n));
 const mode = process.env.FAKE_MODE;
 if (mode === 'cut' && n <= Number(process.env.FAKE_CUTS)) { console.log(JSON.stringify({ is_error: true, result: 'API Error: Connection closed mid-response', total_cost_usd: 0.1 })); process.exit(0); }
 if (mode === 'notes') { fs.mkdirSync(join(process.env.FAKE_WORK, 'progress'), { recursive: true }); fs.writeFileSync(join(process.env.FAKE_WORK, 'progress', 'qc.md'), 'call ' + n); }
+if (mode === 'results') { fs.mkdirSync(join(process.env.FAKE_WORK, 'progress'), { recursive: true }); fs.appendFileSync(join(process.env.FAKE_WORK, 'progress', 'qc.md'), '- R1 TC' + n + ' · pass · a.ts:1\\n'); }
+if (mode === 'env') fs.writeFileSync(join(process.env.FAKE_WORK, 'ceiling'), String(process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS));
+if (mode === 'cutoff') console.error('Background tasks still running after 600s; terminating. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.');
 if (mode === 'cut') {
   const file = join(process.env.FAKE_WORK, 'state.json');
   const s = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -77,4 +80,22 @@ test('a session that finished no step but left notes is not stuck, until six in 
   const quiet = setup('silent');
   const b = await runAutopilot({ ...quiet, ticket: '7', maxSessions: 5 });
   assert.equal(b.reason, 'stuck');
+});
+
+test('a session waits for its agents as long as it may run, not the ten minutes of the default', async () => {
+  const s = setup('env');
+  await runAutopilot({ ...s, ticket: '7', maxSessions: 1, sessionTimeoutMs: 90_000 });
+  assert.equal(readFileSync(join(s.work, 'ceiling'), 'utf8'), '90000');
+});
+
+test('a session that ended with its agent still working says so in the log', async () => {
+  const s = setup('cutoff');
+  await runAutopilot({ ...s, ticket: '7', maxSessions: 1 });
+  assert.match(readFileSync(join(s.work, 'autopilot.log'), 'utf8'), /the session ended before its agent finished/);
+});
+
+test('new scenario results start the count of soft stalls again', async () => {
+  const s = setup('results');
+  const r = await runAutopilot({ ...s, ticket: '7', maxSessions: 9 });
+  assert.equal(r.reason, 'too-many-sessions');
 });

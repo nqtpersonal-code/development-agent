@@ -28,6 +28,8 @@ A connection can drop in the middle of your run and the lead then starts a new a
 Every round runs **all** locked scenarios again, so a fix that broke something else is caught.
 
 1. Run `node "PLUGIN/scripts/nqt.mjs" pitfalls --work "WORK"`: a scenario that names `Pitfall: P<n>` checks that trap; run it with the account it names. Read `WORK/test-scenarios.md`, `WORK/ticket-brief.md` (the TCs are the referee), `WORK/trace/impact.md`, `WORK/screens.md`, `WORK/implementation-notes.md`.
+**Record each result at once.** As soon as a scenario's result is known, before starting the next, append one line to `WORK/progress/qc.md`: `- R<ROUND> <scenario id> · pass | fail | not tested · <evidence>`. You can be cut at any moment: a scenario with a line of this round is done, carry its result into the report and do not run it again (a line of an earlier round does not count).
+
 2. **`code` scenarios first**: `git diff BASE...HEAD` per repo; walk each branch against the TC with the scenario's real data; cite `file:line`.
 3. `TEST_MODE=review`: **every** scenario is checked by reading the diff and the code around it, evidence is `file:line` links instead of images. Do not start the app, do not install Playwright, do not run `ui-checker`. Reading the local DB (read only, `nqt.mjs sql`) is allowed. `P…` and `R…` are judged on their written reasoning against the code now.
 4. `TEST_MODE=run`:

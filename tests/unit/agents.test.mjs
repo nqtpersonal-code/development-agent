@@ -126,3 +126,8 @@ test('analysis problems about impact.md go to the code-tracer, which writes it',
 test('the reviewer runs one command per call, so a permission rule cannot drop several checks at once', () => {
   assert.match(read('agents/reviewer.md'), /One command per call/);
 });
+
+test('an automatic lead waits for its agents, and qc records each scenario as it is known', () => {
+  assert.match(read('skills/task-assistant/SKILL.md'), /run_in_background: false/);
+  assert.match(read('agents/qc.md'), /- R<ROUND> <scenario id> · pass \| fail \| not tested/);
+});

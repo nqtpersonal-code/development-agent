@@ -8,7 +8,7 @@ import { STEPS, progress, readState, setWaiting } from './state.mjs';
 import { acquireRunnerLock } from './runnerlock.mjs';
 import { usageLimit, waitFor } from './usagelimit.mjs';
 import { writeState } from './state.mjs';
-import { MAX_SOFT_STALLS, RETRY_PAUSES_MS, isConnectionError, wroteWork } from './netretry.mjs';
+import { MAX_SOFT_STALLS, RETRY_PAUSES_MS, isConnectionError, wroteWork, finishedScenarios } from './netretry.mjs';
 
 // Autopilot runner: one fresh headless Claude Code session per leg of the ticket
 // (a leg ends at a /clear boundary), so no session drags the whole ticket's context.
@@ -151,9 +151,12 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     log(`session ${i} begins: ${id}`); // names its transcript, for tools/token-report.mjs --log
     onSessionId(id); // before it starts: a runner killed at any moment leaves its trace
     const progress = sessionProgress(log);
+    const scenariosBefore = finishedScenarios(work);
     const r = await runSession({
       command: claudeCommand({ claude, model, id, denied, addDirs: [dataDir ?? join(work, '..', '..', '..')] }),
-      cwd: root, input: sessionPrompt({ ticket, project, feedback, until }), env: { ...process.env, NQT_AUTOPILOT: '1', NQT_MAX_COST_USD: String(maxCostUsd) }, timeoutMs: sessionTimeoutMs, onPid, onData: progress.push,
+      cwd: root, input: sessionPrompt({ ticket, project, feedback, until }), // A headless session ends agents still running ten minutes after the lead's last turn: here it
+      // waits as long as the session itself may run. Background shells are still ended with the session.
+      env: { ...process.env, NQT_AUTOPILOT: '1', NQT_MAX_COST_USD: String(maxCostUsd), CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: String(sessionTimeoutMs) }, timeoutMs: sessionTimeoutMs, onPid, onData: progress.push,
     });
     onSessionId(null);
     const meta = progress.end()
@@ -166,6 +169,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     // The session's own last words say why it ended; without them a stuck run cannot be read.
     if (meta.result) log(`  said: ${String(meta.result).replace(/\s+/g, ' ').slice(0, 600)}`);
     onSession(line);
+    if (/Background tasks still running after/.test(r.stderr)) log('  the session ended before its agent finished: the agent was cut, its unsaved work is lost');
     const spent = progress.tokens();
     if (spent) log(`  tokens by agent: ${spent}`);
     const stop = (reason, detail, what) => {
@@ -207,6 +211,8 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     if (cost >= maxCostUsd) return stop('cost-cap', `$${cost.toFixed(2)} of $${maxCostUsd}`);
     const progressed = !before || s.current !== before.current || doneCount(s) !== doneCount(before);
     // No step finished, but the session wrote notes or results (a long step done in pieces): that is work, up to six sessions in a row.
+    // A test round that finishes more scenarios is moving: the count starts again.
+    if (finishedScenarios(work) > scenariosBefore) soft = 0;
     const worked = !progressed && wroteWork(work, startedAt);
     if (worked && soft < MAX_SOFT_STALLS) { soft += 1; log('progress: no step finished, but the session wrote notes or results; not counted as stuck'); }
     else stalled = progressed ? 0 : stalled + 1;
