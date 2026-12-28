@@ -1,0 +1,66 @@
+# Kế hoạch phát triển plugin nqt
+
+Cập nhật: 28/12/2026. Bản hiện tại: 0.36.4.
+
+## Việc tiếp theo
+
+### 1. Chạy thử trọn một ticket ở chế độ tự động
+
+- [ ] Nhánh tính năng được tạo đúng, không commit thẳng lên `main`.
+- [ ] qa khởi động và tắt app đúng cách, runner không dừng giữa chừng.
+
+Hai lỗi này sửa ở 0.36.1, mới qua unit test. Cần DB thử trong Docker. Lần chạy trước tốn khoảng 5,5 USD.
+
+### 2. Thử trên tracker thật
+
+- [ ] Cài và đăng nhập `gh` hoặc `glab`.
+- [ ] `gather-feedback` đọc đúng merge request, pipeline và bình luận, và chỉ gọi lệnh đọc.
+
+Đến nay mới chạy với tracker giả lập.
+
+### 3. Dùng cho một ticket thật
+
+- [ ] Chạy ở chế độ có hỏi trên một project thật.
+- [ ] Chạy `/nqt:retro` cho ticket đó và ghi lại chỗ vấp.
+
+## Chuẩn bị sẵn: SonarQube tuỳ chọn trong review
+
+Chưa làm, vì chưa có Sonar để thử. Làm khi một project bắt đầu dùng.
+
+- [ ] Kiểm tra trước: bản miễn phí có phân tích được từng nhánh hay merge request không (theo trí nhớ là không, chưa xác minh).
+- [ ] Script tự dò: `sonar-project.properties`, bước sonar trong pipeline, hoặc `sonar-scanner` trên máy. Không thấy thì không hỏi.
+- [ ] Thấy thì hỏi một lần cho mỗi project "có dùng Sonar trong review không", lưu vào `project.md`.
+- [ ] Script lấy kết quả, chỉ giữ lỗi trên dòng ticket sửa, gán mã; reviewer kết luận từng mã (giống `checks.md`).
+- [ ] Mặc định chỉ quét vào server chạy trên máy mình. Server chung thì chỉ đọc kết quả pipeline đã quét.
+- [ ] Token lấy từ biến môi trường, plugin không lưu.
+- [ ] Sonar không chạy được thì báo cáo ghi "chưa chạy", ticket vẫn đi tiếp.
+
+## Còn hoãn, chưa gấp
+
+- [ ] Bước kiểm tra phần tách riêng chưa nhận chữ "không" tiếng Việt.
+- [ ] Mã lỗi `B<n>` không được so giữa các vòng kiểm thử.
+- [ ] `branch-check`: tên file bị git đặt trong ngoặc kép, và file đã stage nằm trong danh sách bỏ qua (`ignoreDirty`), chưa được xử lý đúng.
+- [ ] `owner-words`: cụm như "the orders table" (từ chỉ bảng dữ liệu trong câu cho chủ ticket).
+- [ ] spec-checker được bảo chạy `brief-for` trong khi nó không có shell (lỗi có từ trước).
+- [ ] code-tracer và ba còn tin vào comment trong code; một comment sai đã lọt đến bước architect mới bị phát hiện.
+- [ ] `scenario-labels` và `diff-reach` còn báo nhầm (ví dụ biến cục bộ bị coi là tên đã đổi).
+- [ ] `gather-feedback`: cùng một góp ý có thể được xếp loại khác nhau giữa các lần chạy.
+
+## Chưa được kiểm chạy thật
+
+- Skill `review-branch` giao lại cho reviewer khi thiếu kết luận cho một mã trong `checks.md` (mới kiểm ở mức lệnh `check-work`).
+- `review-branch` mới thử trên một project mẫu nhỏ, một nhánh mỗi lần.
+
+## Đã xong gần đây
+
+| Bản | Nội dung |
+|---|---|
+| 0.36.0 | Bổ sung các thiếu sót theo báo cáo so sánh; thêm `review-branch` và `gather-feedback` |
+| 0.36.1 | Script tạo nhánh ticket; qa khởi động và tắt app như các agent khác |
+| 0.36.2 | `diff-reach` thấy hàm generic và tìm đúng nhánh được review; `review-branch` nhận tên dự án; câu chèn lệnh được xếp riêng |
+| 0.36.3 | Reviewer chạy mỗi lần một lệnh |
+| 0.36.4 | Script chạy các bước kiểm tra của review nhánh, reviewer phải kết luận từng mục |
+
+## Ghi chú
+
+<!-- Ghi ý tưởng, lỗi mới gặp hoặc quyết định ở đây, mỗi dòng kèm ngày. -->
