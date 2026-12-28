@@ -1,4 +1,5 @@
-import { walkFiles, readText, rel, DEFAULT_IGNORE } from './files.mjs';
+import { spawnSync } from 'node:child_process';
+import { walkFiles, readText, rel, isSearched, DEFAULT_IGNORE } from './files.mjs';
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // A term matches only as a whole identifier: "id" in "row.id" but not in
@@ -50,4 +51,24 @@ export function searchCode({
     }
   }
   return { hits, truncated, filesScanned, droppedNoContext };
+}
+
+// The same whole-identifier search in the files of a branch that is not checked out.
+export function searchRef({ root, ref, terms, ignore = DEFAULT_IGNORE, maxHits = 5000 }) {
+  const res = terms.map((t) => [t, termRe(t)]);
+  const r = spawnSync('git', ['grep', '-n', '-z', '-I', '-F', ...terms.flatMap((t) => ['-e', t]), ref, '--'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  // Exit 1: nothing matched.
+  if (r.status !== 0 && r.status !== 1) throw new Error(`git grep in ${ref} failed: ${(r.stderr || '').trim()}`);
+  const hits = [];
+  for (const row of r.stdout.split('\n')) {
+    const [where, line, ...rest] = row.split('\0');
+    if (!rest.length) continue;
+    const file = where.slice(ref.length + 1);
+    const text = rest.join('').replace(/\r$/, '');
+    const term = res.find(([, re]) => re.test(text))?.[0];
+    if (!term || !isSearched(file, ignore)) continue;
+    hits.push({ file, root, line: Number(line), text: text.trim().slice(0, 240), term, context: true });
+    if (hits.length >= maxHits) return { hits, truncated: true };
+  }
+  return { hits, truncated: false };
 }

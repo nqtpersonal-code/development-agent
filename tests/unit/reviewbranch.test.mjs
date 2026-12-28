@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmp } from '../helpers/tmp.mjs';
@@ -54,4 +54,11 @@ test('changeOf reads a branch that is not checked out with head', async () => {
   assert.deepEqual(c.changed.map((x) => x.path), ['b.txt']);
   assert.ok(c.all.has('b.txt'));
   assert.deepEqual(changeOf(dir, 'main').changed, []);
+});
+
+test('brief-for --out writes the brief to a file, so no shell redirect is needed', () => {
+  const out = join(tmp(), 'feedback-src', '1', 'brief.md');
+  const r = run(tmp(), 'brief-for', 'feedback-sorter', '--out', out);
+  assert.equal(r.status, 0, r.stderr + r.stdout);
+  assert.match(readFileSync(out, 'utf8'), /feedback-sorter/);
 });

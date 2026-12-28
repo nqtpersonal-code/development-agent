@@ -32,6 +32,13 @@ export function* walkFiles(root, ignore = DEFAULT_IGNORE) {
   }
 }
 
+// Whether a path relative to the root is one walkFiles would read.
+export function isSearched(path, ignore = DEFAULT_IGNORE) {
+  const parts = path.split('/');
+  const name = parts.pop();
+  return !parts.some((p) => ignore.includes(p)) && !BINARY_EXT.test(name) && !SKIP_FILE.test(path);
+}
+
 export function readText(path, maxBytes = 2_000_000) {
   try {
     if (statSync(path).size > maxBytes) return null;

@@ -55,7 +55,7 @@ Open Claude Code **in the ticket's project folder**, then:
 | `/nqt:ask-system` | answers questions about the current system |
 | `/nqt:retro <ticket>` | lessons learned after a ticket (best in a fresh session) |
 | `/nqt:add-pattern <folder>` | adds a best-practice pattern pack to the library |
-| `/nqt:review-branch <branch> [--base <b>]` | reviews one or more branches without a ticket: your and the team's review rules, project pitfalls, checks switched off, where changed names are still used, schema, access and data scope. Results in the data folder under `reviews/`; never checks out or pushes |
+| `/nqt:review-branch <branch> [--base <b>] [--project <name>]` | reviews one or more branches without a ticket: your and the team's review rules, project pitfalls, checks switched off, where changed names are still used, schema, access and data scope. Results in the data folder under `reviews/`; never checks out or pushes |
 | `/nqt:gather-feedback <ticket> [--mr \| --ticket-comments]` | collects open review threads, failed pipeline jobs (end of their logs) and the ticket's comments, read-only; checks each point against the code, sorts it (code wrong, real bug, opinion, not a bug, there before, not related, not enough information) and turns what you pick into a feedback round. Never writes to the tracker |
 
 **Stopping early in automatic mode.** `autopilot --until <step>` (ask for it when starting an automatic run) stops after that step, for example to read the brief or the test scenarios before any code is written.

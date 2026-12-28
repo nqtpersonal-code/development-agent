@@ -3,7 +3,7 @@
 // searched in every spelling. The reviewer judges each use: compatible, broken, or not sure.
 import { spawnSync } from 'node:child_process';
 import { nameVariants } from './names.mjs';
-import { searchCode } from './search.mjs';
+import { searchCode, searchRef } from './search.mjs';
 
 // Per file: removed lines and added lines (with their new line numbers).
 function parseDiff(diffText) {
@@ -30,11 +30,11 @@ function parseDiff(diffText) {
 const KEYWORDS = new Set(['if', 'for', 'while', 'switch', 'catch', 'return', 'function', 'new', 'await', 'typeof']);
 // A declaration on one line: { name, kind } or null.
 function declaration(text) {
-  let m = /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/.exec(text)
-    ?? /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/.exec(text)
-    ?? /^\s*(?:public|private|protected|internal)\s+(?:static\s+|virtual\s+|override\s+|async\s+)*[\w<>[\],?.]+\s+([A-Z]\w*)\s*\(/.exec(text);
+  let m = /^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*(?:<[^()]*>)?\s*\(/.exec(text)
+    ?? /^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:<[^()]*>\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/.exec(text)
+    ?? /^\s*(?:public|private|protected|internal)\s+(?:static\s+|virtual\s+|override\s+|async\s+)*[\w<>[\],?.]+\s+([A-Z]\w*)\s*(?:<[^()]*>)?\s*\(/.exec(text);
   if (m) return { name: m[1], kind: 'function' };
-  m = /^\s*(?:public\s+|private\s+|protected\s+|static\s+|async\s+)*([A-Za-z_]\w*)\s*\([^)]*\)\s*(?::\s*[^{=]+)?\{\s*$/.exec(text);
+  m = /^\s*(?:public\s+|private\s+|protected\s+|static\s+|async\s+)*([A-Za-z_]\w*)\s*(?:<[^()]*>)?\s*\([^)]*\)\s*(?::\s*[^{=]+)?\{\s*$/.exec(text);
   if (m && !KEYWORDS.has(m[1])) return { name: m[1], kind: 'function' };
   m = /^\s*export\s+(?:const|let|var|class|interface|type|enum)\s+([A-Za-z_$][\w$]*)/.exec(text);
   if (m) return { name: m[1], kind: /^[A-Z][A-Z0-9_]+$/.test(m[1]) ? 'constant' : 'export' };
@@ -86,14 +86,18 @@ export function changedNames(diffText) {
 const termsFor = (c) => (c.kind === 'route' ? [`'${c.name}'`, `"${c.name}"`, `/${c.name.replace(/^\//, '')}`]
   : c.kind === 'key' || c.kind === 'enum' ? [c.name] : [...new Set([c.name, ...nameVariants(c.name)])]);
 
-// `head`: the branch to read (default HEAD); uses are searched in the files on disk, the checked-out code.
+// `head`: the branch to read (default HEAD). Uses are searched in the files on disk when head is the
+// checked-out commit (uncommitted work counts), otherwise in the head's own files.
 export function diffReach({ root, base, head = 'HEAD', max = 20 }) {
   const r = spawnSync('git', ['diff', '--unified=0', `${base}...${head}`], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   if (r.status !== 0) throw new Error(`git diff ${base}...${head} failed: ${(r.stderr || '').trim()}`);
   const files = parseDiff(r.stdout);
   const changedLines = new Set(files.flatMap((f) => f.added.map((a) => `${f.file}:${a.n}`)));
+  const commit = (ref) => spawnSync('git', ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], { cwd: root, encoding: 'utf8' }).stdout.trim();
+  const onDisk = commit(head) === commit('HEAD');
   return changedNames(r.stdout).map((c) => {
-    const { hits } = searchCode({ roots: [root], terms: termsFor(c) });
+    const terms = termsFor(c);
+    const { hits } = onDisk ? searchCode({ roots: [root], terms }) : searchRef({ root, ref: head, terms });
     const uses = hits.filter((h) => !changedLines.has(`${h.file}:${h.line}`)).slice(0, max).map((h) => ({ file: h.file, line: h.line, text: h.text }));
     return { ...c, uses };
   });

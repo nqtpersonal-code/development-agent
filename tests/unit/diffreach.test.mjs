@@ -62,3 +62,32 @@ test('a function removed with its deleted file is listed, wherever the file is i
     assert.ok(names.includes('oldTotal:removed'), `${names}`);
   }
 });
+
+test('a generic function is seen: declared, arrow and method', () => {
+  const names = (minus, plus) => pick(changedNames(diff('src/api.ts', minus, plus)));
+  assert.deepEqual(names(['export async function getRows<T>(path: string): Promise<T> {'], ['export async function fetchRows<T>(path: string): Promise<T> {']), [{ name: 'getRows', kind: 'function', change: 'renamed' }]);
+  assert.deepEqual(names(['const pickOne = <T,>(list: T[]) => list[0];'], []), [{ name: 'pickOne', kind: 'function', change: 'removed' }]);
+  assert.deepEqual(names(['  findAll<T extends Record<string, unknown>>(where: T) {'], []), [{ name: 'findAll', kind: 'function', change: 'removed' }]);
+  assert.deepEqual(names(['  public async Task<int> CountRows<T>(int id)'], []), [{ name: 'CountRows', kind: 'function', change: 'removed' }]);
+});
+
+test('diffReach searches the uses in the branch named by head, not in the checked-out files', () => {
+  const root = tmp();
+  const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...a], { cwd: root, encoding: 'utf8' });
+  mkdirSync(join(root, 'src'), { recursive: true });
+  mkdirSync(join(root, 'dist'), { recursive: true });
+  writeFileSync(join(root, 'src', 'fee.ts'), 'export function feeTotal(a) {\n  return a;\n}\n');
+  writeFileSync(join(root, 'src', 'caller.ts'), '// totals\nfeeTotal(1);\n');
+  writeFileSync(join(root, 'dist', 'built.js'), 'feeTotal(1);\n');
+  git('init', '-q', '-b', 'main'); git('add', '.'); git('commit', '-qm', 'base');
+  git('checkout', '-qb', 'topic');
+  writeFileSync(join(root, 'src', 'fee.ts'), 'export function feeSum(a) {\n  return a;\n}\n');
+  git('commit', '-qam', 'rename');
+  git('checkout', '-q', 'main');
+  git('rm', '-q', 'src/caller.ts'); git('commit', '-qm', 'main moved on');
+  writeFileSync(join(root, 'src', 'later.ts'), 'feeTotal(2);\n');
+  git('add', '.'); git('commit', '-qm', 'a caller only main has');
+  const r = diffReach({ root, base: 'main', head: 'topic' });
+  assert.deepEqual(r.map((c) => c.name), ['feeTotal']);
+  assert.deepEqual(r[0].uses.map((u) => `${u.file}:${u.line} ${u.text}`), ['src/caller.ts:2 feeTotal(1);']);
+});

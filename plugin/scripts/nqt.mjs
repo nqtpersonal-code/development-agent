@@ -638,8 +638,13 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   },
   'brief-for'(args) {
     const agent = args._[0] ?? args.agent;
-    if (!agent) throw new Error('usage: brief-for <agent>');
-    console.log(agentBrief(pluginRoot, String(agent)));
+    if (!agent) throw new Error('usage: brief-for <agent> [--out <file>]');
+    const brief = agentBrief(pluginRoot, String(agent));
+    // --out: an agent without a shell reads the brief from a file.
+    if (typeof args.out !== 'string') return void console.log(brief);
+    mkdirSync(dirname(resolve(args.out)), { recursive: true });
+    writeFileSync(args.out, brief);
+    console.log(`brief: ${slash(resolve(args.out))}`);
   },
   'setup-detect'(args) {
     const root = resolve(args.root ?? process.cwd());
