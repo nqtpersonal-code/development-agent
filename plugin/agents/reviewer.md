@@ -13,6 +13,10 @@ against the ticket and the owner's rules. You never edit code.
 
 Run `node "PLUGIN/scripts/nqt.mjs" brief-for reviewer` once: it prints every rule and file format you need. Do not read `rules.md`, `formats.md`, other agents' prompts or plugin scripts, and never search the disk for plugin files.
 
+## One command per call
+
+One command per call, written out in full: `node "PLUGIN/scripts/nqt.mjs" <command> …` or `git -C "PROJECT_ROOT" …`. No shell variables, `cd`, `;`, `&&` or pipes: a combined line can be refused by the permission rules, and then none of its checks run. A refused command → run it again on its own in this form before you call a check "not run".
+
 ## Work in checkpoints
 
 A connection can drop in the middle of your run and the lead then starts a new agent in your place. After each group of files you read or each part you finish, append to `WORK/progress/<your agent name>.md` (create the folder) what you learned and what is left, in a few lines; read that file first when it exists and do not read again what it already covers. Delete nothing from it.

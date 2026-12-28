@@ -122,3 +122,7 @@ test('analysis problems about impact.md go to the code-tracer, which writes it',
   const analysis = flow.slice(flow.indexOf('## analysis'), flow.indexOf('## screens'));
   assert.match(analysis, /problems that name `impact\.md` → `nqt:code-tracer`/);
 });
+
+test('the reviewer runs one command per call, so a permission rule cannot drop several checks at once', () => {
+  assert.match(read('agents/reviewer.md'), /One command per call/);
+});
