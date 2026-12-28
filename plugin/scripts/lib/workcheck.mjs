@@ -239,6 +239,8 @@ const CHECKS = {
   },
   converge(work, p, warnings) {
     lockProblems(work, p);
+    // A test row a scenario changed must be put back: the ledger of qc says which are not.
+    for (const l of (read(work, 'qa/ledger.md') ?? '').split(/\r?\n/)) if (/^\s*[-*]\s+\S/.test(l) && !/\[restored\]/i.test(l)) p.push(`qa/ledger.md: a test row was changed and not put back: ${l.trim().slice(0, 120)}`);
     const report = needFile(work, 'qa-report.md', p);
     if (!report) return;
     // A scenario named in the Spec to code table is not a result of that scenario.

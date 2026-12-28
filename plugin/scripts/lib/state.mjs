@@ -147,11 +147,11 @@ export function setFlag(workDir, flag, value) {
 
 // waitingFor is only for the owner: a question, an approval, or the /clear reminder.
 // Waiting for an agent is not recorded here.
-const WAIT_KINDS = { question: 'question', approval: 'approval', 'clear-suggestion': 'clear-suggestion', clear: 'clear-suggestion' };
+const WAIT_KINDS = { question: 'question', approval: 'approval', environment: 'environment', 'clear-suggestion': 'clear-suggestion', clear: 'clear-suggestion' };
 
 export function setWaiting(workDir, waiting) {
   if (waiting && !WAIT_KINDS[waiting.kind]) {
-    throw new Error(`unknown waiting kind "${waiting.kind}": use question, approval or clear-suggestion (never for waiting on agents)`);
+    throw new Error(`unknown waiting kind "${waiting.kind}": use question, approval, environment or clear-suggestion (never for waiting on agents)`);
   }
   const s = load(workDir);
   s.waitingFor = waiting ? { ...waiting, kind: WAIT_KINDS[waiting.kind], since: new Date().toISOString() } : null;

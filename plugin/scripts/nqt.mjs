@@ -53,6 +53,7 @@ import { lockTests } from './lib/testlock.mjs';
 import { approveProposal, briefAgainstProposal, nextPart, proposalGate, proposalLines, proposalProblems, runnerGate } from './lib/proposal.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
+import { appPolicyOf, judgeForPolicy } from './lib/appcheck.mjs';
 import { renderStatus, runStatus } from './lib/runstatus.mjs';
 import { embedInReport, writeReviewGuide, writeTechnicalFacts } from './lib/reviewguide.mjs';
 import { setupDetect } from './lib/setup.mjs';
@@ -147,6 +148,15 @@ export function parseArgs(argv) {
 
 // Phase boundaries where a fresh session saves the most tokens.
 const CLEAR_AFTER = ['free-qa', 'plan-check', 'implement'];
+
+// appPolicy of the project this folder belongs to (project.md); auto when nothing says otherwise.
+function appPolicyFor(root, explicit) {
+  try {
+    const dataDir = getDataDir();
+    const project = typeof explicit === 'string' ? explicit : resolveProject({ root, dataDir }).project;
+    return project ? appPolicyOf(projectConfig(dataDir, project).project?.appPolicy) : 'auto';
+  } catch { return 'auto'; }
+}
 
 const commands = {
   init() {
@@ -924,11 +934,12 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   },
   'app-check'(args) {
     const ports = [].concat(args.port ?? []).map(Number).filter(Boolean);
-    if (!ports.length) throw new Error('usage: app-check --port <n> [--port <n>] [--root <component dir>]');
+    if (!ports.length) throw new Error('usage: app-check --port <n> [--port <n>] [--root <component dir>] [--project <name>]');
     const root = resolve(args.root ?? process.cwd());
+    const policy = appPolicyFor(root, args.project);
     let bad = 0;
     for (const port of ports) {
-      const r = appCheck({ port, root });
+      const r = judgeForPolicy(appCheck({ port, root }), policy);
       if (r.status !== 'current') bad++;
       console.log(`port ${port}: ${r.status}${r.pid ? ` (pid ${r.pid}${r.watching ? ', reloads on change' : ''})` : ''} — ${r.advice}`);
     }
@@ -937,7 +948,12 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   // app-stop --port <n> [--port <n>] [--root dir]: ends the app on those ports only if it runs from that folder.
   'app-stop'(args) {
     const ports = [].concat(args.port ?? []).map(Number).filter(Boolean);
-    if (!ports.length) throw new Error('usage: app-stop --port <n> [--port <n>] [--root <project dir>]');
+    if (!ports.length) throw new Error('usage: app-stop --port <n> [--port <n>] [--root <project dir>] [--project <name>] [--approved]');
+    const policy = appPolicyFor(resolve(args.root ?? process.cwd()), args.project);
+    if (policy === 'owner-runs' || (policy === 'ask' && !args.approved)) {
+      console.log(`app-stop: refused, project.md says appPolicy: ${policy}${policy === 'ask' ? ' (ask the owner, then run it again with --approved)' : ' (only the owner stops the app)'}`);
+      return 1;
+    }
     let left = 0;
     for (const r of stopApps({ ports, root: resolve(args.root ?? process.cwd()) })) {
       if (!r.stopped && r.pid) left++;
@@ -1175,6 +1191,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const next = {
       finished: `done — read "${slash(join(work, 'final-report.md'))}" (decisions made for you come first), then review the diff and push yourself`,
       'needs-owner': `waiting for you: ${r.detail} — open /nqt:task-assistant ${ticket} to answer`,
+      'needs-environment': `the environment needs you: ${r.detail} — do that, then run autopilot again (the work done so far is kept)`,
       'cost-cap': `stopped at the cost cap (${r.detail}) — continue with /nqt:task-assistant ${ticket}, or run autopilot again with a higher --max-cost`,
       stuck: `stopped: ${r.detail} — open /nqt:task-assistant ${ticket} to see what is blocking`,
       error: `stopped on an error: ${r.detail}`,

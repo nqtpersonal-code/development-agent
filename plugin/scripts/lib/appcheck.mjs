@@ -17,6 +17,20 @@ function inside(text, root) {
   return false;
 }
 
+// project.md: appPolicy auto (default: the team starts and stops the app) | ask (ask the owner first) | owner-runs (only the owner does).
+export const APP_POLICIES = ['auto', 'ask', 'owner-runs'];
+export const appPolicyOf = (v) => (APP_POLICIES.includes(String(v)) ? String(v) : 'auto');
+
+// Under owner-runs any server that answers on the port is accepted, whoever started it.
+export function judgeForPolicy(result, policy) {
+  if (policy === 'owner-runs') {
+    if (result.status === 'free') return { ...result, status: 'owner-start', advice: 'the owner runs the app and nothing answers on this port: ask the owner to start it (never start it yourself), then check again' };
+    return { ...result, status: 'current', advice: `the owner runs the app: what answers on this port is accepted${result.pid ? ` (pid ${result.pid})` : ''}` };
+  }
+  if (policy === 'ask' && result.status !== 'current') return { ...result, advice: `${result.advice}; the owner asked to be asked first: log the question (ask --id approval-next) and wait for the yes before starting or stopping anything` };
+  return result;
+}
+
 // Pure decision: is the process on the port this ticket folder's app, and is it
 // running the current code? A watching dev server reloads by itself.
 export function judgeApp({ port, owner, root, newestChange }) {

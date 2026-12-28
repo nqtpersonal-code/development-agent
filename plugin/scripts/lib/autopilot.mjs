@@ -1,5 +1,5 @@
 import { sessionProgress } from './progress.mjs';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -7,6 +7,7 @@ import { killTree } from './proc.mjs';
 import { STEPS, progress, readState, setWaiting } from './state.mjs';
 import { acquireRunnerLock } from './runnerlock.mjs';
 import { usageLimit, waitFor } from './usagelimit.mjs';
+import { writeState } from './state.mjs';
 import { MAX_SOFT_STALLS, RETRY_PAUSES_MS, isConnectionError, wroteWork } from './netretry.mjs';
 
 // Autopilot runner: one fresh headless Claude Code session per leg of the ticket
@@ -125,9 +126,12 @@ function runSession({ command, cwd, input, env, timeoutMs, onPid, onData }) {
 
 async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, maxWaitHours = 6, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => new Date(), model, feedback, denied, closeApps = () => [], claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
   const logFile = join(work, 'autopilot.log');
-  const log = (line) => appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8');
+  // a byte-order mark on a new log, so Windows PowerShell 5.1 shows accented text right; readers strip it
+  const log = (line) => { if (!existsSync(logFile)) writeFileSync(logFile, '\uFEFF', 'utf8'); appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8'); };
   log(`start: ticket ${ticket}, cost cap $${maxCostUsd}, at most ${maxSessions} sessions`);
-  let cost = 0;
+  // What the ticket has cost in all earlier runs counts too: the cap holds across restarts of the runner.
+  const earlier = Number(readState(work)?.costUsd) || 0;
+  let cost = earlier;
   let stalled = 0;
   let waitedMs = 0;
   let cuts = 0; // connection errors in a row
@@ -151,7 +155,8 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
       ?? { is_error: true, result: r.timedOut ? `the session took longer than ${Math.round(sessionTimeoutMs / 60000)} minutes and was ended` : (r.stderr || r.stdout || `exit ${r.status}`).slice(0, 300) };
     cost += Number(meta.total_cost_usd) || 0;
     const s = readState(work);
-    const line = `session ${i}: step ${s?.current ?? '?'} (${s ? doneCount(s) : 0}/${STEPS.length - 1} done), cost so far $${cost.toFixed(2)}`;
+    if (s) { s.costUsd = cost; writeState(work, s); }
+    const line = `session ${i}: step ${s?.current ?? '?'} (${s ? doneCount(s) : 0}/${STEPS.length - 1} done), cost so far $${cost.toFixed(2)}${earlier ? ` (of which $${earlier.toFixed(2)} before this run)` : ''}`;
     log(line);
     // The session's own last words say why it ended; without them a stuck run cannot be read.
     if (meta.result) log(`  said: ${String(meta.result).replace(/\s+/g, ' ').slice(0, 600)}`);
@@ -191,6 +196,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     if (meta.is_error) return stop('error', String(meta.result ?? '').slice(0, 300));
     if (!s) return stop('error', 'the session did not create the ticket state');
     if (s.current === 'done' || s.steps?.report === 'done') return stop('finished');
+    if (s.waitingFor?.kind === 'environment') return stop('needs-environment', s.waitingFor.text);
     if (s.waitingFor && ['question', 'approval'].includes(s.waitingFor.kind)) return stop('needs-owner', s.waitingFor.text);
     if (cost >= maxCostUsd) return stop('cost-cap', `$${cost.toFixed(2)} of $${maxCostUsd}`);
     const progressed = !before || s.current !== before.current || doneCount(s) !== doneCount(before);
@@ -210,5 +216,5 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
 
 export function lastLog(work, n = 6) {
   const f = join(work, 'autopilot.log');
-  return existsSync(f) ? readFileSync(f, 'utf8').trimEnd().split('\n').slice(-n) : [];
+  return existsSync(f) ? readFileSync(f, 'utf8').replace(/^\uFEFF/, '').trimEnd().split('\n').slice(-n) : [];
 }

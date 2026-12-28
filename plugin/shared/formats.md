@@ -45,6 +45,7 @@ baseBranch: dev                  # or main
 branchPattern: feature/{ticket}-{slug}
 commitConvention: <e.g. conventional commits, or "follow git log">
 runApp: <command(s) to start each component, with absolute paths so app-check can tell which folder runs>
+appPolicy: auto                 # auto = the team starts and stops the app; ask = ask the owner first (app-stop needs --approved); owner-runs = only the owner starts and stops it, and app-check accepts whatever answers on the ports
 runTests: <command that runs all unit tests once from the project folder, or none>
 runChecks: <lint and type check, e.g. npm run lint && npm run typecheck, or none>   # both run only in the final checks, after the owner says the result is good enough; automatic sessions are refused these commands
 writeTests: no                  # yes = the project requires automated tests for changes (written during implementation, run in the final checks); no = never add tests or test frameworks
