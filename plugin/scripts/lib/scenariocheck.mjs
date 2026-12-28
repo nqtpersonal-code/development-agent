@@ -2,6 +2,7 @@
 // priority and a data check, a scenario that writes lists what it changes, the impact groups
 // of ba.md and the criteria with numbers or dates get the cases they need.
 import { IMPACT_GROUPS, sectionText } from './bachecks.mjs';
+import { criteriaIds } from './plancheck.mjs';
 
 const ID = '(?:TC\\d+|[PXR]\\d{1,2})[a-z]?';
 const OPEN_HEAD = new RegExp(`^\\s*#{1,6}\\s+.*?\\b(${ID})\\b`);
@@ -38,8 +39,13 @@ function blocks(text) {
 // "Priority:", or with a translation first: "Ưu tiên (Priority):".
 const label = (text, name) => new RegExp(`^\\s*(?:[-*+]\\s*)?[*_]*(?:[^:\\n]{0,30}\\(\\s*)?${name}\\s*\\)?[*_]*\\s*:\\s*[*_\`]*([^\\n]*)`, 'imu').exec(text)?.[1]?.trim() ?? null;
 
+// "Kind: x · Priority: P1 · Verify by: code" on one line is three labels.
+const INLINE = /[ \t]+[·|][ \t]+(?=[*_]*(?:priority|ưu tiên|verify by|kind|changes|data check|data missing|impact|pitfall|expected)[*_]*\s*:)/gi;
+const splitLabels = (block) => block.split('\n').map((l) => (/^\s*\|/.test(l) ? l : l.replace(INLINE, '\n'))).join('\n');
+
 export function parseScenarios(text) {
-  return blocks(text).map(({ id, text: block }) => {
+  return blocks(text).map(({ id, text: raw }) => {
+    const block = splitLabels(raw);
     const pr = /^(P[123])\b/i.exec(label(block, 'priority') ?? label(block, 'ưu tiên') ?? '');
     const method = /^(code|api|browser)\b/i.exec(label(block, 'verify by') ?? '');
     const kinds = (label(block, 'kind') ?? '').toLowerCase().split(/[,/;]+/).map((k) => k.replace(/[*_`]/g, '').trim()).filter(Boolean);
@@ -74,8 +80,10 @@ export function scenarioProblems(text, { baText = '', briefText = '' } = {}) {
     }
   }
   const criteria = sectionText(briefText, 'acceptance criteria') ?? '';
+  const asked = criteriaIds(briefText);
   for (const m of criteria.matchAll(/^\s*(?:[-*+]|\d+[.)])?\s*[*_`]*(TC\d+)\b([^\n]*)/gm)) {
     const [, tc, rest] = m;
+    if (!asked.includes(tc)) continue; // dropped
     if (!/\d|\b(day|date|week|month|year|before|after|limit|max|min|at least|at most)\b|ngày|tháng|năm|trước|sau|tối đa|tối thiểu/i.test(rest)) continue;
     const mine = list.filter((s) => tcOf(s.id) === tc || new RegExp(`\\b${tc}\\b`).test(s.block));
     if (!mine.some((s) => s.kinds.some((k) => /negative|boundary|âm|biên/.test(k)))) warnings.push(`${tc} has a number or a date but no negative or boundary scenario (Kind: negative | boundary)`);

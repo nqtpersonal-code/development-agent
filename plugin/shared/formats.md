@@ -177,7 +177,7 @@ under the headings is in the owner's language. An empty section says "none".
 
 1. Summary (natural language, 3–5 lines)
 2. Requirements (grouped)
-3. Acceptance criteria — `TC1…TCn`, each with a source label; screens named by what the user sees
+3. Acceptance criteria — `TC1…TCn` (a dropped or deferred one stays as `TC<n> · (dropped: <question id>)`), each with a source label; screens named by what the user sees
 4. Screens (from `screens.md`, or "no UI change")
 5. Impact summary (from `trace/impact.md`, owner part), including variants
 6. Change points — table: place (user-facing name + file link) · category (`must patch` / `do not touch` / `re-check`, in English) · sibling group · owner decision

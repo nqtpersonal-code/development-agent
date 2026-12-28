@@ -130,7 +130,7 @@ export function resumeState(workDir) {
 // fast: the owner chose the short path for a small ticket; auto: autopilot (product-owner answers).
 // proposal: whether the owner wants to approve a proposal before the work (start-0).
 const FLAGS = ['hasUI', 'architect', 'fast', 'auto'];
-const CHOICES = { proposal: ['make', 'skip'], mode: ['interactive', 'auto'], testMode: ['run', 'review'], ticketSystem: ['gitlab', 'github', 'manual'] };
+const CHOICES = { branch: ['kept'], proposal: ['make', 'skip'], mode: ['interactive', 'auto'], testMode: ['run', 'review'], ticketSystem: ['gitlab', 'github', 'manual'] };
 
 export function setFlag(workDir, flag, value) {
   if (CHOICES[flag]) {

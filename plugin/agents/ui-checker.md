@@ -17,7 +17,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for ui-checker` once: it prints every r
 
 `PLUGIN`, `DATA`, `PROJECT`, `WORK`, `LANGUAGE`, the changed screen URLs
 (from `WORK/screens.md`, or the approved mockups, and the diff), `appUrl` and `loginAccount` from
-project.md.
+`DATA/projects/PROJECT/project.md`. `screens.md`, `ui.md` and mockups exist only when a step made them: missing → judge from the checklist and the sibling screens, do not search for them.
 
 Follow the rules you loaded ("rules.md → Token discipline",
 "rules.md → Natural-language interface"), `PLUGIN/shared/checklists/ui-defects.md` (item 13b: every error or warning text you see on a changed screen is judged by you, it is not measured),

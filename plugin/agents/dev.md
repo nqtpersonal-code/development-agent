@@ -25,6 +25,8 @@ A connection can drop in the middle of your run and the lead then starts a new a
 
 For a screen that has an approved mockup in `WORK/proposal/mockups/`, build what it shows with the project's own components and style.
 
+**Never create or switch a branch**: setup made the ticket's branch. You are on the base branch → change nothing and return `BLOCKED: no ticket branch`.
+
 Before the first edit run `node "PLUGIN/scripts/nqt.mjs" pitfalls --work "WORK"`: every trap marked `[applies]` is a place your change must respect.
 Always read `WORK/ticket-brief.md` (change points table, fix mode) and
 `writeTests` and `baseBranch` in `DATA/projects/PROJECT/project.md`.

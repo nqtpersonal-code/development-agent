@@ -68,6 +68,7 @@ import { qcVerdict } from './lib/qcverdict.mjs';
 import { scenarioLabels, missingLabels } from './lib/scenariolabels.mjs';
 import { diffReach } from './lib/diffreach.mjs';
 import { branchChecks, checksText } from './lib/branchchecks.mjs';
+import { setupProblem } from './lib/setupgate.mjs';
 import { runSql } from './lib/sql.mjs';
 import { appCheck, stopApps } from './lib/appcheck.mjs';
 import { parseTicketRef } from './lib/githost.mjs';
@@ -214,6 +215,8 @@ const commands = {
       const [step, status] = String(pair).split('=');
       const refused = step === 'proposal' ? proposalGate(workDir, readState(workDir), status) : null;
       if (refused) throw new Error(refused);
+      const notSetUp = step === 'setup' && status === 'done' ? setupProblem(readState(workDir), getDataDir()) : null;
+      if (notSetUp) throw new Error(notSetUp);
       setStep(workDir, step, status);
       if (CLEAR_AFTER.includes(step) && ['done', 'skipped'].includes(status)) boundary = true;
     }
@@ -575,6 +578,10 @@ const commands = {
     const work = join(dataDir, 'work', project, ticket);
     if (!readState(work)) writeState(work, newState(project, ticket));
     else resumeState(work);
+    // Where the project is, for checks that run without --root; and the rules of the agent that has no shell.
+    if (readState(work).root !== slash(root)) writeState(work, { ...readState(work), root: slash(root) });
+    mkdirSync(join(work, 'briefs'), { recursive: true });
+    writeFileSync(join(work, 'briefs', 'spec-checker.md'), agentBrief(pluginRoot, 'spec-checker'));
     const s = readState(work);
     let ticketLine = 'ticket: saved earlier';
     if (!existsSync(join(work, 'ticket.md'))) {
@@ -673,6 +680,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (r.uncoveredCriteria.length) console.log(`criteria with no task: ${r.uncoveredCriteria.join(', ')}`);
     if (r.missingMustPatch.length) console.log(`must-patch places not in the plan: ${r.missingMustPatch.join(', ')}`);
     if (r.touchesForbidden.length) console.log(`plan touches do-not-touch places: ${r.touchesForbidden.join(', ')}`);
+    for (const f of r.sharedFiles) console.log(`note: ${f} has a must-patch and a do-not-touch place: change only the must-patch lines`);
     for (const x of r.runsChecks) console.log(`step runs unit tests, lint or a type check (they wait for the final checks; write the test file, never run it): ${x}`);
     return r.verdict === 'pass' ? 0 : 1;
   },
@@ -1315,7 +1323,9 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   },
   'check-work'(args) {
     const work = args._[0];
-    const step = args.step ?? args._[1];
+    // Without --step: the step the ticket is at, when it has a check.
+    const at = work ? readState(work)?.current : null;
+    const step = args.step ?? args._[1] ?? (CHECKED_STEPS.includes(at) ? at : undefined);
     if (!work || !step) throw new Error(`usage: check-work <WORK> --step <${CHECKED_STEPS.join('|')}> [--root <PROJECT_ROOT> [--base <branch>]]`);
     const root = args.root ? resolve(String(args.root)) : undefined;
     const base = typeof args.base === 'string' ? args.base : projectConfig(getDataDir(), readState(work)?.project ?? '').project?.baseBranch;

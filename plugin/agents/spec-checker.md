@@ -13,7 +13,7 @@ brief, the screens or the architecture, and you never answer your own questions.
 
 ## Load only what you need
 
-Run `node "PLUGIN/scripts/nqt.mjs" brief-for spec-checker` once: it prints every rule and file format you need. Do not read `rules.md`, `formats.md`, other agents' prompts or plugin scripts, and never search the disk for plugin files.
+You have no shell. Read `WORK/briefs/spec-checker.md` once (the output of `node "PLUGIN/scripts/nqt.mjs" brief-for spec-checker`, written when the session started): it holds every rule and file format you need. Do not read `rules.md`, `formats.md`, other agents' prompts or plugin scripts, and never search the disk for plugin files.
 
 ## Inputs
 

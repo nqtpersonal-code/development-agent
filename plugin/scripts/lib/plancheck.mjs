@@ -11,9 +11,12 @@ export const FORBID = /do[\s_-]?not[\s_-]?touch|không (được )?đụng/i;
 // TC7 also counts as covered by TC7a / TC7b.
 export const tcPattern = (id) => new RegExp(`\\b${id}[a-z]?\\b`);
 
+const DROPPED = /^\s*(?:[-*+]|\d+[.)])?\s*[*_`[]*(TC\d+)[*_`\]]*\s*[·:.—–-]?\s*\(\s*(?:dropped|deferred|removed|bỏ|hoãn)(?!\p{L})/gimu;
 export function criteriaIds(brief) {
   const section = /##[^\n]*(acceptance criteria|tiêu chí)[^\n]*\n([\s\S]*?)(?=\n## |\s*$)/i.exec(brief)?.[2] ?? brief;
-  return [...new Set([...section.matchAll(/\bTC\d+\b/g)].map((m) => m[0]))];
+  // A criterion the owner dropped or deferred keeps its id, "TC4 · (dropped: ba-Q1)", and no check asks for it.
+  const dropped = new Set([...section.matchAll(DROPPED)].map((m) => m[1]));
+  return [...new Set([...section.matchAll(/\bTC\d+\b/g)].map((m) => m[0]))].filter((id) => !dropped.has(id));
 }
 
 // A table quoted in an owner's answer is not a change point.
@@ -94,9 +97,15 @@ export function stepsThatRunChecks(plan) {
 export function planCheck({ brief, plan, outOfScopeCriteria = [] }) {
   const inPlan = (s) => plan.includes(s) || plan.includes(s.split('/').pop());
   const uncoveredCriteria = criteriaIds(brief).filter((id) => !outOfScopeCriteria.includes(id) && !tcPattern(id).test(plan));
-  const missingMustPatch = changePointFiles(brief, MUST).filter((f) => !inPlan(f));
-  const touchesForbidden = changePointFiles(brief, FORBID).filter((f) => planChanges(plan, f));
+  // A link gives the same file twice, by name and by path: keep the path.
+  const paths = (list) => list.filter((f) => f.includes('/') || !list.some((o) => o.endsWith(`/${f}`)));
+  const must = paths(changePointFiles(brief, MUST));
+  const forbidden = paths(changePointFiles(brief, FORBID));
+  const missingMustPatch = must.filter((f) => !inPlan(f));
+  // Change points are places, not files: a file with both kinds is changed only at its must-patch lines.
+  const touchesForbidden = forbidden.filter((f) => !must.includes(f) && planChanges(plan, f));
+  const sharedFiles = forbidden.filter((f) => must.includes(f) && planChanges(plan, f));
   const runsChecks = stepsThatRunChecks(plan);
   const verdict = uncoveredCriteria.length || missingMustPatch.length || touchesForbidden.length || runsChecks.length ? 'revise' : 'pass';
-  return { verdict, uncoveredCriteria, missingMustPatch, touchesForbidden, runsChecks };
+  return { verdict, uncoveredCriteria, missingMustPatch, touchesForbidden, sharedFiles, runsChecks };
 }
