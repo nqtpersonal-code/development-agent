@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BA_SECTIONS } from '../helpers/ba.mjs';
 import { tmp } from '../helpers/tmp.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
 import { findSilenced } from '../../plugin/scripts/lib/silenced.mjs';
@@ -38,7 +39,7 @@ test('check-work brief: categories, files of must-patch rows, open questions', (
 
 test('check-work analysis: required impact sections in any language, ticket kind', () => {
   const impact = '## Điểm cần thay đổi (Change points)\n| a `x.ts:1` | must patch |\n## What else this could break\nnone\n## Already in the system\nnone\n';
-  const r = checkWork(work({ 'trace/impact.md': impact, 'ba.md': 'Screen design needed: no' }), 'analysis');
+  const r = checkWork(work({ 'trace/impact.md': impact, 'ba.md': 'Screen design needed: no' + BA_SECTIONS }), 'analysis');
   assert.deepEqual(r.problems, [
     'trace/impact.md has no "Checked and rejected" section (write "none" when empty)',
     'trace/impact.md has no "Not scanned" section (write "none" when empty)',
@@ -52,8 +53,8 @@ test('check-work test-design and converge: every criterion covered (TC1a counts 
     'ticket-brief.md': brief,
     'ba.md': 'Ticket kind: bug',
     'state.json': JSON.stringify(newState('p', '1')),
-    'test-scenarios.md': 'TC1a … Verify by api\nTC2 … Verify by browser',
-    'qa-report.md': '| TC1a | pass |\n| TC2 | shown |\n',
+    'test-scenarios.md': 'TC1a … Verify by api\nPriority: P1\nData check: ok\nTC2 … Verify by browser\nPriority: P1\nData check: ok',
+    'qa-report.md': 'Verdict: NOT ENOUGH CONFIDENCE\n| TC1a | pass |\n| TC2 | shown |\n',
   });
   assert.deepEqual(checkWork(d, 'test-design').problems, ['bug ticket without a reproduction scenario P1 (prove the bug before the fix)']);
   lockTests(d);
@@ -97,7 +98,7 @@ test('check-work analysis: every place the impact script reports is confirmed or
     { file: 'api/prisma/seed.mjs', certainty: 'confirmed-uses-column' },
     { file: 'api/src/students/students.service.spec.ts', certainty: 'confirmed-uses-column' },
   ] });
-  const d = work({ 'trace/impact.md': impact, 'trace/impact.json': json, 'ba.md': 'Screen design needed: no\nTicket kind: change\nFast path: not eligible' });
+  const d = work({ 'trace/impact.md': impact, 'trace/impact.json': json, 'ba.md': 'Screen design needed: no\nTicket kind: change\nFast path: not eligible' + BA_SECTIONS });
   const r = checkWork(d, 'analysis');
   assert.equal(r.problems.length, 1);
   assert.match(r.problems[0], /^api\/src\/fees\/fees\.controller\.ts \(related-through-table\) .*neither confirms nor rules it out/);
@@ -131,7 +132,7 @@ test('findSilenced also lists temporary debugging left in the change', () => {
   ]);
 });
 
-const BA_OK = 'Screen design needed: no\nTicket kind: change\nFast path: not eligible';
+const BA_OK = 'Screen design needed: no\nTicket kind: change\nFast path: not eligible' + BA_SECTIONS;
 const fullImpact = (extra = '') => [
   '## Change points', '| a `x.ts:1` | must patch |', '## What else this could break', 'none',
   '## Already in the system', 'none', '## Checked and rejected', extra || 'none', '## Not scanned', 'none'].join('\n');
@@ -165,7 +166,7 @@ test('check-work analysis: more than six missing tables are summarised', () => {
 });
 
 
-const GOOD_REPORT = '| TC1 | pass |\n| TC2 | pass |\n## Spec to code\n| TC1 | a.ts |\n## Test data\nnone\n';
+const GOOD_REPORT = 'Verdict: READY\n| TC1 | pass |\n| TC2 | pass |\n## Spec to code\n| TC1 | a.ts |\n## Test data\nnone\n';
 const STATE = JSON.stringify(newState('p', '1'));
 function lockedWork(extra = {}) {
   const d = work({ 'ticket-brief.md': brief, 'state.json': STATE, 'test-scenarios.md': 'TC1 a\nTC2 b\n', 'qa-report.md': GOOD_REPORT, ...extra });
@@ -183,7 +184,7 @@ test('check-work converge: lock gates', () => {
 });
 
 test('check-work converge: Spec to code table required', () => {
-  const d = lockedWork({ 'qa-report.md': '| TC1 | pass |\n| TC2 | pass |\n## Test data\nnone\n' });
+  const d = lockedWork({ 'qa-report.md': 'Verdict: READY\n| TC1 | pass |\n| TC2 | pass |\n## Test data\nnone\n' });
   assert.deepEqual(checkWork(d, 'converge').problems, [SPEC_TO_CODE]);
 });
 
@@ -201,12 +202,12 @@ test('check-work checklist: verdict or question ids', () => {
 
 test('check-work test-design: review mode accepts P1 as text without baseline files', () => {
   const state = JSON.stringify({ ...newState('p', '1'), flags: { testMode: 'review' } });
-  const d = work({ 'ticket-brief.md': brief, 'ba.md': 'Ticket kind: bug', 'state.json': state, 'test-scenarios.md': 'P1 reproduce by reading code\nTC1 a\nTC2 b' });
+  const d = work({ 'ticket-brief.md': brief, 'ba.md': 'Ticket kind: bug', 'state.json': state, 'test-scenarios.md': 'P1 reproduce by reading code\nPriority: P1\nData check: ok\nTC1 a\nPriority: P1\nData check: ok\nTC2 b\nPriority: P1\nData check: ok' });
   assert.deepEqual(checkWork(d, 'test-design').problems, []);
 });
 
 test('check-work test-design and report: every answered decision is named in a scenario or listed without one', () => {
-  const d = work({ 'ticket-brief.md': '## Acceptance criteria\n- TC1: saves\n', 'test-scenarios.md': '### TC1 saves (Checks: proposal-Q1)\n' });
+  const d = work({ 'ticket-brief.md': '## Acceptance criteria\n- TC1: saves\n', 'test-scenarios.md': '### TC1 saves (Checks: proposal-Q1)\nPriority: P1\nData check: ok\n' });
   for (const id of ['proposal-Q1', 'proposal-Q10', 'architecture-Q1', 'start-1', 'approval-1']) {
     logQuestion(d, { id, text: 'x?' });
     logAnswer(d, { id, answer: 'yes', by: 'owner' });
@@ -216,7 +217,7 @@ test('check-work test-design and report: every answered decision is named in a s
     'decision proposal-Q10 is named in no scenario: cite proposal-Q10 in the scenario that checks it, or list it under "Decisions without a scenario" with why',
     'decision architecture-Q1 is named in no scenario: cite architecture-Q1 in the scenario that checks it, or list it under "Decisions without a scenario" with why',
   ]);
-  writeFileSync(join(d, 'test-scenarios.md'), '### TC1 saves (Checks: proposal-Q1, architecture-Q1)\n## Decisions without a scenario\n- proposal-Q10: only says what is not done\n');
+  writeFileSync(join(d, 'test-scenarios.md'), '### TC1 saves (Checks: proposal-Q1, architecture-Q1)\nPriority: P1\nData check: ok\n## Decisions without a scenario\n- proposal-Q10: only says what is not done\n');
   assert.deepEqual(checkWork(d, 'test-design').problems, []);
   logQuestion(d, { id: 'feedback-1-Q1', text: 'round?' });
   logAnswer(d, { id: 'feedback-1-Q1', answer: 'down', by: 'owner' });

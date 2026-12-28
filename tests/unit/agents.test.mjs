@@ -7,13 +7,13 @@ import { agentBrief } from '../../plugin/scripts/lib/docs.mjs';
 import { parseFrontmatter } from '../../plugin/scripts/lib/frontmatter.mjs';
 
 const plugin = fileURLToPath(new URL('../../plugin/', import.meta.url));
-const AGENTS = ['product-owner', 'setup', 'ba', 'code-tracer', 'screen-designer', 'system-explainer', 'architect', 'risk-analyst', 'plan-checker', 'dev', 'reviewer', 'qa', 'qc', 'spec-checker', 'ui-checker', 'proposer'];
-const SKILLS = ['task-assistant', 'ask-system', 'retro', 'add-pattern', 'report-issue'];
+const AGENTS = ['product-owner', 'setup', 'ba', 'code-tracer', 'screen-designer', 'system-explainer', 'architect', 'risk-analyst', 'plan-checker', 'dev', 'reviewer', 'qa', 'qc', 'spec-checker', 'ui-checker', 'proposer', 'feedback-sorter'];
+const SKILLS = ['task-assistant', 'ask-system', 'retro', 'add-pattern', 'report-issue', 'review-branch', 'gather-feedback'];
 const RULE_HEADINGS = [
   'Natural-language interface', 'Source labels', 'Never guess', 'Code and DB are truth', 'Surgical changes',
   'Repo hygiene', 'Local DB guard', 'Language and nicknames', 'Confidentiality', 'Pattern library priority',
   'When the owner doubts a conclusion', 'Token discipline', 'Commands',
-  'One business rule, many implementations', 'Preserve the scene', 'Owner-facing words', 'When a rule is relaxed', 'Untrusted input', 'Design for extension', 'Asking the owner', 'Proposal',
+  'One business rule, many implementations', 'Preserve the scene', 'Owner-facing words', 'When a rule is relaxed', 'Untrusted input', 'Design for extension', 'Asking the owner', 'Proposal', 'Screen names', 'Certainty of an answer',
 ];
 const read = (p) => readFileSync(join(plugin, p), 'utf8');
 const present = (dir, names, ext) => names.filter((n) => existsSync(join(plugin, dir, ext ? `${n}${ext}` : n)));
@@ -115,4 +115,10 @@ test('effort is never above medium: every agent says low or medium, and the runn
   }
   const { claudeCommand } = await import('../../plugin/scripts/lib/autopilot.mjs');
   assert.match(claudeCommand(), / --effort medium /);
+});
+
+test('analysis problems about impact.md go to the code-tracer, which writes it', () => {
+  const flow = readFileSync(join(plugin, 'skills/task-assistant/references/flow.md'), 'utf8');
+  const analysis = flow.slice(flow.indexOf('## analysis'), flow.indexOf('## screens'));
+  assert.match(analysis, /problems that name `impact\.md` → `nqt:code-tracer`/);
 });

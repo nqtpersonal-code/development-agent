@@ -17,7 +17,9 @@ Project: run `node "PLUGIN/scripts/nqt.mjs" project --root "PROJECT_ROOT"`. It d
 
 ## Find what went wrong
 
-Look for: owner corrections and doubts, questions that should not have been
+Start from `WORK/events.md` when it exists (one line per mistake found after the step that made it: kind, found at, started at, could catch, why). For each step, count the events it let through; say which step could have caught each, and why it did not. "Reached the tester" is counted only from what the owner tells you (never read the tracker for it); a ticket no person has tested yet is `not measured yet`, not zero.
+
+Then look for: owner corrections and doubts, questions that should not have been
 needed (already answerable from code), `[GUESS]`s that slipped, plan-check
 rounds, review/QA failures, places found late that the impact map missed,
 UI defects found after build, steps that were slow or repeated, token-heavy
@@ -40,6 +42,13 @@ copies found during the run become pitfalls too, so the next ticket knows from t
 | `pattern` | a pattern pack that helped/hurt → the pack in `DATA/patterns` or the project's patterns |
 
 ## Propose, then apply only what the owner approves
+
+**Thresholds** — read `DATA/retro/changes.md` first (earlier changes) and the `events.md` of the project's other tickets in `DATA/work/<project>/`:
+- propose a **workflow** or **agent** change only when the same problem shows in **2 or more tickets**, or in **one** when it was serious (it reached the tester, data was lost or wrong, a wrong push); one ticket otherwise → note it as "watch" and propose nothing;
+- propose **removing a step** only after **3 tickets in a row** with no event that step could have caught or did catch;
+- a plain error (an outdated sentence, a broken path or command) is fixed at once, without a threshold;
+- every change applied is added to `DATA/retro/changes.md`: `- <date> · <file> · <before → after, in a few words> · watch: <the measure> (e.g. events started at analysis per ticket)`. At each retro, read the measure of every change of the last tickets: worse since → propose undoing it, with the numbers.
+
 
 Present findings in natural language, most important first, one decision at a
 time, each with the concrete proposed change.

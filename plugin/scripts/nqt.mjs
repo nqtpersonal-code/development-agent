@@ -51,18 +51,28 @@ import { briefSkeleton, parseAnswers, plainText, addOwnerAnswers, isFileQuestion
 import { logQuestion, logAnswer, hasQuestion, questionText, nextId, readLog } from './lib/qalog.mjs';
 import { lockTests } from './lib/testlock.mjs';
 import { approveProposal, briefAgainstProposal, nextPart, proposalGate, proposalLines, proposalProblems, runnerGate } from './lib/proposal.mjs';
+import { proposalComment } from './lib/proposalcomment.mjs';
+import { openFile } from './lib/openfile.mjs';
+import { sameTicketBranches, prefixFor, dirtyVerdict } from './lib/branchcheck.mjs';
+import { logEvent } from './lib/events.mjs';
+import { fetchMrSource, fetchTicketComments, writeFeedbackSource } from './lib/feedbacksrc.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
 import { appPolicyOf, judgeForPolicy } from './lib/appcheck.mjs';
 import { renderStatus, runStatus } from './lib/runstatus.mjs';
 import { embedInReport, writeReviewGuide, writeTechnicalFacts } from './lib/reviewguide.mjs';
 import { setupDetect } from './lib/setup.mjs';
+import { extraSourcesFor } from './lib/bachecks.mjs';
+import { ownerWordProblems } from './lib/ownerwords.mjs';
+import { qcVerdict } from './lib/qcverdict.mjs';
+import { scenarioLabels, missingLabels } from './lib/scenariolabels.mjs';
+import { diffReach } from './lib/diffreach.mjs';
 import { runSql } from './lib/sql.mjs';
 import { appCheck, stopApps } from './lib/appcheck.mjs';
 import { parseTicketRef } from './lib/githost.mjs';
 import { ticketAuth } from './lib/ticketauth.mjs';
-import { auditPitfalls } from './lib/pitfalls.mjs';
-import { changeOf, pairedFiles, plannedFiles, selectRules } from './lib/reviewscope.mjs';
+import { auditPitfalls, parsePitfalls, pitfallsChecked } from './lib/pitfalls.mjs';
+import { changeOf, pairedFiles, plannedFiles, selectRules, ruleDirs, severityMap, deliverablesFor } from './lib/reviewscope.mjs';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 
 function projectContext(args) {
@@ -112,23 +122,27 @@ function waitingIds(work, text) {
 }
 const slash = (p) => String(p).replace(/\\/g, '/');
 
+// Where the project's issues and merge requests live: project.md, else the folder's git remote.
+function hostInfoOf(ctx) {
+  if (ctx.fm.gitHost && ctx.fm.repo) return { info: { host: ctx.fm.gitHost, hostname: ctx.fm.gitHostname, repo: ctx.fm.repo } };
+  const repos = listRepos(ctx.root).filter((r) => r.key);
+  const own = repos.find((r) => r.dir === '.') ?? (repos.length === 1 ? repos[0] : null);
+  if (!own && repos.length > 1) return { error: `need-owner — ${repos.length} repos here; set gitHost, gitHostname and repo (where the issues live) in project.md` };
+  return { info: own ? detectHost(`https://${own.hostname}/${own.repo}`) : { host: 'unknown' } };
+}
+
 function fetchTicketTo(ctx, ticket, out) {
-  let info = ctx.fm.gitHost && ctx.fm.repo ? { host: ctx.fm.gitHost, hostname: ctx.fm.gitHostname, repo: ctx.fm.repo } : null;
-  if (!info) {
-    const repos = listRepos(ctx.root).filter((r) => r.key);
-    const own = repos.find((r) => r.dir === '.') ?? (repos.length === 1 ? repos[0] : null);
-    info = own ? detectHost(`https://${own.hostname}/${own.repo}`) : { host: 'unknown' };
-    if (!own && repos.length > 1) {
-      return { code: 3, message: `need-owner — ${repos.length} repos here; set gitHost, gitHostname and repo (where the issues live) in project.md` };
-    }
-  }
+  const h = hostInfoOf(ctx);
+  if (h.error) return { code: 3, message: h.error };
+  const info = h.info;
   const r = fetchTicket(info, ticket);
   if (!r.ok) {
     return { code: 3, message: `need-ticket-paste — ${r.reason}` };
   }
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, r.markdown, 'utf8');
-  return { code: 0, message: `${info.host} issue ${r.id} saved to ${out}` };
+  const closed = r.state === 'closed' ? '\nticket state: closed — ask the owner whether to work it anyway (autopilot: stop as needs-owner)' : '';
+  return { code: 0, message: `${info.host} issue ${r.id} saved to ${out}${closed}` };
 }
 
 export function parseArgs(argv) {
@@ -609,6 +623,9 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const fm = cfg.project;
     const facts = ['baseBranch', 'writeTests', 'appUrl', 'apiUrl', 'runApp'].filter((k) => fm[k] !== undefined).map((k) => `${k}=${typeof fm[k] === 'object' ? JSON.stringify(fm[k]) : fm[k]}`);
     if (facts.length) console.log(`project facts: ${facts.join('; ')}`);
+    const ticketText = existsSync(join(work, 'ticket.md')) ? readFileSync(join(work, 'ticket.md'), 'utf8') : '';
+    for (const x of extraSourcesFor(fm, ticketText)) console.log(`extra source: ${x.name} — ${x.path ?? x.command} (ba reads it like the ticket's comments)`);
+    if (fm.systemDocsDir) console.log(`system docs: ${fm.systemDocsDir} (the code-tracer reads the matching file first)`);
     const files = existsSync(work) ? readdirSync(work).filter((f) => f !== 'state.json') : [];
     console.log(`work files: ${files.join(', ') || 'none yet'}`);
     for (const l of proposalLines(work, readState(work), { auto })) console.log(l);
@@ -720,11 +737,18 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (!project) throw new Error('cannot tell which project this folder belongs to; pass --project <name>');
     const cfg = projectConfig(dataDir, project);
     const base = typeof args.base === 'string' ? args.base : cfg.project?.baseBranch;
-    const { changed } = changeOf(root, base);
+    const { changed } = changeOf(root, base, typeof args.head === 'string' ? args.head : 'HEAD');
     // --work <WORK>: before the first edit nothing has changed yet, so the files the brief and the plan will touch count too.
     const planned = typeof args.work === 'string' ? plannedFiles(resolve(args.work)) : [];
     const paths = [...new Set([...changed.map((c) => c.path), ...planned])];
-    const { apply, skipped } = selectRules({ dirs: [cfg.reviewRules.personal, cfg.teamReviewRules], paths });
+    const dirsInfo = ruleDirs({ cfg, root });
+    const { apply, skipped } = selectRules({ dirs: dirsInfo.dirs, paths, skip: dirsInfo.shadowed });
+    if (dirsInfo.own) console.log(`checkout rules: ${slash(dirsInfo.own)}${existsSync(dirsInfo.own) ? '' : ' (not found)'}`);
+    for (const f of dirsInfo.shadowed) console.log(`replaced by the checkout: ${slash(f)}`);
+    const sev = severityMap(cfg.project);
+    console.log(`severity map: ${Object.entries(sev).map(([k, v]) => `${k} → ${v}`).join(', ')}`);
+    const ticket = typeof args.work === 'string' ? readState(resolve(args.work))?.ticket : null;
+    for (const d of deliverablesFor(cfg.project, ticket ?? '{ticket}')) console.log(`deliverable: ${d.path} (${d.who}) — ${d.what}`);
     console.log(`review rules: ${apply.length} to read, ${skipped.length} left out (${changed.length} changed file(s)${planned.length ? `, ${planned.length} planned` : ''})`);
     for (const a of apply) console.log(`read: ${slash(a.file)} — ${a.why}`);
     for (const s of skipped) console.log(`left out: ${slash(s.file)} — applies to ${s.globs.join(', ')}; no changed or planned file matches`);
@@ -797,10 +821,80 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   'paired-files'(args) {
     const root = resolve(args.root ?? process.cwd());
     const base = typeof args.base === 'string' ? args.base : undefined;
-    const { changed, all } = changeOf(root, base);
+    const { changed, all } = changeOf(root, base, typeof args.head === 'string' ? args.head : 'HEAD');
     const found = pairedFiles({ changed, all });
     console.log(found.length ? `paired files: ${found.length} to look at` : 'paired files: none');
     for (const f of found) console.log(`  - ${f}`);
+  },
+  // owner-words <WORK> <file>: developer words (tables, columns, paths, code names) left in the part the owner reads.
+  'owner-words'(args) {
+    const [work, file] = args._;
+    if (!work || !file) throw new Error('usage: owner-words <WORK> <ba.md|proposal.md|final-report.md|…>');
+    const hits = ownerWordProblems(work, String(file));
+    if (!hits.length) return void console.log(`owner-words ${file}: none`);
+    console.log(`owner-words ${file}: ${hits.length} — rewrite each in the owner's words`);
+    for (const h of hits.slice(0, 12)) console.log(`  - ${h}`);
+    return 1;
+  },
+  // pitfalls --project <name> [--work <WORK>]: the project's traps numbered P1…Pn (the ids "Pitfalls checked" and
+  // scenarios use), and with --work which of them the brief or architecture.md says apply.
+  pitfalls(args) {
+    const work = typeof args.work === 'string' ? args.work : null;
+    const project = typeof args.project === 'string' ? args.project : work ? readState(work)?.project : null;
+    if (!project) throw new Error('usage: pitfalls --project <name> [--work <WORK>]');
+    const file = join(getDataDir(), 'projects', project, 'pitfalls.md');
+    const list = existsSync(file) ? parsePitfalls(readFileSync(file, 'utf8')) : [];
+    if (!list.length) return void console.log('pitfalls: none for this project');
+    let applies = null;
+    if (work) {
+      const doc = ['architecture.md', 'ticket-brief.md'].map((f) => join(work, f)).find((f) => existsSync(f));
+      if (doc) applies = new Set(pitfallsChecked(readFileSync(file, 'utf8'), readFileSync(doc, 'utf8')).applies);
+    }
+    list.forEach((e, i) => console.log(`P${i + 1}${applies ? (applies.has(i + 1) ? ' [applies]' : '') : ''} · ${e.text}${e.links.length ? ` (${e.links.map((l) => `${l.path}${l.line ? `:${l.line}` : ''}`).join(', ')})` : ''}`));
+  },
+  // qc-verdict <WORK>: FAIL / READY / NOT ENOUGH CONFIDENCE for this test round, with what lowered it.
+  'qc-verdict'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: qc-verdict <WORK>');
+    const r = (f) => (existsSync(join(work, f)) ? readFileSync(join(work, f), 'utf8') : '');
+    const v = qcVerdict({ scenarios: r('test-scenarios.md'), report: r('qa-report.md'), baText: r('ba.md') });
+    console.log(`verdict: ${v.verdict}`);
+    for (const x of v.reasons) console.log(`  - ${x}`);
+  },
+  // scenario-labels <WORK> --root <PROJECT_ROOT>: labels, routes and messages the scenarios expect that the code does not contain.
+  'scenario-labels'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: scenario-labels <WORK> --root <PROJECT_ROOT>');
+    const root = resolve(args.root ?? process.cwd());
+    const labels = scenarioLabels(readFileSync(join(work, 'test-scenarios.md'), 'utf8'));
+    const missing = missingLabels({ labels, roots: [root] });
+    console.log(`scenario-labels: ${labels.length} checked, ${missing.length} not found in the code or translation files`);
+    for (const m of missing.slice(0, 20)) console.log(`  - ${m.id}: ${m.kind} "${m.label}" not found`);
+    return missing.length ? 1 : 0;
+  },
+  // diff-reach --root <dir> --base <branch> [--out <file.md>]: what the change changes, removes or renames, and its uses outside the changed lines.
+  'diff-reach'(args) {
+    const root = resolve(args.root ?? process.cwd());
+    if (typeof args.base !== 'string') throw new Error('usage: diff-reach --root <dir> --base <branch> [--head <branch>] [--out <file.md>]');
+    const list = diffReach({ root, base: args.base, head: typeof args.head === 'string' ? args.head : 'HEAD' });
+    const rows = list.flatMap((c) => (c.uses.length ? c.uses.map((u) => `| ${c.name} | ${c.kind} | ${c.change} | ${u.file}:${u.line} |`) : [`| ${c.name} | ${c.kind} | ${c.change} | none found |`]));
+    if (typeof args.out === 'string') {
+      mkdirSync(dirname(resolve(args.out)), { recursive: true });
+      writeFileSync(args.out, `| thing | kind | change | used at |\n|---|---|---|---|\n${rows.join('\n')}\n`);
+    }
+    console.log(`diff-reach: ${list.length} changed name(s), ${list.reduce((n, c) => n + c.uses.length, 0)} use(s) outside the change${typeof args.out === 'string' ? ` → ${slash(args.out)}` : ''}`);
+    if (typeof args.out !== 'string') rows.slice(0, 30).forEach((r) => console.log(r));
+  },
+  // extra-sources <WORK>: the project's extra requirement sources (project.md → extraSources) that apply to this ticket.
+  'extra-sources'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: extra-sources <WORK>');
+    const project = readState(work)?.project;
+    const fm = project ? projectConfig(getDataDir(), project).project ?? {} : {};
+    const ticketText = existsSync(join(work, 'ticket.md')) ? readFileSync(join(work, 'ticket.md'), 'utf8') : '';
+    const list = extraSourcesFor(fm, ticketText);
+    if (!list.length) return void console.log('extra sources: none');
+    for (const x of list) console.log(`extra source: ${x.name} — ${x.path ?? x.command}`);
   },
   // pitfalls-audit [--project <name>] [--root <dir>]: the lines of the project's pitfalls.md worth a
   // second look (dead link, no link, old, near-duplicate) and whether the file has grown too big.
@@ -1036,6 +1130,109 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   // proposal <WORK>: its state and what is missing.
   // proposal <WORK> --approve --q <id>: approves it on the owner's answer <id>, given after they saw this version.
   // proposal <WORK> --brief: approves the brief by rule when it does not depart from the approved proposal.
+  // branch-check --root R --ticket T [--base B] [--kind bug|hotfix|feature] [--labels a,b]: before setup makes the branch.
+  'branch-check'(args) {
+    if (!args.root || !args.ticket) throw new Error('usage: branch-check --root <repo> --ticket <n> [--project p] [--base origin/main] [--kind bug|hotfix|feature] [--labels a,b]');
+    const root = resolve(String(args.root));
+    const git = (...a) => { try { return execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return null; } };
+    let fm = {};
+    try { fm = projectContext({ ...args, root }).fm ?? {}; } catch { /* no project yet: defaults */ }
+    git('fetch', '--prune');
+    const names = (git('branch', '-a', '--format=%(refname:short)') ?? '').split(/\r?\n/).filter(Boolean);
+    const base = typeof args.base === 'string' ? args.base : null;
+    const merged = new Set(base ? (git('branch', '-a', '--merged', base, '--format=%(refname:short)') ?? '').split(/\r?\n/).filter(Boolean) : []);
+    const same = sameTicketBranches(names, args.ticket);
+    if (!same.length) console.log('same-ticket branches: none');
+    for (const b of same) console.log(`same-ticket branch: ${b}${base ? ` · merged into ${base}: ${merged.has(b) ? 'yes' : 'no'}` : ''}`);
+    const labels = typeof args.labels === 'string' ? args.labels.split(',').map((x) => x.trim()).filter(Boolean) : [];
+    console.log(`prefix: ${prefixFor(fm, { kind: typeof args.kind === 'string' ? args.kind : undefined, labels })}`);
+    const status = (git('status', '--porcelain') ?? '').split(/\r?\n/).filter(Boolean);
+    const diffs = {};
+    for (const l of status) { const f = l.slice(3).trim().replace(/^.* -> /, ''); if (!l.startsWith('??')) diffs[f] = git('diff', '--unified=0', '--', f) ?? ''; }
+    const ignore = [].concat(fm.ignoreDirty ?? []).map(String);
+    const v = dirtyVerdict(status, diffs, ignore);
+    for (const f of v.restore) { if (git('checkout', '--', f) !== null) console.log(`restored: ${f} (ignoreDirty)`); }
+    for (const a of v.ask) console.log(`dirty: ${a.file}${a.onlyTimestamp ? ' (only a date or time line changed: it may belong in ignoreDirty)' : ''}`);
+    if (!v.ask.length) console.log('working tree: clean');
+    return 0;
+  },
+  // event <WORK> --kind k --found step --started step --could-catch step --why w --text-file f: a mistake found after the step that made it.
+  event(args) {
+    const work = args._[0];
+    if (!work || typeof args['text-file'] !== 'string') throw new Error('usage: event <WORK> --kind <kind> --found <step> --started <step> --could-catch <step> --why <why> --text-file <UTF-8 file>');
+    const text = readFileSync(String(args['text-file']), 'utf8').replace(/^\uFEFF/, '');
+    const id = logEvent(work, { kind: args.kind, found: args.found, started: args.started, couldCatch: args['could-catch'], why: args.why, text });
+    console.log(`event ${id} written to ${slash(join(work, 'events.md'))}`);
+    return 0;
+  },
+  // review-branch-prep --root R --branch X --base Y: the folder of a review without a ticket, DATA/reviews/<project>/<branch>/.
+  'review-branch-prep'(args) {
+    if (!args.root || typeof args.branch !== 'string') throw new Error('usage: review-branch-prep --root <repo> --branch <name> [--base <branch>] [--project p]');
+    const root = resolve(String(args.root));
+    const git = (...a) => spawnSync('git', a, { cwd: root, encoding: 'utf8' });
+    const ref = [args.branch, `origin/${args.branch}`].find((b) => git('rev-parse', '--verify', '--quiet', `${b}^{commit}`).status === 0);
+    if (!ref) { console.log(`refused: no branch ${args.branch} here, locally or as origin/${args.branch} (run git fetch first)`); return 1; }
+    let fm = {};
+    const pa = { ...args, root };
+    try { fm = projectContext(pa).fm ?? {}; } catch { /* no project.md yet */ }
+    const baseName = typeof args.base === 'string' ? args.base : typeof fm.baseBranch === 'string' ? fm.baseBranch : null;
+    const base = baseName && [`origin/${baseName}`, baseName].find((b) => git('rev-parse', '--verify', '--quiet', `${b}^{commit}`).status === 0);
+    if (!base) { console.log(`refused: the base ${baseName ?? '(none given)'} is not here; pass --base <branch>`); return 1; }
+    const project = pa.project ?? 'unknown';
+    const work = join(getDataDir(), 'reviews', String(project), args.branch.replace(/[^A-Za-z0-9._-]+/g, '-'));
+    mkdirSync(work, { recursive: true });
+    const changed = git('diff', '--name-only', `${base}...${ref}`).stdout.split(/\r?\n/).filter(Boolean).length;
+    const current = git('rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
+    console.log(`WORK="${slash(work)}"\nBRANCH=${ref}\nBASE=${base}\nchanged files: ${changed}\nchecked out: ${current === args.branch ? 'yes' : 'no'}`);
+    return 0;
+  },
+  // feedback-fetch <WORK> --source mr|ticket|both [--branch b] [--root R]: what reviewers, the pipeline and the ticket's
+  // comments say, read-only, into WORK/feedback-src/<n>/source.md.
+  'feedback-fetch'(args) {
+    const work = args._[0];
+    const source = String(args.source ?? 'both');
+    if (!work || !['mr', 'ticket', 'both'].includes(source)) throw new Error('usage: feedback-fetch <WORK> --source mr|ticket|both [--branch <b>] [--root <PROJECT_ROOT>] [--project p]');
+    const state = readState(work);
+    if (!state) throw new Error(`no ticket state in ${work}`);
+    const ctx = projectContext({ ...args, project: args.project ?? state.project });
+    const h = hostInfoOf(ctx);
+    if (h.error) { console.log(h.error); return 3; }
+    const data = { mr: null, jobs: [], threads: [], comments: [] };
+    const problems = [];
+    if (source !== 'ticket') {
+      const branch = typeof args.branch === 'string' ? args.branch : spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ctx.root, encoding: 'utf8' }).stdout.trim();
+      const r = fetchMrSource(h.info, branch, {});
+      if (!r.ok) problems.push(r.reason); else Object.assign(data, { mr: r.mr, jobs: r.jobs, threads: r.threads });
+      if (r.ok && !r.mr) problems.push(`no merge request for the branch ${branch}`);
+    }
+    if (source !== 'mr') {
+      const r = fetchTicketComments(h.info, String(state.ticket), {});
+      if (!r.ok) problems.push(r.reason); else data.comments = r.comments;
+    }
+    const dir = join(work, 'feedback-src');
+    const n = (existsSync(dir) ? readdirSync(dir).filter((d) => /^\d+$/.test(d)).map(Number) : []).reduce((a, b) => Math.max(a, b), 0) + 1;
+    const f = writeFeedbackSource(work, n, data);
+    console.log(`feedback source: ${slash(f)}\nmerge request: ${data.mr ? data.mr.url ?? data.mr.id : 'none'} · failed jobs: ${data.jobs.length} · open threads: ${data.threads.length} · ticket comments: ${data.comments.filter((c) => !c.system).length} (+${data.comments.filter((c) => c.system).length} system notes)`);
+    for (const p of problems) console.log(`  - ${p}`);
+    return 0;
+  },
+  // open-file <path>: shows a mockup or report to the owner with their default app; only files in the data folder.
+  'open-file'(args) {
+    if (!args._[0]) throw new Error('usage: open-file <path inside the data folder>');
+    const r = openFile(args._[0], { dataDir: getDataDir() });
+    console.log(r.ok ? `opened: ${r.path.replace(/\\/g, '/')}` : r.reason);
+    return r.ok ? 0 : 1;
+  },
+  // The proposal as a plain comment for the team; the owner pastes it into the ticket themselves.
+  'proposal-comment'(args) {
+    const work = args._[0];
+    if (!work || !existsSync(join(work, 'proposal.md'))) throw new Error('usage: proposal-comment <WORK> [--language <LANGUAGE>] (WORK/proposal.md must exist)');
+    const out = join(work, 'proposal', 'comment.md');
+    mkdirSync(join(work, 'proposal'), { recursive: true });
+    writeFileSync(out, proposalComment(readFileSync(join(work, 'proposal.md'), 'utf8').replace(/^\uFEFF/, ''), { language: args.language }));
+    console.log(`comment: ${out.replace(/\\/g, '/')} (paste it into the ticket yourself; nqt never writes to the tracker)\nbefore pasting: the examples come from real data — remove names or other personal details the team should not see`);
+    return 0;
+  },
   proposal(args) {
     const work = args._[0];
     const state = work && readState(work);
@@ -1084,7 +1281,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (!work || !step) throw new Error(`usage: check-work <WORK> --step <${CHECKED_STEPS.join('|')}> [--root <PROJECT_ROOT> [--base <branch>]]`);
     const root = args.root ? resolve(String(args.root)) : undefined;
     const base = typeof args.base === 'string' ? args.base : projectConfig(getDataDir(), readState(work)?.project ?? '').project?.baseBranch;
-    const r = checkWork(work, String(step), { root, base });
+    const r = checkWork(work, String(step), { root, base, dataDir: getDataDir() });
     // The analysis is checked against the code as it is now: remember which code that was.
     if (String(step) === 'analysis' && root) stampCode(work, root);
     const warn = () => r.warnings.forEach((w) => console.log(`warning: ${w}`));
@@ -1100,11 +1297,12 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
   silenced(args) {
     const root = resolve(args.root ?? process.cwd());
     const base = args.base;
-    if (!base || base === true) throw new Error('usage: silenced --root <PROJECT_ROOT> --base <base branch or commit>');
+    if (!base || base === true) throw new Error('usage: silenced --root <PROJECT_ROOT> --base <base branch or commit> [--head <branch>]');
+    const head = typeof args.head === 'string' ? args.head : 'HEAD';
     const repos = listRepos(root);
     const hits = [];
     for (const r of repos.length ? repos : [{ dir: '.' }]) {
-      const g = spawnSync('git', ['diff', '-U0', `${base}...HEAD`], { cwd: join(root, r.dir), encoding: 'utf8', maxBuffer: 1 << 26 });
+      const g = spawnSync('git', ['diff', '-U0', `${base}...${head}`], { cwd: join(root, r.dir), encoding: 'utf8', maxBuffer: 1 << 26 });
       if (g.status !== 0) throw new Error(`git diff failed in ${r.dir}: ${(g.stderr || '').trim().slice(0, 200)}`);
       for (const h of findSilenced(g.stdout)) hits.push({ repo: r.dir, ...h });
     }
@@ -1122,7 +1320,8 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     ensureDataDir(dataDir, pluginRoot);
     const root = resolve(args.root ?? process.cwd());
     const ticketRef = String(args.ticket ?? args._[0] ?? '');
-    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--max-wait hours] [--model m] [--feedback file] [--skip-proposal] [--stop]');
+    if (!ticketRef) throw new Error('usage: autopilot --ticket <id> [--ticket-file f] [--root dir] [--project p] [--max-cost usd] [--max-sessions n] [--max-wait hours] [--model m] [--feedback file] [--until step] [--skip-proposal] [--stop]');
+    if (args.until !== undefined && (typeof args.until !== 'string' || !STEPS.includes(args.until) || args.until === 'done')) throw new Error(`--until needs one of the steps: ${STEPS.filter((x) => x !== 'done').join(', ')}`);
     if (args.feedback !== undefined && (args.feedback === true || !existsSync(resolve(String(args.feedback))))) throw new Error(`--feedback needs a file that exists${args.feedback === true ? '' : ` (no ${args.feedback})`}`);
     if (typeof args.project === 'string') rememberProject({ root, dataDir, project: args.project });
     const found = resolveProject({ root, dataDir, explicit: typeof args.project === 'string' ? args.project : undefined });
@@ -1178,6 +1377,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       maxWaitHours: args['max-wait'] !== undefined && Number(args['max-wait']) >= 0 ? Number(args['max-wait']) : 6,
       model: typeof args.model === 'string' ? args.model : cfg.autopilot.model === 'inherit' ? undefined : cfg.autopilot.model,
       feedback: typeof args.feedback === 'string' ? slash(resolve(args.feedback)) : undefined,
+      until: typeof args.until === 'string' ? args.until : undefined,
       onSession: (line) => console.log(`  ${line}`),
     });
     if (r.reason === 'already-running') {

@@ -51,9 +51,10 @@ const SETTINGS = {
 
 const doneCount = (s) => progress(s).done;
 
-export function sessionPrompt({ ticket, project, feedback }) {
+export function sessionPrompt({ ticket, project, feedback, until }) {
   return [
     `Invoke the Skill tool with skill "nqt:task-assistant" and args "${project ? `${project} ` : ''}${ticket} --auto", then follow it.`,
+    ...(until ? [`The owner asked the run to stop after the step ${until}: when it is done or skipped, end the session; do not start the next step.`] : []),
     ...(feedback ? [`Feedback round: read "${feedback}" first and fix only what it asks (the lead's sorting is in it); items ticked [x] are already done: skip them.`] : []),
     'This is an unattended autopilot session: nobody will answer here. The product-owner agent answers for the owner.',
     'Red lines are decided by the product-owner agent and marked [RED LINE]; do not stop for them.',
@@ -124,11 +125,15 @@ function runSession({ command, cwd, input, env, timeoutMs, onPid, onData }) {
   });
 }
 
-async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, maxWaitHours = 6, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => new Date(), model, feedback, denied, closeApps = () => [], claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
+async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 10, maxSessions = 12, maxWaitHours = 6, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), now = () => new Date(), model, feedback, until, denied, closeApps = () => [], claude = process.env.NQT_CLAUDE_CMD || 'claude', sessionTimeoutMs = 2 * 60 * 60 * 1000, onSession = () => {}, onPid, onSessionId }) {
   const logFile = join(work, 'autopilot.log');
   // a byte-order mark on a new log, so Windows PowerShell 5.1 shows accented text right; readers strip it
   const log = (line) => { if (!existsSync(logFile)) writeFileSync(logFile, '\uFEFF', 'utf8'); appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`, 'utf8'); };
-  log(`start: ticket ${ticket}, cost cap $${maxCostUsd}, at most ${maxSessions} sessions`);
+  log(`start: ticket ${ticket}, cost cap $${maxCostUsd}, at most ${maxSessions} sessions${until ? `, until ${until}` : ''}`);
+  if (until && ['done', 'skipped'].includes(readState(work)?.steps?.[until])) {
+    log(`stop: until ${until} — that step was already finished`);
+    return { reason: 'until', detail: 'already finished', sessions: 0, cost: Number(readState(work)?.costUsd) || 0, step: readState(work)?.current ?? null };
+  }
   // What the ticket has cost in all earlier runs counts too: the cap holds across restarts of the runner.
   const earlier = Number(readState(work)?.costUsd) || 0;
   let cost = earlier;
@@ -148,7 +153,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     const progress = sessionProgress(log);
     const r = await runSession({
       command: claudeCommand({ claude, model, id, denied, addDirs: [dataDir ?? join(work, '..', '..', '..')] }),
-      cwd: root, input: sessionPrompt({ ticket, project, feedback }), env: { ...process.env, NQT_AUTOPILOT: '1', NQT_MAX_COST_USD: String(maxCostUsd) }, timeoutMs: sessionTimeoutMs, onPid, onData: progress.push,
+      cwd: root, input: sessionPrompt({ ticket, project, feedback, until }), env: { ...process.env, NQT_AUTOPILOT: '1', NQT_MAX_COST_USD: String(maxCostUsd) }, timeoutMs: sessionTimeoutMs, onPid, onData: progress.push,
     });
     onSessionId(null);
     const meta = progress.end()
@@ -163,10 +168,10 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     onSession(line);
     const spent = progress.tokens();
     if (spent) log(`  tokens by agent: ${spent}`);
-    const stop = (reason, detail) => {
+    const stop = (reason, detail, what) => {
       // Before the stop line, which stays the log's last one.
       for (const l of closeApps()) log(l);
-      log(`stop: ${reason}${detail ? ` — ${detail}` : ''}`);
+      log(`stop: ${reason}${what ? ` ${what}` : ''}${detail ? ` — ${detail}` : ''}`);
       return { reason, detail, sessions: i, cost, step: s?.current ?? null };
     };
     // The account's usage limit: wait for the reset and run this session again (it does not count), up to maxWaitHours in all.
@@ -196,6 +201,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     if (meta.is_error) return stop('error', String(meta.result ?? '').slice(0, 300));
     if (!s) return stop('error', 'the session did not create the ticket state');
     if (s.current === 'done' || s.steps?.report === 'done') return stop('finished');
+    if (until && ['done', 'skipped'].includes(s.steps?.[until])) return stop('until', undefined, until);
     if (s.waitingFor?.kind === 'environment') return stop('needs-environment', s.waitingFor.text);
     if (s.waitingFor && ['question', 'approval'].includes(s.waitingFor.kind)) return stop('needs-owner', s.waitingFor.text);
     if (cost >= maxCostUsd) return stop('cost-cap', `$${cost.toFixed(2)} of $${maxCostUsd}`);

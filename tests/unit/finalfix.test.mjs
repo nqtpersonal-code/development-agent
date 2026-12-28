@@ -127,7 +127,7 @@ test('finding 4: an unreadable or unknown UI report says so, never "0 issue(s)"'
 
 const BRIEF = '# B\n## Acceptance criteria\n- TC1: a\n- TC2: b\n';
 const SCEN = '### P1 — lỗi ở phòng P205\n### TC1\n- **TC2** rồi X7\n| X1 | màn hình khác |\n| 1 | R1 | giữ |\n';
-const REPORT = (rows, code = '| TC1 | a.js:1 |\n| TC2 | a.js:2 |') => `## Results\n${rows}\n## Spec to code\n${code}\n## Test data\nnone\n`;
+const REPORT = (rows, code = '| TC1 | a.js:1 |\n| TC2 | a.js:2 |', verdict = 'READY') => `Verdict: ${verdict}\n## Results\n${rows}\n## Spec to code\n${code}\n## Test data\nnone\n`;
 function converge(report) {
   const w = tmp();
   writeState(w, newState('p', '1'));
@@ -146,7 +146,7 @@ test('finding 5: converge: every locked scenario needs a result', () => {
 });
 
 test('finding 9: converge prints failing and not-found TCs as a warning and still passes', () => {
-  const w = converge(REPORT('| P1 | pass |\n| TC1 | shows "failed" to the user | pass |\n| TC2 | không đạt |\n| X1 | fail |\n| R1 | pass |', '| TC1 | not found |\n| TC2 | a.js:2 |'));
+  const w = converge(REPORT('| P1 | pass |\n| TC1 | shows "failed" to the user | pass |\n| TC2 | không đạt |\n| X1 | fail |\n| R1 | pass |\n- B1 · TC2 · step 1 · Medium · Suspected: system · a\n- B2 · X1 · step 1 · Low · Suspected: test · b', '| TC1 | not found |\n| TC2 | a.js:2 |', 'NOT ENOUGH CONFIDENCE'));
   const r = nqt('check-work', w, '--step', 'converge');
   assert.equal(r.status, 0, r.stdout);
   assert.match(r.stdout, /check-work converge: complete/);

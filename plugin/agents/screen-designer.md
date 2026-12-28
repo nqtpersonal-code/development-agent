@@ -37,6 +37,13 @@ the `screens.md` format in your brief, then `WORK/ba.md`,
    - when the project has several variants of a component (copied tables, forms, modals), the one used by the model screens — never the odd one out; name the variants you saw.
 4. **Mockup** (only if `MOCKUP=yes`): one static `WORK/mockup/index.html` (inline CSS/JS, no external requests), clickable between screens, styled close to the project, filled with real example data. It is a picture to react to, not code to reuse.
 
+## Every mockup (`MOCKUP=yes` and `MODE=proposal`)
+
+- **An existing screen that only gets a new part** → read its page, its child components, its language file and the menu file, and draw the **whole current screen**: title, filters, the table or form with every column and field, buttons and tabs, with the real labels in their real order and the app's real classes and values. The new part is boxed and labelled ("new"). A drawing of the new part alone is not enough: the owner judges it in its place.
+- **Check it before returning**: compare everything that is not new with the code, label by label and in order. Where the code could not be read well enough (a label built at run time, a component you could not find), say so on the page, next to that part, and in your return; never fill it with a guess.
+- **A remark from the owner** → change only the part it is about, in the same file; never rewrite the whole file, so what the owner already approved stays as it was.
+- **Precedence**: the mockup decides layout and content; the app's own components decide the look. Where they differ, the app's look wins; a layout that must differ from the mockup is written down in `screens.md` with why.
+
 ## MODE=proposal — the mockups the owner approves
 
 Read `WORK/proposal.md`, `WORK/proposal/notes.md`, `WORK/trace/impact.md`, the pictures in `WORK/proposal/mockups/` and `ui.md`; without `ui.md`, study the existing screens closest to each mockup. Write no `screens.md` in this mode.

@@ -26,5 +26,6 @@ screenshots against `projects/<project>/ui.md` and the sibling screen. A defect 
 
 12. **Small text** *(measured, phones)* — reading text under 16px; a field under 16px (iPhones zoom in on focus).
 13. **Errors unclear or far from the field** — the user cannot tell which input is wrong; after a failed submit the focus does not go to the first wrong field.
+13b. **Error message the user cannot act on** — an error or warning that is vague ("an error occurred"), blames the user without saying what to do next, or shows an internal id, code or record number. A failure ("error message UX") even when the behaviour behind it is right.
 14. **Empty and loading states missing** — blank areas with no explanation.
 15. **Motion ignores "reduce motion"** — animations or auto-moving content that do not stop for people who asked for less.

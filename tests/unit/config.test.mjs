@@ -102,3 +102,12 @@ test('structure-choice records one dated line per decision and creates the file 
   assert.match(text, /- 2026-11-21 · ticket 9 · reminders → direct\n/);
   assert.throws(() => addChoice({ dataDir: d, project: 'p', ticket: 1, area: '', choice: 'x' }), /needs --area and --choice/);
 });
+
+test('frontmatter: inline maps, alone or as list items, keep a colon inside a value', async () => {
+  const { parseFrontmatter } = await import('../../plugin/scripts/lib/frontmatter.mjs');
+  const fm = parseFrontmatter('---\nname: p\nextraSources:\n  - { name: fb sheet, path: docs/a.md, when: feedback round }\n  - { name: cmd, command: "node x.js --a b:c" }\nseverityMap: { blocking: important, security: critical }\nbranchPrefixes: {}\nlist: [a, b]\n---\n');
+  assert.deepEqual(fm.extraSources, [{ name: 'fb sheet', path: 'docs/a.md', when: 'feedback round' }, { name: 'cmd', command: 'node x.js --a b:c' }]);
+  assert.deepEqual(fm.severityMap, { blocking: 'important', security: 'critical' });
+  assert.deepEqual(fm.branchPrefixes, {});
+  assert.deepEqual(fm.list, ['a', 'b']);
+});

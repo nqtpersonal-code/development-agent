@@ -55,6 +55,12 @@ Open Claude Code **in the ticket's project folder**, then:
 | `/nqt:ask-system` | answers questions about the current system |
 | `/nqt:retro <ticket>` | lessons learned after a ticket (best in a fresh session) |
 | `/nqt:add-pattern <folder>` | adds a best-practice pattern pack to the library |
+| `/nqt:review-branch <branch> [--base <b>]` | reviews one or more branches without a ticket: your and the team's review rules, project pitfalls, checks switched off, where changed names are still used, schema, access and data scope. Results in the data folder under `reviews/`; never checks out or pushes |
+| `/nqt:gather-feedback <ticket> [--mr \| --ticket-comments]` | collects open review threads, failed pipeline jobs (end of their logs) and the ticket's comments, read-only; checks each point against the code, sorts it (code wrong, real bug, opinion, not a bug, there before, not related, not enough information) and turns what you pick into a feedback round. Never writes to the tracker |
+
+**Stopping early in automatic mode.** `autopilot --until <step>` (ask for it when starting an automatic run) stops after that step, for example to read the brief or the test scenarios before any code is written.
+
+**Mistakes found late are counted.** When a later step finds a mistake of an earlier one, the lead writes it to the ticket's `events.md` (which step made it, which could have caught it, why). `/nqt:retro` reads these across tickets and proposes a workflow change only when the same problem shows in two tickets (one when it was serious), and every change it applies is logged with a measure, so a change that makes things worse can be undone.
 
 **Proposal first.** When you say yes, the team reads the code, then shows you what it intends to do before anyone starts: each thing to add or change (today → afterwards, with a real before/after example when a rule or formula changes), mockups as HTML pages for new or rearranged screens, what it will not do, what it assumes, and its questions. You correct it as often as you like; nothing goes on until you approve, and an automatic run refuses to start before that. After the approval the team does not ask about it again. If something has to differ later, you are asked; in an automatic run the product-owner agent decides, and the report lists it right after the red lines as different from what you approved. Say no for a ticket that is small and clear. This replaces the separate clarify command.
 

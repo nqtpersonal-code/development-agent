@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { tmp } from '../helpers/tmp.mjs';
 import { appPolicyOf, judgeForPolicy } from '../../plugin/scripts/lib/appcheck.mjs';
 import { newState, readState, setWaiting, writeState, STEPS } from '../../plugin/scripts/lib/state.mjs';
-import { runAutopilot, lastLog } from '../../plugin/scripts/lib/autopilot.mjs';
+import { runAutopilot, lastLog, sessionPrompt } from '../../plugin/scripts/lib/autopilot.mjs';
 import { runStatus, renderStatus } from '../../plugin/scripts/lib/runstatus.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
 
@@ -29,7 +29,8 @@ const fs = require('node:fs');
 const { join } = require('node:path');
 const file = join(process.env.FAKE_WORK, 'state.json');
 const s = JSON.parse(fs.readFileSync(file, 'utf8'));
-if (process.env.FAKE_MODE === 'env') s.waitingFor = { kind: 'environment', text: 'start the web app on port 5173', since: new Date().toISOString() };
+if (process.env.FAKE_MODE === 'one') { const x = JSON.parse(process.env.FAKE_ORDER).find((k) => s.steps[k] === 'pending'); s.steps[x] = 'done'; s.current = x; }
+else if (process.env.FAKE_MODE === 'env') s.waitingFor = { kind: 'environment', text: 'start the web app on port 5173', since: new Date().toISOString() };
 else { for (const x of JSON.parse(process.env.FAKE_ORDER)) if (s.steps[x] === 'pending' && x !== 'final-checks' && x !== 'done') s.steps[x] = 'done'; s.current = 'final-checks'; }
 fs.writeFileSync(file, JSON.stringify(s));
 console.log(JSON.stringify({ is_error: false, result: 'ok', total_cost_usd: 1.5 }));
@@ -86,4 +87,24 @@ test('check-work converge refuses a ledger line that was not marked restored', (
   const problems = checkWork(w, 'converge').problems.join('\n');
   assert.match(problems, /fees 13 was 20\.00 now 25\.00/);
   assert.doesNotMatch(problems, /fees 12/);
+});
+
+test('--until: the runner stops after that step, and the session is told so', async () => {
+  const t = setup('one');
+  const r = await runAutopilot({ ...t, ticket: '7', maxCostUsd: 10, until: 'setup' });
+  assert.equal(r.reason, 'until');
+  assert.equal(r.sessions, 1);
+  assert.match(readFileSync(join(t.work, 'autopilot.log'), 'utf8'), /stop: until setup\n$/);
+  assert.match(sessionPrompt({ ticket: '7', until: 'brief' }), /stop after the step brief/);
+  assert.match(renderStatus({ ...runStatus(t.work), stop: 'until setup' }, 'en'), /stopped where you asked/);
+  assert.doesNotMatch(sessionPrompt({ ticket: '7' }), /stop after/);
+});
+
+test('autopilot --until with an unknown step exits 1 naming the steps', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('../../plugin/scripts/nqt.mjs', import.meta.url));
+  const r = spawnSync(process.execPath, [script, 'autopilot', '--ticket', '7', '--root', tmp(), '--until', 'nope'], { encoding: 'utf8', env: { ...process.env, NQT_DATA_DIR: tmp() } });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout + r.stderr, /--until.*analysis/s);
 });

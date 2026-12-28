@@ -42,5 +42,27 @@ function scalar(v) {
   if (s === 'true') return true;
   if (s === 'false') return false;
   if (/^\[.*\]$/.test(s)) return s.slice(1, -1).split(',').map((x) => scalar(x)).filter((x) => x !== '');
+  if (/^\{.*\}$/.test(s)) return inlineMap(s.slice(1, -1));
   return s;
+}
+
+// `{ a: b, c: "d, e" }`: pairs split on commas outside quotes, each on its first ": ".
+function inlineMap(body) {
+  const parts = [];
+  let cur = '';
+  let quote = null;
+  for (const ch of body) {
+    if (quote) { if (ch === quote) quote = null; cur += ch; continue; }
+    if (ch === '"' || ch === "'") { quote = ch; cur += ch; continue; }
+    if (ch === ',') { parts.push(cur); cur = ''; continue; }
+    cur += ch;
+  }
+  parts.push(cur);
+  const out = {};
+  for (const p of parts.map((x) => x.trim()).filter(Boolean)) {
+    const i = p.search(/:(\s|$)/);
+    if (i < 0) continue;
+    out[p.slice(0, i).trim()] = scalar(p.slice(i + 1));
+  }
+  return out;
 }

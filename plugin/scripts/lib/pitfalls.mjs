@@ -62,3 +62,21 @@ export function auditPitfalls({ dataDir, project, root, now = new Date() }) {
   if (text.length > LIMITS.chars) tooBig.push(`${text.length} characters (more than ${LIMITS.chars})`);
   return { file, exists: true, entries: entries.length, chars: text.length, findings, tooBig };
 }
+
+// "## Pitfalls checked" of architecture.md or the brief: one line per pitfalls.md entry,
+// `- P<n> · applies — handled by … | does not apply — <why>` (P<n> = the n-th entry).
+export function pitfallsChecked(pitfallsText, docText) {
+  const n = parsePitfalls(pitfallsText ?? '').length;
+  const m = /^#{1,6}[^\n]*pitfalls checked[^\n]*\n([\s\S]*?)(?=^#{1,6}\s|$(?![\s\S]))/im.exec(docText ?? '');
+  const lines = m ? m[1].split(/\r?\n/) : [];
+  const missing = [];
+  const applies = [];
+  for (let i = 1; i <= n; i += 1) {
+    const line = lines.find((l) => new RegExp(`^\\s*[-*+]\\s*[*\`]*P${i}\\b`).test(l));
+    const verdict = line && /\b(does not apply|not apply|không áp dụng)\b\s*[—–:-]\s*\S/i.test(line) ? 'no'
+      : line && /\b(applies|áp dụng)\b/i.test(line) && !/\b(does not apply|not apply|không áp dụng)\b/i.test(line) ? 'yes' : null;
+    if (!verdict) missing.push(i);
+    else if (verdict === 'yes') applies.push(i);
+  }
+  return { missing, applies };
+}

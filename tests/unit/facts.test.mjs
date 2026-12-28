@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BA_SECTIONS } from '../helpers/ba.mjs';
 import { tmp } from '../helpers/tmp.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
 import { factStatus } from '../../plugin/scripts/lib/facts.mjs';
@@ -14,7 +15,7 @@ const work = (need, facts) => {
   const w = tmp();
   mkdirSync(join(w, 'trace'));
   writeFileSync(join(w, 'trace/impact.md'), impact);
-  writeFileSync(join(w, 'ba.md'), `Screen design needed: no\nTicket kind: change\n\n## 5. Questions\nnone\n\n${need}\n\n## 10. Fast path\n\neligible\n`);
+  writeFileSync(join(w, 'ba.md'), `Screen design needed: no\nTicket kind: change\n\n## 5. Questions\nnone\n\n${need}\n\n## 10. Fast path\n\neligible\n${BA_SECTIONS}`);
   if (facts) writeFileSync(join(w, 'trace/facts.md'), facts);
   return w;
 };

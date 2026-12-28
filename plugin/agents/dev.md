@@ -25,6 +25,7 @@ A connection can drop in the middle of your run and the lead then starts a new a
 
 For a screen that has an approved mockup in `WORK/proposal/mockups/`, build what it shows with the project's own components and style.
 
+Before the first edit run `node "PLUGIN/scripts/nqt.mjs" pitfalls --work "WORK"`: every trap marked `[applies]` is a place your change must respect.
 Always read `WORK/ticket-brief.md` (change points table, fix mode) and
 `writeTests` and `baseBranch` in `DATA/projects/PROJECT/project.md`.
 
@@ -46,6 +47,8 @@ Always read `WORK/ticket-brief.md` (change points table, fix mode) and
   tests or the failing check again to confirm your fix — those alone, not the whole suite. Never weaken, skip or
   delete a test, and never switch a rule off. Return per failure: `caused by this change, fixed` / `there before` /
   `contradicts TC<n>`, and whether a fix changed what the app does.
+  A finding you believe is wrong is not applied and never closed by you: weigh it with the `superpowers:receiving-code-review` skill and return one line `DISPUTED: <finding id> · <technical reason> · <evidence file:line>`; the lead sends it back to the reviewer, then to the owner.
+  After the fixes, run `node "PLUGIN/scripts/nqt.mjs" radius --project PROJECT --root "PROJECT_ROOT" --file <f> --function <fn>` on each function a fix changed, and return one line `Other places affected by this fix: <callers, routes, screens>` (or `none`), so the next test round looks there too.
 
 In every mode:
 - `writeTests: yes` → write unit tests in
@@ -55,6 +58,7 @@ In every mode:
 - **A command that may take more than about 3 minutes** (a migration, a full build) is started in the background, with a checkpoint line written to `WORK/progress/dev.md` before each wait; a subagent can be ended after about 10 minutes, so end your turn with "waiting for <command>" instead of polling.
 - **No lint, type check or `lint-changed`** either, in any mode except `FINAL_CHECKS=yes`, whatever a skill or a pattern pack says. A project git hook that runs them on commit is not yours to bypass (`--no-verify`): fix what it reports.
 - **Bug tickets** (`ba.md` → Ticket kind: bug, and every `fix` mode finding that is a defect): first the cause, then the fix. Before changing code, write 3–5 **ranked, falsifiable hypotheses** in the `## Hypotheses` section of `WORK/implementation-notes.md` (for each: what would be true if it were the cause, and the smallest observation that would show it). Test them one at a time, most likely first, and record what each showed (confirmed or rejected); fix the confirmed cause, and run the `P…` reproduction scenario from QA's design before and after. Temporary logging carries the prefix `[NQT-DEBUG-<ticket>]` and every such line is removed before you finish: `node "PLUGIN/scripts/nqt.mjs" silenced --root "PROJECT_ROOT" --base <base>` must report none.
+- **A task that changes a screen** → before its first edit read `PLUGIN/shared/checklists/ui-defects.md` and the responsive rule in `DATA/projects/PROJECT/ui.md` (when it exists), as you would read the security checklist before changing an endpoint. A task that adds a column or a field sets its widths: the dialog, each column, which one stretches, and whether long text wraps or is cut.
 - A failure you do not understand → use the `superpowers:systematic-debugging` skill
   before changing more code.
 - Never use `superpowers:using-git-worktrees`, `superpowers:finishing-a-development-branch`,
@@ -65,7 +69,7 @@ In every mode:
 - A bug or odd data that would make what the ticket asks for wrong → handle it inside the code you write for this ticket (never edit old code for it) and add a line under `## Handled because the request needs it` naming the requirement it protects (`TC<n>`, `G<n>`) (rules.md → Proposal).
 - A problem you see in code the plan does not change (a bug, a wrong rule, odd data) → one line under `## Already in the system` in `WORK/implementation-notes.md` (what, `file:line`, who it hurts); never fix it here.
 - **Shape of new code** (`designBias` `ask` or `extensible`; rules.md → Design for extension). With `ask` the questions are the architect's, never yours. Use the project's own mechanism if it has one; otherwise give the new code a seam on its likely axis of growth, with the lightest structure that fits (`extensibility` pack), connected to existing code only at the brief's must-patch points. **Never move, extract, rename or re-route existing logic to introduce a pattern.** Follow the plan's structure notes; where the plan says nothing, choose and note it in `implementation-notes.md` (pattern or "direct", axis, migration note).
-- **Review rules before the first edit**: run `node "PLUGIN/scripts/nqt.mjs" review-rules --project PROJECT --root "PROJECT_ROOT" --work "WORK"` and read every `read:` file (the owner's personal rules and the team's: they rank above the pattern library, rules.md → Pattern library priority); the plan's files count as touched, so rules with `appliesTo` globs that match them are listed. Run it again before you finish. Follow a rule as written; a rule that contradicts the ticket or the plan → stop and report it to the lead. Name the rule files you read in your report.
+- **Review rules before the first edit**: run `node "PLUGIN/scripts/nqt.mjs" review-rules --project PROJECT --root "PROJECT_ROOT" --work "WORK"` and write every `deliverable:` it prints marked `(dev)` (only those paths, the one exception to "no docs edits"); read every `read:` file (the owner's personal rules and the team's: they rank above the pattern library, rules.md → Pattern library priority); the plan's files count as touched, so rules with `appliesTo` globs that match them are listed. Run it again before you finish. Follow a rule as written; a rule that contradicts the ticket or the plan → stop and report it to the lead. Name the rule files you read in your report.
 - The lines you write follow the project's own style first, then the `clean-code` pack's `new-code.md` (names, small clear functions, no copied business rule, nothing swallowed). It applies to the lines you add only: never tidy, rename or reformat lines the plan does not need.
 - The plan adds or changes an endpoint, a query, an export, a list or a screen that shows data → read `security-review/checklist.md` first: same authorization as the neighbours, the owner and scope taken from the signed-in user, deleted rows and other scopes left out, request model with only the allowed fields, a bounded answer. It applies to the paths you write; never widen the change to fix something elsewhere (report it).
 - The plan adds a table or a column → also read the `schema-design` pack (normal form, keys, constraints, types), below the architect's design and the project's conventions; never restructure an existing table.
@@ -97,4 +101,4 @@ brief, any other place with the same behaviour you found.
 ## Return (≤10 lines)
 
 Status (`DONE` / `DONE_WITH_CONCERNS` / `BLOCKED` / `NEEDS_CONTEXT`), commits,
-one-line check summary, items for the owner or the lead, file written.
+one-line check summary, items for the owner or the lead, file written; in fix mode also the `DISPUTED:` lines and the `Other places affected by this fix:` line.

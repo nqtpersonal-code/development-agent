@@ -18,7 +18,8 @@ const slash = (p) => String(p).replaceAll('\\', '/');
 
 // [{ repo, file, path, status }]: per repo the files `base...HEAD` changed (file relative to the repo,
 // path relative to the project folder, status A / M / D / R…), and `all`: every tracked file by path.
-export function changeOf(root, base) {
+// `head`: the branch to read (default HEAD, the checked-out one).
+export function changeOf(root, base, head = 'HEAD') {
   const changed = [];
   const all = new Set();
   const repos = listRepos(root);
@@ -26,9 +27,10 @@ export function changeOf(root, base) {
     const dir = r.dir === '.' ? root : join(root, r.dir);
     const prefix = r.dir === '.' ? '' : `${slash(r.dir)}/`;
     const b = baseOf(dir, base);
-    for (const f of git(dir, 'ls-files').stdout.split(/\r?\n/).filter(Boolean)) all.add(prefix + f);
+    const files = head === 'HEAD' ? git(dir, 'ls-files') : git(dir, 'ls-tree', '-r', '--name-only', head);
+    for (const f of files.stdout.split(/\r?\n/).filter(Boolean)) all.add(prefix + f);
     if (!b) continue;
-    for (const l of git(dir, 'diff', '--name-status', `${b}...HEAD`).stdout.split(/\r?\n/).filter(Boolean)) {
+    for (const l of git(dir, 'diff', '--name-status', `${b}...${head}`).stdout.split(/\r?\n/).filter(Boolean)) {
       const [status, ...names] = l.split('\t');
       const file = slash(names.at(-1));
       changed.push({ repo: r.dir, dir, file, path: prefix + file, status: status[0] });
@@ -86,11 +88,32 @@ export function plannedFiles(work) {
   return [...out];
 }
 
-export function selectRules({ dirs, paths }) {
+// The folders of review rules: personal, the team's copy in the data folder, and the project's own
+// folder in the checkout (project.md → reviewRulesDir), whose files win over a copy of the same name.
+export function ruleDirs({ cfg, root }) {
+  const own = cfg.project?.reviewRulesDir ? join(root, String(cfg.project.reviewRulesDir)) : null;
+  const ownNames = new Set(own && existsSync(own) ? [...mdFiles(own)].map((f) => basename(f)) : []);
+  const team = cfg.teamReviewRules;
+  const shadowed = team && existsSync(team) ? [...mdFiles(team)].filter((f) => ownNames.has(basename(f))) : [];
+  return { dirs: [cfg.reviewRules?.personal, team, own && existsSync(own) ? own : null].filter(Boolean), shadowed, own };
+}
+
+export const DEFAULT_SEVERITY = { blocking: 'important', security: 'critical', suggestion: 'minor', nit: 'minor' };
+export const severityMap = (cfgProject) => ({ ...DEFAULT_SEVERITY, ...(cfgProject?.severityMap && typeof cfgProject.severityMap === 'object' ? cfgProject.severityMap : {}) });
+
+// project.md → deliverables: files every ticket must carry ({ticket} replaced).
+export function deliverablesFor(cfgProject, ticket) {
+  const list = Array.isArray(cfgProject?.deliverables) ? cfgProject.deliverables : [];
+  return list.filter((d) => d && d.path).map((d) => ({ path: String(d.path).replaceAll('{ticket}', String(ticket)), who: d.who === 'lead' ? 'lead' : 'dev', what: d.what ?? '' }));
+}
+export const missingDeliverables = (root, list) => list.filter((d) => !existsSync(join(root, d.path))).map((d) => d.path);
+
+export function selectRules({ dirs, paths, skip = [] }) {
   const apply = [];
   const skipped = [];
+  const drop = new Set(skip);
   for (const dir of dirs) {
-    for (const file of mdFiles(dir)) {
+    for (const file of [...mdFiles(dir)].filter((f) => !drop.has(f))) {
       const fm = parseFrontmatter(readFileSync(file, 'utf8'));
       const globs = globsOf(fm.appliesTo ?? fm['applies-to'] ?? fm.applies_to);
       if (!globs.length) { apply.push({ file, why: 'applies to everything' }); continue; }

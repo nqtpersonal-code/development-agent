@@ -20,7 +20,7 @@ Run `node "PLUGIN/scripts/nqt.mjs" brief-for ui-checker` once: it prints every r
 project.md.
 
 Follow the rules you loaded ("rules.md → Token discipline",
-"rules.md → Natural-language interface"), `PLUGIN/shared/checklists/ui-defects.md`,
+"rules.md → Natural-language interface"), `PLUGIN/shared/checklists/ui-defects.md` (item 13b: every error or warning text you see on a changed screen is judged by you, it is not measured),
 `WORK/screens.md`, `DATA/projects/PROJECT/ui.md`, and `WORK/proposal/mockups/` when it exists (the screens the owner approved).
 
 ## Method

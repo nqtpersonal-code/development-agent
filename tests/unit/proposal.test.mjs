@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, utimesSync, writeFile
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { BA_SECTIONS } from '../helpers/ba.mjs';
 import { tmp } from '../helpers/tmp.mjs';
 import { approveProposal, assumptionIds, factsUnchecked, briefAgainstProposal, currentItems, nextPart, proposalGate, proposalLines, proposalProblems, proposalStatus, readProposal, runnerGate, unreportedSeen, foundBeyondItems } from '../../plugin/scripts/lib/proposal.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
@@ -195,7 +196,7 @@ test('an automatic run refuses to start without the approval; --skip-proposal is
 
 // --- what the next steps owe to it ---
 const IMPACT = ['Change points', 'What else this could break', 'Already in the system', 'Checked and rejected', 'Not scanned'].map((h) => `## ${h}\nnone\n`).join('');
-const BA = 'Screen design needed: no\nTicket kind: change\nFast path: not eligible\n';
+const BA = 'Screen design needed: no\nTicket kind: change\nFast path: not eligible\n' + BA_SECTIONS;
 const analysed = (w, extra = '') => { put(join(w, 'trace', 'impact.md'), IMPACT); put(join(w, 'ba.md'), BA + extra); return checkWork(w, 'analysis').problems.join('\n'); };
 
 test('the analysis answers every approved item; without an approved proposal nothing changes', () => {

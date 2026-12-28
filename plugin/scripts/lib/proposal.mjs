@@ -6,6 +6,7 @@ import { existsSync, readFileSync, renameSync, mkdirSync, statSync, writeFileSyn
 import { join } from 'node:path';
 import { missingAnswers, readLog } from './qalog.mjs';
 import { isNone } from './facts.mjs';
+import { ownerWordProblems } from './ownerwords.mjs';
 import { readState, writeState, reopenFrom } from './state.mjs';
 
 export const PROPOSAL = 'proposal.md';
@@ -79,6 +80,46 @@ function fingerprint(work, p) {
   return h.digest('hex');
 }
 
+const TODAY = /^\s*(?:[-*]\s+)?[*_]*(?:[^:\n]{0,30}\()?Today\)?[*_]*\s*:/i;
+const TODAY_LINK = /(?:→|->)\s*[*`]*(G\d+|unchanged)\b[*`]*\s*[.)]?\s*$/i;
+
+// The file paths of the must-patch rows of an impact map: link targets and `path.ext:line` spans.
+function mustPatchFiles(impactText) {
+  const files = [];
+  for (const l of impactText.split(/\r?\n/)) {
+    if (!/\bmust[ -]patch\b/i.test(l)) continue;
+    for (const m of l.matchAll(/\]\(([^)#\s]+\.\w+)[^)]*\)|`([\w./-]+\.\w+)(?::\d+)?`/g)) files.push((m[1] ?? m[2]).replace(/^\.\//, ''));
+  }
+  return uniq(files);
+}
+
+// The text of each work item, from its id line to the next item or the next section.
+export function itemBlocks(text) {
+  const blocks = {};
+  let cur = null;
+  for (const l of text.split(/\r?\n/)) {
+    const id = idAtStart('G').exec(l)?.[1];
+    if (id) { cur = id; blocks[id] = (blocks[id] ?? '') + l + '\n'; continue; }
+    if (/^#{1,3}\s/.test(l)) cur = null;
+    if (cur) blocks[cur] += l + '\n';
+  }
+  return blocks;
+}
+
+// Each "Today:" line ends in "→ G<n>" (the item that changes it) or "→ unchanged"; every must-patch file of the
+// impact map is named on a linked Today line or in the block of the item it points to.
+export function todayLinks(proposalText, impactText = '') {
+  const lines = proposalText.split(/\r?\n/).filter((l) => TODAY.test(l));
+  const unlinked = lines.filter((l) => !TODAY_LINK.test(l.trim())).map((l) => l.trim());
+  const blocks = itemBlocks(proposalText);
+  const reach = lines.map((l) => {
+    const to = TODAY_LINK.exec(l.trim())?.[1];
+    return to && /^G/i.test(to) ? `${l}\n${blocks[to.toUpperCase()] ?? ''}` : '';
+  }).join('\n');
+  const named = (f) => reach.includes(f) || reach.includes(f.split('/').pop());
+  return { unlinked, uncoveredMust: mustPatchFiles(impactText).filter((f) => !named(f)) };
+}
+
 export function proposalProblems(work) {
   const p = readProposal(work);
   if (!p) return [`${PROPOSAL} does not exist`];
@@ -96,6 +137,11 @@ export function proposalProblems(work) {
   }
   if (/^\s*[-*+#]*\s*[*`]*Q\d+\b/m.test(sectionOf(p.text, 'Questions') ?? '')) out.push(`${PROPOSAL} still has open questions: ask them, then update the proposal with the answers`);
   for (const id of missingAnswers(work).filter((x) => /^proposal-/.test(x))) out.push(`${id} was asked but has no answer`);
+  const impact = join(work, 'trace', 'impact.md');
+  const links = todayLinks(p.text, existsSync(impact) ? readFileSync(impact, 'utf8') : '');
+  for (const l of links.unlinked) out.push(`${PROPOSAL} → "${l}" does not end in "→ G<n>" (the item that changes it) or "→ unchanged"`);
+  for (const f of links.uncoveredMust) out.push(`${f} is a must patch place of trace/impact.md, but no "Today:" line linked to an item reaches it: say what changes there`);
+  out.push(...ownerWordProblems(work, PROPOSAL).slice(0, 6));
   return out;
 }
 

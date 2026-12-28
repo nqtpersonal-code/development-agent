@@ -68,3 +68,14 @@ test('fetchTicket says paste is needed when the CLI is missing or not logged in'
   const missing = fetchTicket({ host: 'gitlab', hostname: 'gitlab.com', repo: 'g/r' }, '7', { run: () => ({ status: null, error: Object.assign(new Error('spawnSync glab ENOENT'), { code: 'ENOENT' }) }) });
   assert.match(missing.reason, /glab is not installed/);
 });
+
+test('fetchTicket returns whether the ticket is open or closed', () => {
+  const run = (cmd) => cmd === 'gh'
+    ? { status: 0, stdout: JSON.stringify({ title: 't', body: 'b', url: 'u', labels: [], comments: [], state: 'CLOSED' }) }
+    : { status: 0, stdout: 'title:\tx\nstate:\tclosed\n--\nbody\n' };
+  assert.equal(fetchTicket({ host: 'github', repo: 'a/b' }, '7', { run }).state, 'closed');
+  assert.equal(fetchTicket({ host: 'gitlab', repo: 'g/r' }, '9', { run }).state, 'closed');
+  const open = (cmd) => cmd === 'gh' ? { status: 0, stdout: JSON.stringify({ title: 't', body: 'b', url: 'u', labels: [], comments: [], state: 'OPEN' }) } : { status: 0, stdout: 'no state here' };
+  assert.equal(fetchTicket({ host: 'github', repo: 'a/b' }, '7', { run: open }).state, 'open');
+  assert.equal(fetchTicket({ host: 'gitlab', repo: 'g/r' }, '9', { run: open }).state, null);
+});

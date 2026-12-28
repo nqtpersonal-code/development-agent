@@ -102,3 +102,49 @@ test('plannedFiles: the brief must-patch places and the plan files count before 
   assert.deepEqual(plannedFiles(w).sort(), ['api/prisma/migrations/1/migration.sql', 'api/src/a.service.ts', 'web/src/p.tsx']);
   void mkdirSync;
 });
+
+test('rule dirs: the checkout folder is read too, and its file wins over a data-folder copy of the same name', async () => {
+  const { ruleDirs, selectRules: pick } = await import('../../plugin/scripts/lib/reviewscope.mjs');
+  const { mkdirSync: mk, writeFileSync: wr } = await import('node:fs');
+  const data = tmp(); const root = tmp();
+  mk(join(data, 'team'), { recursive: true }); mk(join(root, 'docs', 'review-rules'), { recursive: true });
+  wr(join(data, 'team', 'naming.md'), 'old'); wr(join(data, 'team', 'sql.md'), 'x');
+  wr(join(root, 'docs', 'review-rules', 'naming.md'), 'new');
+  const cfg = { reviewRules: { personal: null }, teamReviewRules: join(data, 'team'), project: { reviewRulesDir: 'docs/review-rules' } };
+  const r = ruleDirs({ cfg, root });
+  assert.deepEqual(r.shadowed.map((f) => f.split(/[\\/]/).slice(-2).join('/')), ['team/naming.md']);
+  const files = pick({ dirs: r.dirs, paths: [], skip: r.shadowed }).apply.map((a) => a.file.split(/[\\/]/).slice(-2).join('/')).sort();
+  assert.deepEqual(files, ['review-rules/naming.md', 'team/sql.md']);
+  assert.deepEqual(ruleDirs({ cfg: { ...cfg, project: {} }, root }).dirs, [join(data, 'team')]);
+});
+
+test('severity map and deliverables', async () => {
+  const { severityMap, deliverablesFor, missingDeliverables } = await import('../../plugin/scripts/lib/reviewscope.mjs');
+  const { mkdirSync: mk, writeFileSync: wr } = await import('node:fs');
+  assert.deepEqual(severityMap({ severityMap: { 'must fix': 'important', nit: 'minor' } }), { blocking: 'important', security: 'critical', suggestion: 'minor', nit: 'minor', 'must fix': 'important' });
+  const list = deliverablesFor({ deliverables: [{ path: 'docs/changes/{ticket}.md', who: 'dev', what: 'doc note' }] }, '42');
+  assert.deepEqual(list, [{ path: 'docs/changes/42.md', who: 'dev', what: 'doc note' }]);
+  const root = tmp();
+  assert.deepEqual(missingDeliverables(root, list), ['docs/changes/42.md']);
+  mk(join(root, 'docs', 'changes'), { recursive: true }); wr(join(root, 'docs', 'changes', '42.md'), 'x');
+  assert.deepEqual(missingDeliverables(root, list), []);
+  assert.deepEqual(deliverablesFor({}, '1'), []);
+});
+
+test('check-work review: a deliverable for dev that is missing is sent back', async () => {
+  const { mkdirSync: mk, writeFileSync: wr } = await import('node:fs');
+  const { newState } = await import('../../plugin/scripts/lib/state.mjs');
+  const data = tmp(); const root = tmp(); const w = tmp();
+  mk(join(data, 'projects', 'p'), { recursive: true });
+  wr(join(data, 'projects', 'p', 'project.md'), '---\nname: p\ndeliverables:\n  - { path: "docs/changes/{ticket}.md", who: dev, what: what changed }\n---\n');
+  wr(join(w, 'state.json'), JSON.stringify(newState('p', '42')));
+  wr(join(w, 'review.md'), '## Findings\nno findings\n');
+  assert.match(checkWork(w, 'review', { root, dataDir: data }).problems.join('\n'), /docs\/changes\/42\.md/);
+  // Once the review names it as a finding for dev, it goes to dev: a warning, not a problem the reviewer cannot fix.
+  wr(join(w, 'review.md'), '## Findings\n- F1 · important · docs/changes/42.md is missing · who: dev\n');
+  const named = checkWork(w, 'review', { root, dataDir: data });
+  assert.doesNotMatch(named.problems.join('\n'), /deliverable/);
+  assert.match(named.warnings.join('\n'), /docs\/changes\/42\.md/);
+  mk(join(root, 'docs', 'changes'), { recursive: true }); wr(join(root, 'docs', 'changes', '42.md'), 'x');
+  assert.doesNotMatch(checkWork(w, 'review', { root, dataDir: data }).problems.join('\n'), /deliverable/);
+});

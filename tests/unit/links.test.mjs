@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { BA_SECTIONS } from '../helpers/ba.mjs';
 import { tmp } from '../helpers/tmp.mjs';
 import { extractRefs, checkLinks } from '../../plugin/scripts/lib/links.mjs';
 import { checkWork } from '../../plugin/scripts/lib/workcheck.mjs';
@@ -52,7 +53,7 @@ test('check-work with a project folder also checks the evidence links of that st
   const root = project();
   const impact = ['## Change points', '| a [students.service.ts:30](api/src/students/students.service.ts#L30) | must patch |', '## What else this could break', 'none', '## Already in the system', 'none', '## Checked and rejected', 'none', '## Not scanned', 'none', '[gone.ts:4](api/src/gone.ts#L4)'].join('\n');
   const d = tmp();
-  writeFileSync(join(d, 'ba.md'), 'Screen design needed: no\nTicket kind: bug\nFast path: eligible');
+  writeFileSync(join(d, 'ba.md'), 'Screen design needed: no\nTicket kind: bug\nFast path: eligible' + BA_SECTIONS);
   mkdirSync(join(d, 'trace'), { recursive: true });
   writeFileSync(join(d, 'trace', 'impact.md'), impact);
   assert.deepEqual(checkWork(d, 'analysis').problems, []);

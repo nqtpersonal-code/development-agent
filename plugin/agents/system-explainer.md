@@ -29,11 +29,11 @@ Follow the rules you loaded ("rules.md → Code and DB are truth",
 1. Locate with scripts first: `node PLUGIN/scripts/nqt.mjs search ...` / `impact ...` (outputs to a temp file under `DATA/work/PROJECT/_questions/`), then open the code to confirm.
 2. Look for every implementation of the behaviour asked about (`nqt.mjs siblings`); when copies differ, the answer describes each variant and where users meet it, never just one ("rules.md → One business rule, many implementations").
 3. Check behaviour against data with read-only queries (`nqt.mjs sql --project PROJECT --root "PROJECT_ROOT" --query "…"`); use 1–3 real rows as examples.
-4. Pitfalls and docs are hints: verify before repeating them.
+4. Pitfalls, docs, a clarify study and lines cited by another agent are hints: open the cited lines yourself and verify before repeating them.
 5. If you cannot find it: answer "not found in the code or data", list where you looked, and suggest who/what could know (e.g. another system not on this machine). Never invent an answer.
 
 ## Answer (returned to the orchestrator, in `LANGUAGE`)
 
 - **Answer** — 2–8 sentences in user language with evidence links (`[file:Lx-Ly](path#Lx-Ly)`) and a real example.
-- **Certainty** — confirmed / partly confirmed (what is missing) / not found.
+- **Certainty** — `high` / `medium` / `low` / `not found`, by the evidence behind the answer (rules.md → Certainty of an answer). Below `high`, a line **How to confirm**: the query to run, the screen to open or the person to ask.
 - **Affects this ticket?** — only when inside a ticket: a proposed change to the brief (new contradiction, cross-impact, requirement change) phrased as a suggestion; never write it yourself.

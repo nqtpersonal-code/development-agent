@@ -8,8 +8,16 @@ import { finalCheckProblems } from './finalchecks.mjs';
 import { briefAgainstProposal, foundBeyondItems, foundBeyondMissing, sectionOf, factsUnchecked, unreportedSeen, unweighedItems } from './proposal.mjs';
 import { factStatus } from './facts.mjs';
 import { commitProblems } from './commits.mjs';
-import { outsideTheChange } from './reviewscope.mjs';
+import { outsideTheChange, deliverablesFor, missingDeliverables } from './reviewscope.mjs';
+import { projectConfig } from './config.mjs';
 import { APPENDIX, technicalFacts, unnamedInReport } from './reviewguide.mjs';
+import { impactGroupProblems, separationProblems, questionsWithoutExample } from './bachecks.mjs';
+import { ownerWordProblems } from './ownerwords.mjs';
+import { scenarioProblems } from './scenariocheck.mjs';
+import { pitfallsChecked } from './pitfalls.mjs';
+import { VERDICT_LINE, bugIdProblems, bugLines, qcVerdict, scenarioResults } from './qcverdict.mjs';
+import { readState } from './state.mjs';
+const capped = (list, what) => list.slice(0, 6).concat(list.length > 6 ? [`…and ${list.length - 6} more ${what}`] : []);
 
 // Definition of done for each step's work files, checked by script so an agent
 // that skipped part of its job is sent back before anyone builds on its output.
@@ -87,6 +95,37 @@ function missingRequired(work, impact) {
   return missing.slice(0, 6).concat(missing.length > 6 ? [`…and ${missing.length - 6} more required related tables that impact.md does not mention`] : []);
 }
 
+// Tables the related script did not walk through (hubs) or stopped at (its depth limit): the map says
+// for each that it was opened by hand with a larger depth, or skipped and why.
+const ANSWERED = /opened|skipped|đã mở|bỏ qua/i;
+function unansweredCuts(work, impact) {
+  const dir = join(work, 'trace');
+  if (!existsSync(dir)) return [];
+  const out = [];
+  for (const f of readdirSync(dir).filter((n) => /^related(-.+)?\.json$/.test(n)).sort()) {
+    let r;
+    try { r = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { continue; }
+    for (const [t, e] of Object.entries(r?.related ?? {})) {
+      if (!e?.hub && !e?.more) continue;
+      const names = [t, ...[].concat(e.names ?? [])].map(String).filter(Boolean);
+      const answered = impact.split(/\r?\n/).some((l) => names.some((n) => mentions(l, n)) && ANSWERED.test(l));
+      if (answered) continue;
+      out.push(e.hub
+        ? `${t} is a hub the related script did not walk through (trace/${f}): say in impact.md whether it was opened by hand ("${t} · opened with depth <n> — …") or skipped ("${t} · skipped — <why>")`
+        : `${t} is where the related script stopped at its depth limit (trace/${f}): say in impact.md whether the branch was opened with a larger depth or skipped, and why`);
+    }
+  }
+  return out.slice(0, 6).concat(out.length > 6 ? [`…and ${out.length - 6} more hubs or cut branches impact.md does not answer`] : []);
+}
+
+// Each place of the technical place list says how it uses the changed data.
+function untaggedPlaces(impact) {
+  const sec = section(impact, /places/);
+  if (sec === null) return [];
+  return sec.split(/\r?\n/).filter((l) => /^\s*(?:[-*+]|\||\d+[.)])/.test(l) && FILE_REF.test(l) && !/\b(read|reads|write|writes|derive|derives)\b|đọc|ghi|suy ra/i.test(l))
+    .slice(0, 6).map((l) => `impact.md → "Places": say read, write or derive for ${l.replace(/\s+/g, ' ').trim().slice(0, 100)}`);
+}
+
 function lockProblems(work, p) {
   const { locked, intact } = lockStatus(work);
   if (!locked) p.push('test-scenarios.md is not locked yet (run lock-tests after the owner approves it)');
@@ -96,6 +135,9 @@ function lockProblems(work, p) {
 // The scenarios test-scenarios.md defines: an id that opens a line, a list item or a table row,
 // or the first id in a heading. Ids only mentioned in the text (or a room "P205") do not count.
 const SCENARIO = '(?:TC\\d+|[PXR]\\d{1,2})[a-z]?\\b';
+// A link with a bare % is not percent-encoding: keep it as written.
+const safeDecode = (u) => { try { return decodeURI(u); } catch { return u; } };
+
 export function scenarioIds(text) {
   const opening = new RegExp(`^[\\s*_\`\\[(]*(${SCENARIO}(?:\\s*[,/&+]\\s*${SCENARIO})*)`);
   const ids = [];
@@ -143,8 +185,28 @@ export function uncoveredDecisions(work, text) {
   return decisionIds(work).filter((id) => !cites(text, id) && !cites(earlier, id));
 }
 
+// The project's traps (pitfalls.md): each judged in "## Pitfalls checked" of architecture.md (when
+// the technical design ran) or of the brief, and each that applies named by a scenario (`Pitfall: P<n>`)
+// or listed under "Pitfalls without a scenario" with a file:line reason.
+function pitfallProblems(work, scenarios, dataDir) {
+  if (!dataDir) return [];
+  let project;
+  try { project = readState(work)?.project; } catch { return []; }
+  const pf = project ? read(join(dataDir, 'projects', project), 'pitfalls.md') : null;
+  if (!pf?.trim()) return [];
+  const where = read(work, 'architecture.md') !== null ? 'architecture.md' : 'ticket-brief.md';
+  const { missing, applies } = pitfallsChecked(pf, read(work, where) ?? '');
+  const out = missing.map((i) => `${where} has no "Pitfalls checked" line for P${i} of pitfalls.md (\`- P${i} · applies — handled by … | does not apply — <why>\`)`);
+  const without = (/^#{1,6}[^\n]*pitfalls without a scenario[^\n]*\n([\s\S]*?)(?=^#{1,6}\s|$(?![\s\S]))/im.exec(scenarios) ?? [])[1] ?? '';
+  for (const i of applies) {
+    const named = new RegExp(`\\bPitfall:\\s*[^\\n]*\\bP${i}\\b`, 'i').test(scenarios) || (new RegExp(`\\bP${i}\\b`).test(without) && FILE_REF.test(without));
+    if (!named) out.push(`pitfall P${i} applies to this ticket but no scenario names it (\`Pitfall: P${i}\`), and it is not under "Pitfalls without a scenario" with a file:line reason`);
+  }
+  return out;
+}
+
 const CHECKS = {
-  analysis(work, p) {
+  analysis(work, p, warnings, root, _base, dataDir) {
     const impact = needFile(work, 'trace/impact.md', p);
     if (impact) {
       for (const [name, re] of [['Change points', /change points/], ['What else this could break', /what else this could break/], ['Already in the system', /already in the system/], ['Checked and rejected', /checked and rejected/], ['Not scanned', /not scanned/]]) {
@@ -155,6 +217,14 @@ const CHECKS = {
       }
       unaccounted(work, impact).forEach((x) => p.push(x));
       missingRequired(work, impact).forEach((x) => p.push(x));
+      p.push(...unansweredCuts(work, impact), ...untaggedPlaces(impact));
+      // The project's own system description is read before any search (project.md → systemDocsDir).
+      if (root && dataDir) {
+        try {
+          const docs = projectConfig(dataDir, readState(work).project).project?.systemDocsDir;
+          if (docs && existsSync(join(root, String(docs))) && !heading(impact, /system description read/)) p.push(`trace/impact.md has no "System description read" section: read the file of ${docs} that matches this ticket before any search (\`- <file> — <what it says about this flow>\`, or \`- none matches — <why>\`)`);
+        } catch { /* no state or project */ }
+      }
     }
     const ba = needFile(work, 'ba.md', p);
     if (ba) {
@@ -167,6 +237,8 @@ const CHECKS = {
       if (unchecked.length) p.push(`ba.md has no "Proposal facts checked" line for ${unchecked.join(', ')} (an assumption of the approved proposal is a fact to check against the code and data, not a decision: \`A<n> · confirmed | wrong | cannot tell · evidence\`)`);
       const open = unweighedItems(work, ba);
       if (open.length) p.push(`ba.md → "Proposal" has no verdict (kept / changed / question) for ${open.join(', ')} of the proposal the owner approved`);
+      p.push(...impactGroupProblems(ba), ...separationProblems(ba), ...capped(ownerWordProblems(work, 'ba.md'), 'developer words in ba.md (run nqt.mjs owner-words)'));
+      for (const id of questionsWithoutExample(ba)) warnings.push(`ba.md → ${id} has no example (a short real story: a date, a person by role, what happens in what order, what the system shows)`);
       for (const f of factStatus(work).open) p.push(`${f.id} of ba.md → "Need from tracer" has no answer in trace/facts.md: ${f.text.slice(0, 160)} — send it to nqt:code-tracer (TASK=facts), not back to the BA`);
     }
   },
@@ -184,13 +256,17 @@ const CHECKS = {
     if (open && open.split(/\r?\n/).some((l) => /^\s*[-*\d]/.test(l) && !/\b(none|n\/a)\b|không có/i.test(l))) p.push('ticket-brief.md still has open questions');
     p.push(...briefAgainstProposal(work, brief).problems);
   },
-  'test-design'(work, p) {
+  'test-design'(work, p, warnings, _root, _base, dataDir) {
     const scenarios = needFile(work, 'test-scenarios.md', p);
     const brief = read(work, 'ticket-brief.md') ?? '';
     if (!scenarios) return;
     for (const id of criteriaIds(brief)) if (!tcPattern(id).test(scenarios)) p.push(`${id} has no test scenario`);
-    if (/ticket kind[^\n]*\bbug\b/i.test(read(work, 'ba.md') ?? '') && !/\bP\d+\b/.test(scenarios)) p.push('bug ticket without a reproduction scenario P1 (prove the bug before the fix)');
+    if (/ticket kind[^\n]*\bbug\b/i.test(read(work, 'ba.md') ?? '') && !scenarioIds(scenarios).some((id) => /^P\d/.test(id))) p.push('bug ticket without a reproduction scenario P1 (prove the bug before the fix)');
     for (const id of uncoveredDecisions(work, scenarios)) p.push(`decision ${id} is named in no scenario: cite ${id} in the scenario that checks it, or list it under "Decisions without a scenario" with why`);
+    p.push(...pitfallProblems(work, scenarios, dataDir));
+    const sc = scenarioProblems(scenarios, { baText: read(work, 'ba.md') ?? '', briefText: brief });
+    p.push(...capped(sc.problems, 'scenario problems'));
+    warnings.push(...sc.warnings);
   },
   implement(work, p, warnings, root, base) {
     const notes = needFile(work, 'implementation-notes.md', p);
@@ -220,11 +296,39 @@ const CHECKS = {
     if (!/^#{1,6}[^\n]*repl(y|ies)/im.test(q)) p.push('questionnaire.md has no "Replies" block to paste the answers back into');
     for (const id of ids) if (!new RegExp(`^\\s*Q${id}\\s*:`, 'm').test(replies)) p.push(`Q${id} has no reply line ("Q${id}:") in the Replies block`);
   },
-  review(work, p, warnings, root, base) {
+  review(work, p, warnings, root, base, dataDir) {
     const review = needFile(work, 'review.md', p);
     if (review && !/critical|important|minor|no findings/i.test(review)) p.push('review.md has no severity for its findings (or "no findings")');
+    if (review) {
+      // Each finding names who fixes it, so the next step follows from it.
+      const findings = section(review, /findings/) ?? '';
+      for (const l of findings.split(/\r?\n/).filter((x) => /^\s*(?:[-*+]|\d+[.)]|\|)/.test(x) && /\b(critical|important|minor)\b/i.test(x))) {
+        if (!/\bwho\s*:\s*(dev|qa|owner)\b/i.test(l)) p.push(`review.md: finding without "who: dev | qa | owner": ${l.trim().slice(0, 100)}`);
+      }
+      // What the diff changes and is used elsewhere (nqt.mjs diff-reach) is judged use by use.
+      if (tableRows(read(work, 'review/reach.md') ?? '').length > 1 && !heading(review, /used outside the diff/)) p.push('review.md has no "Used outside the diff" table: judge each row of review/reach.md (compatible | broken | not sure, and the regression scenario that covers it or "missing")');
+      // Every criterion points to the lines that meet it, or says it is not seen met.
+      const sat = section(review, /ticket satisfied/);
+      for (const id of criteriaIds(read(work, 'ticket-brief.md') ?? '')) {
+        const line = (sat ?? '').split(/\r?\n/).find((l) => tcPattern(id).test(l));
+        if (!line) p.push(`${id} has no line under "Ticket satisfied" in review.md (\`- ${id} · <file:line> | not seen met\`)`);
+        else if (!FILE_REF.test(line) && !/not seen met|chưa thấy/i.test(line)) p.push(`review.md → "Ticket satisfied": ${id} names neither the lines that meet it nor "not seen met"`);
+      }
+    }
     // With the project folder known: a critical or important finding must be about what this change touched.
     if (review && root) warnings.push(...outsideTheChange({ reviewText: review, root, base }));
+    // Files the project wants with every ticket (project.md → deliverables) that dev writes.
+    if (root && dataDir) {
+      try {
+        const s = readState(work);
+        const fm = projectConfig(dataDir, s.project).project ?? {};
+        // The reviewer cannot write it: once review.md names it (a finding with who: dev), it goes to dev and only warns here.
+        for (const f of missingDeliverables(root, deliverablesFor(fm, s.ticket).filter((d) => d.who === 'dev'))) {
+          if (review && review.includes(f)) warnings.push(`deliverable ${f} is still missing: dev writes it (the review's finding)`);
+          else p.push(`deliverable ${f} is missing (project.md → deliverables) and review.md does not report it: add a finding with who: dev`);
+        }
+      } catch { /* no state or project: nothing to check */ }
+    }
   },
   // The spec-check of the brief: a verdict, or the questions it raised.
   checklist(work, p) {
@@ -260,10 +364,33 @@ const CHECKS = {
     if (failing.length || notFound.length) warnings.push(`failing: ${failing.join(', ') || 'none'}; not found in the code: ${notFound.join(', ') || 'none'} — go on only when the round limit was reached and it was decided to stop; they go first in the final report`);
     if (!heading(report, /spec[\s_-]*to[\s_-]*code/)) p.push("qa-report.md has no \"Spec to code\" table (each TC → where it is implemented → its scenarios' results)");
     if (!heading(report, /test data/)) p.push('qa-report.md has no "Test data" section (created / removed, or "none")');
+    const scenText = read(work, 'test-scenarios.md') ?? '';
+    const v = qcVerdict({ scenarios: scenText, report, baText: read(work, 'ba.md') ?? '' });
+    const said = VERDICT_LINE.exec(report.split(/\r?\n/).slice(0, 8).join('\n'))?.[1]?.toUpperCase();
+    if (said !== v.verdict) p.push(`qa-report.md must open with "Verdict: ${v.verdict}" (from nqt.mjs qc-verdict${v.reasons.length ? `: ${v.reasons.join('; ')}` : ''})${said ? `, not ${said}` : ''}`);
+    // A step qc did another way (renamed label, moved menu) goes back to qa for the scenario text.
+    const forQa = section(report, /for qa/) ?? '';
+    for (const m of report.matchAll(/^\s*[-*+]?\s*[*_]*adjusted[*_]*\s*:\s*([A-Z]+\d+[a-z]?)\s+step\s+(\d+)/gim)) {
+      if (!new RegExp(`\\b${m[1]}\\b[^\\n]*\\bstep\\s+${m[2]}\\b`, 'i').test(forQa)) p.push(`${m[1]} step ${m[2]} was adjusted while running: list it under "## For qa" so the scenario text is corrected (through approval and lock-tests)`);
+    }
+    const bugs = bugLines(report);
+    for (const [id, r] of Object.entries(scenarioResults(scenText, report))) if (r === 'fail' && !bugs.some((b) => b.scenario === id)) p.push(`${id} failed but has no bug line (\`- B<n> · ${id} · step <k> · Critical|High|Medium|Low · Suspected: system|requirement|test · what\`)`);
+    const hist = join(work, 'history');
+    const prev = existsSync(hist) ? readdirSync(hist).filter((d) => /^\d+$/.test(d)).sort((a, b) => b - a).map((d) => read(work, `history/${d}/qa-report.md`)).find(Boolean) : null;
+    if (prev) p.push(...bugIdProblems(report, prev));
+    for (const f of ['qa-report.md', 'summary/test-results.md']) {
+      const text = read(work, f) ?? '';
+      const dir = join(work, f, '..');
+      for (const m of text.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)) {
+        if (/^[a-z]+:/i.test(m[1])) continue;
+        if (!existsSync(join(dir, safeDecode(m[1])))) p.push(`${f} shows the picture ${m[1]}, which does not exist`);
+      }
+    }
   },
   report(work, p, warnings, root, base) {
     const finalText = read(work, 'final-report.md') ?? '';
     for (const id of foundBeyondItems(read(work, 'ba.md') ?? '').ids) if (finalText && !new RegExp(`(^|[^\\w-])${id}(?![\\w-])`).test(finalText)) p.push(`${id} of ba.md → "Found beyond the list" is named nowhere in final-report.md: put it under "Already in the system" (tag [same need] when it follows from the same need), or say what became of it`);
+    warnings.push(...capped(ownerWordProblems(work, 'final-report.md'), 'developer words in final-report.md'));
     if (finalText && !finalText.includes(APPENDIX.START)) p.push('final-report.md has no appendix: run `nqt.mjs report-embed "WORK" --root "PROJECT_ROOT"` (every question and answer, the result of every test case and the technical facts, in this one file)');
     if (finalText) {
       const un = unnamedInReport(work, finalText);
@@ -304,12 +431,12 @@ const LINK_FILES = {
 };
 
 // With `root` (the project folder) the evidence links in the step's files are checked too.
-export function checkWork(work, step, { root, base } = {}) {
+export function checkWork(work, step, { root, base, dataDir } = {}) {
   const check = CHECKS[step];
   if (!check) throw new Error(`no check for step "${step}" (have: ${CHECKED_STEPS.join(', ')})`);
   const problems = [];
   const warnings = [];
-  check(work, problems, warnings, root, base);
+  check(work, problems, warnings, root, base, dataDir);
   if (root && LINK_FILES[step]) problems.push(...checkLinks({ work, root, files: LINK_FILES[step] }));
   return { step, problems, warnings };
 }

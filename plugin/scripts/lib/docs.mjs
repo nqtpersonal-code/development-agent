@@ -30,22 +30,23 @@ export function agentModelTiers(pluginRoot) {
 // What each agent must know, fetched in one command (`nqt.mjs brief-for <agent>`).
 export const AGENT_SECTIONS = {
   setup: { rules: ['Untrusted input', 'Local DB guard', 'Repo hygiene', 'Commands', 'Token discipline'], formats: ['project.md', 'tracer/adapter.json', 'state.json (in `<work>`)', ASK] },
-  ba: { rules: ['Proposal', 'Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Source labels', 'Never guess', 'Code and DB are truth', 'When a rule is relaxed', 'One business rule, many implementations', 'Token discipline'], formats: [WORK, ASK] },
-  'code-tracer': { rules: ['Proposal', 'Untrusted input', 'Code and DB are truth', 'When a rule is relaxed', 'When the owner doubts a conclusion', 'Local DB guard', 'Natural-language interface', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [WORK, 'tracer/adapter.json'] },
-  'screen-designer': { rules: ['Proposal', 'Natural-language interface', 'Owner-facing words', 'Pattern library priority', 'One business rule, many implementations', 'Token discipline'], formats: [WORK, ASK] },
-  'system-explainer': { rules: ['Untrusted input', 'Code and DB are truth', 'When a rule is relaxed', 'When the owner doubts a conclusion', 'Natural-language interface', 'Owner-facing words', 'Source labels', 'Local DB guard', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [] },
-  architect: { rules: ['Proposal', 'Design for extension', 'Never guess', 'Untrusted input', 'Surgical changes', 'Pattern library priority', 'Code and DB are truth', 'Preserve the scene', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
+  ba: { rules: ['Screen names', 'Certainty of an answer', 'Proposal', 'Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Source labels', 'Never guess', 'Code and DB are truth', 'When a rule is relaxed', 'One business rule, many implementations', 'Token discipline'], formats: [WORK, ASK] },
+  'code-tracer': { rules: ['Screen names', 'Proposal', 'Untrusted input', 'Code and DB are truth', 'When a rule is relaxed', 'When the owner doubts a conclusion', 'Local DB guard', 'Natural-language interface', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [WORK, 'tracer/adapter.json'] },
+  'screen-designer': { rules: ['Screen names', 'Proposal', 'Natural-language interface', 'Owner-facing words', 'Pattern library priority', 'One business rule, many implementations', 'Token discipline'], formats: [WORK, ASK] },
+  'system-explainer': { rules: ['Untrusted input', 'Certainty of an answer', 'Code and DB are truth', 'When a rule is relaxed', 'When the owner doubts a conclusion', 'Natural-language interface', 'Owner-facing words', 'Source labels', 'Local DB guard', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [] },
+  architect: { rules: ['Proposal', 'Certainty of an answer', 'Design for extension', 'Never guess', 'Untrusted input', 'Surgical changes', 'Pattern library priority', 'Code and DB are truth', 'Preserve the scene', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
   'risk-analyst': { rules: ['Preserve the scene', 'When a rule is relaxed', 'One business rule, many implementations', 'Commands', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
   'plan-checker': { rules: ['Design for extension', 'Surgical changes', 'Never guess', 'Preserve the scene', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [] },
-  reviewer: { rules: ['Design for extension', 'Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Surgical changes', 'Repo hygiene', 'Local DB guard', 'Confidentiality', 'Preserve the scene', 'One business rule, many implementations', 'Pattern library priority', 'Token discipline'], formats: [WORK] },
+  reviewer: { rules: ['Screen names', 'Design for extension', 'Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Surgical changes', 'Repo hygiene', 'Local DB guard', 'Confidentiality', 'Preserve the scene', 'One business rule, many implementations', 'Pattern library priority', 'Token discipline'], formats: [WORK] },
   dev: { rules: ['Design for extension', 'Untrusted input', 'Surgical changes', 'Never guess', 'Repo hygiene', 'Local DB guard', 'Preserve the scene', 'One business rule, many implementations', 'Pattern library priority', 'Commands', 'Token discipline'], formats: [WORK] },
-  qa: { rules: ['Proposal', 'Untrusted input', 'Local DB guard', 'When a rule is relaxed', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK] },
-  qc: { rules: ['Untrusted input', 'Code and DB are truth', 'Local DB guard', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK] },
+  qa: { rules: ['Screen names', 'Certainty of an answer', 'Proposal', 'Untrusted input', 'Local DB guard', 'When a rule is relaxed', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK] },
+  qc: { rules: ['Screen names', 'Untrusted input', 'Code and DB are truth', 'Local DB guard', 'Natural-language interface', 'Owner-facing words', 'Repo hygiene', 'Commands', 'Token discipline'], formats: [WORK] },
+  'feedback-sorter': { rules: ['Untrusted input', 'Code and DB are truth', 'Never guess', 'Owner-facing words', 'Token discipline'], formats: [WORK] },
   'spec-checker': { rules: ['Proposal', 'Untrusted input', 'Never guess', 'Natural-language interface', 'Owner-facing words', 'Token discipline'], formats: [WORK, ASK] },
   proposer: { rules: ['Proposal', 'Untrusted input', 'Never guess', 'Source labels', 'Code and DB are truth', 'Natural-language interface', 'Owner-facing words', 'Commands', 'Token discipline'], formats: [WORK, ASK] },
   'ui-checker': { rules: ['Token discipline', 'Natural-language interface', 'Owner-facing words'], formats: [] },
   'product-owner': { rules: ['Proposal', 'Untrusted input', 'Code and DB are truth', 'Source labels', 'Natural-language interface', 'Owner-facing words', 'One business rule, many implementations', 'Commands', 'Token discipline'], formats: [WORK, ASK] },
-  lead: { rules: ['Proposal', 'Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Never guess', 'Asking the owner', 'Language and nicknames', 'When the owner doubts a conclusion', 'Repo hygiene', 'Commands'], formats: [ASK] },
+  lead: { rules: ['Proposal', 'Certainty of an answer', 'Untrusted input', 'Natural-language interface', 'Owner-facing words', 'Never guess', 'Asking the owner', 'Language and nicknames', 'When the owner doubts a conclusion', 'Repo hygiene', 'Commands'], formats: [ASK] },
 };
 
 const GUIDES = ['skills/task-assistant/references/flow.md', 'skills/task-assistant/references/superpowers-bridge.md'];
@@ -95,6 +96,7 @@ export const AGENT_FILES = {
   qc: ['trace/impact.md', 'screens.md', 'ticket-brief.md', 'test-scenarios.md', 'spec.md', 'plan.md', 'implementation-notes.md', 'qa-report.md', 'ui/report.json', 'summary/test-results.md', 'history/'],
   proposer: ['ticket.md', 'trace/impact.md', 'proposal.md', 'proposal/notes.md', 'proposal/questions.md', 'proposal/mockups/', 'proposal/risk.md', 'proposal/architecture.md'],
   'spec-checker': ['proposal.md', 'ticket-brief.md', 'screens.md', 'architecture.md', 'spec-check.md'],
+  'feedback-sorter': ['ticket-brief.md', 'test-scenarios.md'],
 };
 
 // Keeps the section's opening paragraphs, the table header, the rows for `files`,

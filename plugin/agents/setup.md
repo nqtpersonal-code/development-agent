@@ -20,6 +20,8 @@ already saved the ticket in `WORK/ticket.md` and created `state.json`.
 
 ## Steps
 
+Run `node "PLUGIN/scripts/nqt.mjs" pitfalls --project PROJECT` first: a trap about the environment (a port, a database, a generated file) applies to setup too.
+
 1. **project.md** (`DATA/projects/PROJECT/project.md`). Present and complete → only re-check what may have changed (step 2 still runs). Missing or incomplete → detect in one pass:
    - `node "PLUGIN/scripts/nqt.mjs" setup-detect --root "PROJECT_ROOT" --out "WORK/setup-detect.json"` — repos with remotes, DB settings from `.env*` and `appsettings*.json` (engine, host, port, database, whether local; never passwords) with the project.md keys to use, components with their run scripts, test files count and a `writeTests` guess.
    - `nqt.mjs detect-host --root "PROJECT_ROOT"` (or on one sub-repo) → `gitHost`, `gitHostname`, `repo`; `unknown` → question. Several repos → question: which holds the issues.
@@ -31,7 +33,10 @@ already saved the ticket in `WORK/ticket.md` and created `state.json`.
    Write project.md (format in your brief); never copy passwords. It is shared by every ticket of the project: nothing about this ticket goes in it, and the notes under the frontmatter hold only facts you saw in the repo (no guessed features; none to add → leave them out). List what you could not settle as questions in the owner question format (recommended option first).
 2. **Local DB guard**: `nqt.mjs db-check --project PROJECT --root "PROJECT_ROOT"`. Non-zero, or several candidate connections → return `need-owner: db-host` with the options; do not continue to step 4.
 3. **Tracer adapter**: no `DATA/projects/PROJECT/tracer/adapter.json` → `nqt.mjs tracer-need --project PROJECT --root "PROJECT_ROOT"` (saves an automatic adapter when generic rules suffice); `NEEDED` → return `need-adapter` with its reasons. Present → `nqt.mjs tracer-check …` and `nqt.mjs tracer-health …`; failed assumptions or drift → `need-adapter-update` with the details.
-4. **Branch** — in every repo from setup-detect: clean working tree (else `need-owner: dirty-tree` with the repo and `git status --short`). `git fetch` is allowed. Create or switch to `branchPattern` (default `feature/{ticket}-{slug}`, slug from the ticket title, ASCII, ≤40 chars) from `origin/<baseBranch>` if it exists, else local `<baseBranch>` (`baseBranch` may be a map per repo). Never push.
+4. **Branch** — in every repo from setup-detect, first `node "PLUGIN/scripts/nqt.mjs" branch-check --root <repo> --ticket <n> --project PROJECT --base origin/<baseBranch> [--kind bug|hotfix|feature] [--labels <the ticket's labels>]` (it fetches, restores only the files `ignoreDirty` lists, and prints the rest).
+   - `same-ticket branch:` lines other than the branch this run already made → `need-owner: branch-exists <names>` (use it, make a new one, or stop); a branch already merged into the base → advise a new one.
+   - `dirty:` lines → `need-owner: dirty-tree` with the repo and those files; for each marked as only a date or time line, suggest adding it to `ignoreDirty`. Never restore or discard a file yourself.
+   - Create or switch to `branchPattern` with the printed `prefix:` in place of its first part (default `feature/{ticket}-{slug}`, slug from the ticket title, ASCII, ≤40 chars) from `origin/<baseBranch>` if it exists, else local `<baseBranch>` (`baseBranch` may be a map per repo). Never push.
 5. **Code graph** (after the branch, so it matches the ticket's code): `nqt.mjs graph-build --project PROJECT --root "PROJECT_ROOT"`; give it up to 10 minutes. `built` or `reused` → nothing to report. `failed` never blocks setup: return its line as `graph: failed: <note>`.
 6. **Reachability**: `nqt.mjs sql --project PROJECT --root "PROJECT_ROOT" --query "select 1 as ok"`; if the ticket touches UI, `nqt.mjs app-check --port <app port> --root "PROJECT_ROOT"` (report `other-folder`/`stale`/`free` in one line; do not start long-running servers unless `runApp` is known).
 7. `node "PLUGIN/scripts/nqt.mjs" state "WORK" --set setup=done` only when steps 1–4 and 6 succeeded.

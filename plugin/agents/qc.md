@@ -27,7 +27,7 @@ A connection can drop in the middle of your run and the lead then starts a new a
 
 Every round runs **all** locked scenarios again, so a fix that broke something else is caught.
 
-1. Read `WORK/test-scenarios.md`, `WORK/ticket-brief.md` (the TCs are the referee), `WORK/trace/impact.md`, `WORK/screens.md`, `WORK/implementation-notes.md`.
+1. Run `node "PLUGIN/scripts/nqt.mjs" pitfalls --work "WORK"`: a scenario that names `Pitfall: P<n>` checks that trap; run it with the account it names. Read `WORK/test-scenarios.md`, `WORK/ticket-brief.md` (the TCs are the referee), `WORK/trace/impact.md`, `WORK/screens.md`, `WORK/implementation-notes.md`.
 2. **`code` scenarios first**: `git diff BASE...HEAD` per repo; walk each branch against the TC with the scenario's real data; cite `file:line`.
 3. `TEST_MODE=review`: **every** scenario is checked by reading the diff and the code around it, evidence is `file:line` links instead of images. Do not start the app, do not install Playwright, do not run `ui-checker`. Reading the local DB (read only, `nqt.mjs sql`) is allowed. `P…` and `R…` are judged on their written reasoning against the code now.
 4. `TEST_MODE=run`:
@@ -36,7 +36,8 @@ Every round runs **all** locked scenarios again, so a fix that broke something e
    - **Rows you change** (a test row edited or added): before each write append one line to `WORK/qa/ledger.md`, `- <table> <key> was <old values> now <new values>`, and add ` [restored]` to that line once you put it back; a resumed run restores from this file, and `check-work` refuses a ledger with a line not marked restored.
    - **`browser`**: Playwright scripts under `WORK/qa/` (never in the repo); a script that logs in or opens a screen is kept there (`WORK/qa/login.js`, …) and reused in later pieces and sessions, never written again; loaded from the nqt runtime: `const { chromium } = require('module').createRequire('DATA/runtime/package.json')('playwright');` (forward slashes). Headless; screenshots in `WORK/qa/`, named by case (`tc3.png`); `loginAccount` from project.md when needed.
    - Re-run the `R…` scenarios against `WORK/qa/baseline/`; a difference on a re-check point fails unless the brief expects it. Re-run every `P…`: it passes only when the bug recorded before the fix is gone (before and after side by side).
-5. A scenario that cannot be run as written (a wrong step, data that does not exist, a method that cannot give evidence) → result `not tested`, with why, triage `qa`. Never swap in another method yourself.
+5. A step that does not match the screen while its intent is clear (a button renamed, a menu moved): do it the right way, write `Adjusted: <id> step <k> "<as written>" → "<as done>"`, list it under `## For qa` for the scenario text, and judge the expected result **unchanged**. Intent unclear, data that does not exist, or a method that cannot give evidence → result `not tested`, with why, triage `qa`. Never swap in another method (code instead of browser) yourself.
+6. **Evidence of a failure**: a failed `browser` step keeps its screenshot, the console errors and the failed network calls of that moment (`page.on('console')`, `page.on('requestfailed')`, responses ≥ 400); a failed `api` step keeps the request, the response and the rows queried. An error or warning the user sees on a changed screen must be understandable, say what to do next and show no internal id or code; otherwise the case fails as "error message UX" even when the behaviour is right (ui-defects item 13b).
 
 ## Spec to code
 
@@ -49,11 +50,13 @@ The brief's TC is the referee, not the code and not the scenario. Per failing (o
 - `qa` - the scenario expects something other than the TC says, or cannot be run as written;
 - `unclear` - both have a reason, or the TC reads two ways.
 
+Each failure is also a bug line `- B<n> · <scenario id> · step <k> · <severity> · Suspected: system | requirement | test · <what, in user words>` (system = triage `dev`, test = `qa`, requirement = `unclear`). Severity: **Critical** money or data wrong, or the main flow blocked · **High** main flow wrong with a way round · **Medium** exceptions, boundaries · **Low** layout, wording. The same scenario and step failing again keeps the id it had in `PREV` (`check-work` refuses a new one).
+
 with the three pieces of evidence in one line each: what the TC says (quote, TC id) · what the code does (`file:line`) · what the scenario expects. The lead decides; you only propose.
 
 ## Produce
 
-`WORK/qa-report.md`: app-check result (run mode), per scenario pass/fail with method and evidence (**every scenario id of `test-scenarios.md`**, `TC…`, `P…`, `X…` and `R…`, gets its own line with the id and pass / fail / not tested on that same line; `check-work` refuses a report that leaves one out or groups them as "R1–R4"), the **Spec to code** table, **Test data** (rows created and removed, or "none"), what could not be tested and why, **Already in the system** (odd data or behaviour you saw that the ticket did not cause), the triage list, and a short **UI** line pointing to `ui/ui-report.md` when it exists (the ui-checker runs in parallel and writes only that file; never edit it).
+`WORK/qa-report.md`: first the line `Verdict: <FAIL | READY | NOT ENOUGH CONFIDENCE>` exactly as `node "PLUGIN/scripts/nqt.mjs" qc-verdict "WORK"` prints it, with its reasons under it (it only proposes; the owner decides; a thin run never reads like a full one); then app-check result (run mode), per scenario pass/fail with method and evidence (**every scenario id of `test-scenarios.md`**, `TC…`, `P…`, `X…` and `R…`, gets its own line with the id and pass / fail / not tested on that same line; `check-work` refuses a report that leaves one out or groups them as "R1–R4"), the **Spec to code** table, **Test data** (rows created and removed, or "none"), what could not be tested and why, **Already in the system** (odd data or behaviour you saw that the ticket did not cause), the triage list, and a short **UI** line pointing to `ui/ui-report.md` when it exists (the ui-checker runs in parallel and writes only that file; never edit it).
 
 `WORK/summary/test-results.md` (owner-facing words in `LANGUAGE`, TC ids in English):
 1. First one line with the counts (`<n> passed · <n> failed · <n> not tested`), then a summary table: one row per TC, result, one-line reason.
@@ -75,4 +78,4 @@ with the three pieces of evidence in one line each: what the TC says (quote, TC 
 
 ## Return (≤15 lines)
 
-Pass / fail / not-tested counts, `need-app` if raised, each failure in one line (user language) with its triage `dev | qa | unclear` and the evidence, TCs without a place in the code, test data left (should be none), files written.
+The verdict, pass / fail / not-tested counts, `need-app` if raised, each failure in one line (user language) with its triage `dev | qa | unclear` and the evidence, TCs without a place in the code, test data left (should be none), files written.

@@ -50,21 +50,25 @@ function githubMarkdown(j) {
 }
 
 // Fetches a ticket with the owner's own logged-in CLI. Never stores tokens.
+// open / closed from the tracker's word for it; anything else is unknown.
+const ticketState = (s) => (/^(open|opened)$/i.test(s ?? '') ? 'open' : /^closed$/i.test(s ?? '') ? 'closed' : null);
+
 export function fetchTicket(hostInfo, ref, { run = defaultRun } = {}) {
   const id = parseTicketRef(ref);
   if (!id) return { ok: false, reason: `ticket reference "${ref}" is not an issue number or issue URL` };
   if (hostInfo.host === 'github') {
     const env = hostInfo.hostname && hostInfo.hostname !== 'github.com' ? { GH_HOST: hostInfo.hostname } : {};
-    const r = run('gh', ['issue', 'view', id, '--repo', hostInfo.repo, '--json', 'title,body,labels,comments,url'], env);
+    const r = run('gh', ['issue', 'view', id, '--repo', hostInfo.repo, '--json', 'title,body,labels,comments,url,state'], env);
     if (r.status !== 0) return { ok: false, reason: failure('gh', r) };
-    return { ok: true, id, markdown: githubMarkdown(JSON.parse(r.stdout)) };
+    const j = JSON.parse(r.stdout);
+    return { ok: true, id, markdown: githubMarkdown(j), state: ticketState(j.state) };
   }
   if (hostInfo.host === 'gitlab') {
     const env = hostInfo.hostname ? { GITLAB_HOST: hostInfo.hostname } : {};
     const r = run('glab', ['issue', 'view', id, '--comments', '--repo', hostInfo.repo], env);
     if (r.status !== 0) return { ok: false, reason: failure('glab', r) };
     const url = `https://${hostInfo.hostname ?? 'gitlab.com'}/${hostInfo.repo}/-/issues/${id}`;
-    return { ok: true, id, markdown: `Source: ${url}\n\n${r.stdout.trim()}` };
+    return { ok: true, id, markdown: `Source: ${url}\n\n${r.stdout.trim()}`, state: ticketState(/^state:\s*(\w+)/mi.exec(r.stdout)?.[1]) };
   }
   return { ok: false, reason: 'unknown ticket host: ask the owner to paste the ticket' };
 }
