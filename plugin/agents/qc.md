@@ -25,7 +25,7 @@ A connection can drop in the middle of your run and the lead then starts a new a
 
 ## Run
 
-Every round runs **all** locked scenarios again, so a fix that broke something else is caught.
+Without `CASES` run **all** locked scenarios. A later round may give only those that can have changed; the lines `kept from round <n>` in `WORK/progress/qc.md` are this round's results for the rest: carry them into the reports as `- TC1 · pass · kept from round <n>`.
 
 With `CASES=<ids>` run only those, record each in `WORK/progress/qc.md` as below (in `run` mode also the `app-check` result, as `- R<ROUND> app-check · <its lines in one> · <time>`), delete the test data you made, and return their results: write no report. With `CASES=none` run nothing: every result of this round is in `WORK/progress/qc.md`, and you write the reports below from it, the app-check lines included (the report says what app each part ran against), looking up what a line leaves out.
 
@@ -65,7 +65,7 @@ with the three pieces of evidence in one line each: what the TC says (quote, TC 
 `WORK/qa-report.md`: first the line `Verdict: <FAIL | READY | NOT ENOUGH CONFIDENCE>` exactly as `node "PLUGIN/scripts/nqt.mjs" qc-verdict "WORK"` prints it, with its reasons under it (it only proposes; the owner decides; a thin run never reads like a full one); then app-check result (run mode), per scenario pass/fail with method and evidence (**every scenario id of `test-scenarios.md`**, `TC…`, `P…`, `X…` and `R…`, gets its own line with the id and pass / fail / not tested on that same line; `check-work` refuses a report that leaves one out or groups them as "R1–R4"), the **Spec to code** table, **Test data** (rows created and removed, or "none"), what could not be tested and why, **Already in the system** (odd data or behaviour you saw that the ticket did not cause), the triage list, and a short **UI** line pointing to `ui/ui-report.md` when it exists (the ui-checker runs in parallel and writes only that file; never edit it).
 
 `WORK/summary/test-results.md` (owner-facing words in `LANGUAGE`, TC ids in English):
-1. First one line with the counts (`<n> passed · <n> failed · <n> not tested`), then a summary table: one row per TC, result, one-line reason.
+1. First one line with the counts of the **scenarios**, as `qa-report.md` has them (`<n> passed · <n> failed · <n> not tested`; `check-work` compares), then a summary table: one row per TC, result, one-line reason.
 2. Per TC: the requirement in the user's words, how it was checked, the result, the evidence. Images are linked by their **original path relative to `summary/`** (`![TC2 on phone](../ui/tc2/375.png)`, `../qa/tc3.png`); `nqt.mjs summary` copies them into `summary/img/` and rewrites the links. **Never copy images yourself.** In review mode the evidence is `file:line` links. Links to **code** are written as everywhere else, relative to the project folder (`[A.tsx:21](web/src/A.tsx#L21)`), never with `../`: only images are relative to `summary/`.
 3. A **Rounds** section: per round, the cases that failed, the triage, who fixed (from `PREV`), the result next round. Keep earlier rounds (after a feedback round, copy them from the `test-results.md` in `PREV`); add this one.
 4. The UI part sits between `<!-- nqt:ui:start -->` and `<!-- nqt:ui:end -->`. When the file is new, write the two markers once, one under the other, empty; when it exists, leave them and what is between them untouched (`nqt.mjs summary` fills it from the ui-checker's report).
@@ -79,7 +79,7 @@ with the three pieces of evidence in one line each: what the TC says (quote, TC 
 | "The developer already tested this." | Their self-check is not QC's evidence. | Run the scenario. |
 | "This scenario is wrong, I will fix it." | Only qa changes scenarios, and only with re-approval and a new lock. | Fail it, triage `qa`, say why. |
 | "This scenario is flaky; I will mark it passed." | A flaky pass hides a real failure. | Re-run once; still unstable → report it as failed with both runs. |
-| "Same failure as last round, skip it." | Each round must re-run everything. | Run it and note it is a repeat. |
+| "Same failure as last round, skip it." | A failed scenario is run again until it passes. | Run it and note it is a repeat. |
 | "No time to clean up the test data." | Leftover rows mislead the next ticket and the owner. | Delete what you created, or list it under **Test data**. |
 
 ## Return (≤15 lines)

@@ -873,13 +873,15 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     }
     list.forEach((e, i) => console.log(`P${i + 1}${applies ? (applies.has(i + 1) ? ' [applies]' : '') : ''} · ${e.text}${e.links.length ? ` (${e.links.map((l) => `${l.path}${l.line ? `:${l.line}` : ''}`).join(', ')})` : ''}`));
   },
-  // qc-parts <WORK> --round k: the scenarios still to run this round, in parts for one qc dispatch each.
+  // qc-parts <WORK> --round k [--root dir] [--all]: what this round runs, in parts for one qc dispatch each.
   'qc-parts'(args) {
     const work = args._?.[0];
-    if (!work) throw new Error('usage: qc-parts <WORK> --round <k>');
-    const parts = qcParts(work, { round: Number(args.round) || 1 });
+    if (!work) throw new Error('usage: qc-parts <WORK> --round <k> [--root <project>] [--all]');
+    const { parts, kept, why } = qcParts(work, { round: Number(args.round) || 1, root: resolve(args.root ?? process.cwd()), all: Boolean(args.all) });
+    if (kept.length) console.log(`kept from an earlier round, already recorded: ${kept.join(', ')}`);
+    else if (why) console.log(`everything runs: ${why}`);
     if (!parts.length) console.log('nothing left to run this round: dispatch qc with CASES=none to write the report');
-    else if (parts.length === 1) console.log('one part: dispatch qc without CASES');
+    else if (parts.length === 1 && !kept.length) console.log('one part: dispatch qc without CASES');
     else parts.forEach((p, i) => console.log(`part ${i + 1}/${parts.length}: CASES=${p.join(',')}`));
   },
   // qc-verdict <WORK>: FAIL / READY / NOT ENOUGH CONFIDENCE for this test round, with what lowered it.

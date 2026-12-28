@@ -54,6 +54,7 @@ test('check-work test-design and converge: every criterion covered (TC1a counts 
     'ba.md': 'Ticket kind: bug',
     'state.json': JSON.stringify(newState('p', '1')),
     'test-scenarios.md': 'TC1a … Verify by api\nPriority: P1\nData check: ok\nTC2 … Verify by browser\nPriority: P1\nData check: ok',
+    'scenario-check.md': '- TC1a · asked\n- TC2 · asked',
     'qa-report.md': 'Verdict: NOT ENOUGH CONFIDENCE\n| TC1a | pass |\n| TC2 | shown |\n',
   });
   assert.deepEqual(checkWork(d, 'test-design').problems, ['bug ticket without a reproduction scenario P1 (prove the bug before the fix)']);
@@ -202,12 +203,12 @@ test('check-work checklist: verdict or question ids', () => {
 
 test('check-work test-design: review mode accepts P1 as text without baseline files', () => {
   const state = JSON.stringify({ ...newState('p', '1'), flags: { testMode: 'review' } });
-  const d = work({ 'ticket-brief.md': brief, 'ba.md': 'Ticket kind: bug', 'state.json': state, 'test-scenarios.md': 'P1 reproduce by reading code\nPriority: P1\nData check: ok\nTC1 a\nPriority: P1\nData check: ok\nTC2 b\nPriority: P1\nData check: ok' });
+  const d = work({ 'ticket-brief.md': brief, 'ba.md': 'Ticket kind: bug', 'scenario-check.md': '- P1 · asked\n- TC1 · asked\n- TC2 · asked', 'state.json': state, 'test-scenarios.md': 'P1 reproduce by reading code\nPriority: P1\nData check: ok\nTC1 a\nPriority: P1\nData check: ok\nTC2 b\nPriority: P1\nData check: ok' });
   assert.deepEqual(checkWork(d, 'test-design').problems, []);
 });
 
 test('check-work test-design and report: every answered decision is named in a scenario or listed without one', () => {
-  const d = work({ 'ticket-brief.md': '## Acceptance criteria\n- TC1: saves\n', 'test-scenarios.md': '### TC1 saves (Checks: proposal-Q1)\nPriority: P1\nData check: ok\n' });
+  const d = work({ 'scenario-check.md': '- TC1 · asked', 'ticket-brief.md': '## Acceptance criteria\n- TC1: saves\n', 'test-scenarios.md': '### TC1 saves (Checks: proposal-Q1)\nPriority: P1\nData check: ok\n' });
   for (const id of ['proposal-Q1', 'proposal-Q10', 'architecture-Q1', 'start-1', 'approval-1']) {
     logQuestion(d, { id, text: 'x?' });
     logAnswer(d, { id, answer: 'yes', by: 'owner' });

@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { checkIds } from './branchchecks.mjs';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { criteriaIds, changePointFiles, MUST, FORBID, tcPattern } from './plancheck.mjs';
 import { checkLinks } from './links.mjs';
@@ -136,6 +136,50 @@ function unopenedCallers(work, impact) {
   }
   const all = [...out.values()];
   return all.slice(0, 6).concat(all.length > 6 ? [`…and ${all.length - 6} more unopened callers impact.md does not answer`] : []);
+}
+
+// The scenarios against the brief, before they run: spec-checker says for each whether the ticket
+// asks for it. A scenario that contradicts the brief, or tests what was never asked, is a wrong test.
+function scenarioCheck(work, scenarios, p) {
+  const check = read(work, 'scenario-check.md');
+  if (check === null) return void p.push('scenario-check.md is missing: dispatch nqt:spec-checker with TASK=scenarios');
+  if (statSync(join(work, 'test-scenarios.md')).mtimeMs > statSync(join(work, 'scenario-check.md')).mtimeMs + 1000) p.push('test-scenarios.md changed after scenario-check.md: dispatch nqt:spec-checker with TASK=scenarios again');
+  for (const id of new Set(scenarioIds(scenarios))) {
+    const m = new RegExp(`^\\s*[-*]\\s*${id}(?![\\w])[^\\n]*?·\\s*(asked|not asked|contradicts)\\b`, 'im').exec(check);
+    if (!m) p.push(`scenario-check.md has no line for ${id} (\`- ${id} · asked | not asked | contradicts — <why>\`)`);
+    else if (/^contradicts/i.test(m[1])) p.push(`${id} contradicts the brief (scenario-check.md): the test is wrong, nqt:qa corrects it`);
+    else if (/^not/i.test(m[1]) && !/^R\d/.test(id)) p.push(`${id} is not asked for by the brief (scenario-check.md): nqt:qa removes it or names the criterion it serves`);
+  }
+}
+
+// After a fix, every finding the review gave dev and every scenario a round failed has its answer
+// in implementation-notes.md, so none is closed by saying nothing.
+function unanswered(work, p) {
+  const notes = (read(work, 'implementation-notes.md') ?? '').split(/\r?\n/);
+  const answer = (id) => notes.find((l) => new RegExp(`^\\s*[-*]\\s*${id}(?![\\w])`).test(l) && /fixed|not changed|đã sửa|không sửa/i.test(l));
+  let findings = [];
+  try { findings = JSON.parse(read(work, 'review/findings.json') ?? '[]'); } catch { /* unreadable: nothing recorded */ }
+  for (const id of findings) if (!answer(id)) p.push(`review finding ${id} has no answer in implementation-notes.md (\`- ${id} · fixed <commit> | not changed: <why, with file:line>\`)`);
+  const dir = join(work, 'progress');
+  const failed = new Set();
+  for (const f of existsSync(dir) ? readdirSync(dir).filter((x) => /qc.*\.md$/i.test(x)) : []) {
+    for (const m of readFileSync(join(dir, f), 'utf8').matchAll(/^- R\d+ (\S+) · fail\b/gm)) failed.add(m[1]);
+  }
+  for (const id of failed) {
+    if (!/reaches:|chạm tới:/i.test(answer(id) ?? '')) p.push(`${id} failed in a test round: implementation-notes.md needs \`- ${id} · reaches: <other screens, reports, jobs the fix can touch, or nothing> · fixed <commit> | not changed: <why>\``);
+  }
+}
+
+// The counts that open the test results are those of the report.
+function countsMismatch(work, scenarios, report) {
+  const first = (read(work, 'summary/test-results.md') ?? '').replace(/^\uFEFF/, '').split(/\r?\n/).find((l) => l.trim() && !/^\s*#/.test(l));
+  if (first === undefined) return [];
+  const ids = [...new Set(scenarioIds(scenarios))];
+  const results = scenarioResults(scenarios, report);
+  if (ids.some((id) => !results[id])) return [];
+  const real = ['pass', 'fail', 'not tested'].map((r) => ids.filter((id) => results[id] === r).length);
+  const said = [/(\d+)\s*(?:passed|đạt)/i, /(\d+)\s*(?:failed|lỗi|không đạt)/i, /(\d+)\s*(?:not tested|chưa (?:kiểm|test))/i].map((re) => Number(re.exec(first)?.[1] ?? NaN));
+  return real.every((v, i) => v === said[i]) ? [] : [`summary/test-results.md opens with ${said.map((v, i) => `${Number.isNaN(v) ? '?' : v} ${['passed', 'failed', 'not tested'][i]}`).join(' · ')}, qa-report.md has ${real.join(' · ')} (one line: the counts of the scenarios)`];
 }
 
 // Each place of the technical place list says how it uses the changed data.
@@ -311,6 +355,7 @@ const CHECKS = {
     if (/ticket kind[^\n]*\bbug\b/i.test(read(work, 'ba.md') ?? '') && !scenarioIds(scenarios).some((id) => /^P\d/.test(id))) p.push('bug ticket without a reproduction scenario P1 (prove the bug before the fix)');
     for (const id of uncoveredDecisions(work, scenarios)) p.push(`decision ${id} is named in no scenario: cite ${id} in the scenario that checks it, or list it under "Decisions without a scenario" with why`);
     p.push(...pitfallProblems(work, scenarios, dataDir));
+    scenarioCheck(work, scenarios, p);
     const sc = scenarioProblems(scenarios, { baText: read(work, 'ba.md') ?? '', briefText: brief });
     p.push(...capped(sc.problems, 'scenario problems'));
     warnings.push(...sc.warnings);
@@ -351,7 +396,16 @@ const CHECKS = {
       // Each finding names who fixes it, so the next step follows from it.
       const findings = section(review, /findings/) ?? '';
       for (const l of findings.split(/\r?\n/).filter((x) => /^\s*(?:[-*+]|\d+[.)]|\|)/.test(x) && /\b(critical|important|minor)\b/i.test(x))) {
+        if (/\b(critical|important)\b/i.test(l) && /\bwho\s*:\s*dev\b/i.test(l) && !/\bF\d+\b/.test(l)) p.push(`review.md: finding for dev without an id F<n> (\`- F1 · important · who: dev · …\`): ${l.trim().slice(0, 100)}`);
         if (!/\bwho\s*:\s*(dev|qa|owner)\b/i.test(l)) p.push(`review.md: finding without "who: dev | qa | owner": ${l.trim().slice(0, 100)}`);
+      }
+      // Kept apart from review.md, which a second review rewrites without the fixed ones.
+      const mine = findings.split(/\r?\n/).filter((l) => /\b(critical|important)\b/i.test(l) && /\bwho\s*:\s*dev\b/i.test(l)).flatMap((l) => /\bF\d+\b/.exec(l) ?? []);
+      if (mine.length) {
+        let before = [];
+        try { before = JSON.parse(read(work, 'review/findings.json') ?? '[]'); } catch { /* start again */ }
+        mkdirSync(join(work, 'review'), { recursive: true });
+        writeFileSync(join(work, 'review', 'findings.json'), JSON.stringify([...new Set([...before, ...mine])]));
       }
       // What the diff changes and is used elsewhere (nqt.mjs diff-reach) is judged use by use.
       if (tableRows(read(work, 'review/reach.md') ?? '').length > 1 && !heading(review, /used outside the diff/)) p.push('review.md has no "Used outside the diff" table: judge each row of review/reach.md (compatible | broken | not sure, and the regression scenario that covers it or "missing")');
@@ -391,6 +445,7 @@ const CHECKS = {
   },
   converge(work, p, warnings) {
     lockProblems(work, p);
+    unanswered(work, p);
     // A test row a scenario changed must be put back: the ledger of qc says which are not.
     for (const l of (read(work, 'qa/ledger.md') ?? '').split(/\r?\n/)) if (/^\s*[-*]\s+\S/.test(l) && !/\[restored\]/i.test(l)) p.push(`qa/ledger.md: a test row was changed and not put back: ${l.trim().slice(0, 120)}`);
     const report = needFile(work, 'qa-report.md', p);
@@ -413,6 +468,7 @@ const CHECKS = {
     if (!heading(report, /spec[\s_-]*to[\s_-]*code/)) p.push("qa-report.md has no \"Spec to code\" table (each TC → where it is implemented → its scenarios' results)");
     if (!heading(report, /test data/)) p.push('qa-report.md has no "Test data" section (created / removed, or "none")');
     const scenText = read(work, 'test-scenarios.md') ?? '';
+    p.push(...countsMismatch(work, scenText, report));
     const v = qcVerdict({ scenarios: scenText, report, baText: read(work, 'ba.md') ?? '' });
     const said = VERDICT_LINE.exec(report.split(/\r?\n/).slice(0, 8).join('\n'))?.[1]?.toUpperCase();
     if (said !== v.verdict) p.push(`qa-report.md must open with "Verdict: ${v.verdict}" (from nqt.mjs qc-verdict${v.reasons.length ? `: ${v.reasons.join('; ')}` : ''})${said ? `, not ${said}` : ''}`);

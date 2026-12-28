@@ -42,3 +42,15 @@ Walk every checklist item against every section it applies to. For each miss wri
 ## Return (≤10 lines)
 
 The verdict, the number of questions per checklist item, the ids of requirements without a TC and of TCs that cannot be verified, file written.
+
+## `TASK=scenarios`: the tests against the brief, before they run
+
+Read `WORK/ticket-brief.md` and `WORK/test-scenarios.md` only. Write `WORK/scenario-check.md`, one line per scenario id:
+
+`- TC1 · asked | not asked | contradicts — <the words of the brief it rests on, or what is wrong>`
+
+- `asked`: a criterion, a change point or a re-check point of the brief wants exactly this (a regression scenario guards what must not change: that is asked).
+- `not asked`: it expects something no part of the brief asks for.
+- `contradicts`: the brief says otherwise than the expected result (quote both).
+
+Do not judge the method, the data or the wording of the steps. Return the counts and each `not asked` or `contradicts` line.

@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path';
 
 // Each result file with the step that makes it out of date when reopened (or any earlier step).
 const RESULTS = [
-  ['review', 'review.md'], ['review', 'superpowers-review.md'],
+  ['review', 'review.md'], ['review', 'superpowers-review.md'], ['review', 'review/findings.json'],
+  ['converge', 'progress/qc.md'], ['converge', 'progress/qc-heads.json'],
   ['converge', 'qa-report.md'], ['converge', 'summary/test-results.md'], ['converge', 'summary/img'], ['converge', 'ui'],
   ['report', 'final-report.md'],
   ['final-checks', 'final-checks.json'], ['final-checks', 'checks'],

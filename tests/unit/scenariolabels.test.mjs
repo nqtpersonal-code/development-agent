@@ -33,7 +33,7 @@ test('check-work review: each finding says who fixes it, each criterion points t
   const msgs = () => checkWork(w, 'review').problems.join('\n');
   assert.match(msgs(), /finding without "who:/);
   assert.match(msgs(), /TC2 has no line under "Ticket satisfied"/);
-  writeFileSync(join(w, 'review.md'), '## Findings\n- important · who: dev · the total skips refunds ([a.ts:3](a.ts#L3))\n## Ticket satisfied\n- TC1 · [a.ts:3](a.ts#L3)\n- TC2 · not seen met\n');
+  writeFileSync(join(w, 'review.md'), '## Findings\n- F1 · important · who: dev · the total skips refunds ([a.ts:3](a.ts#L3))\n## Ticket satisfied\n- TC1 · [a.ts:3](a.ts#L3)\n- TC2 · not seen met\n');
   assert.equal(msgs(), '');
 });
 

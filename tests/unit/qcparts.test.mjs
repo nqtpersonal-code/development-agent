@@ -17,12 +17,12 @@ function work(ids, progress) {
 const ids = Array.from({ length: 14 }, (_, i) => `TC${i + 1}`);
 
 test('a long round is cut into parts that leave out what this round already has', () => {
-  assert.deepEqual(qcParts(work(ids), { round: 1 }), [ids.slice(0, 6), ids.slice(6, 12), ids.slice(12)]);
+  assert.deepEqual(qcParts(work(ids), { round: 1 }).parts, [ids.slice(0, 6), ids.slice(6, 12), ids.slice(12)]);
   const done = '- R1 TC1 · pass · ok\n- R2 TC2 · pass · ok\n';
-  assert.deepEqual(qcParts(work(ids, done), { round: 2 })[0][0], 'TC1');
-  assert.equal(qcParts(work(ids, done), { round: 2 }).flat().length, 13);
+  assert.deepEqual(qcParts(work(ids, done), { round: 2 }).parts[0][0], 'TC1');
+  assert.equal(qcParts(work(ids, done), { round: 2 }).parts.flat().length, 13);
 });
 
 test('a short round stays whole', () => {
-  assert.deepEqual(qcParts(work(['TC1', 'P1', 'R1']), { round: 1 }), [['TC1', 'P1', 'R1']]);
+  assert.deepEqual(qcParts(work(['TC1', 'P1', 'R1']), { round: 1 }).parts, [['TC1', 'P1', 'R1']]);
 });
