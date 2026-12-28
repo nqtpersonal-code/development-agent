@@ -14,7 +14,7 @@
 ├── patterns/<pack>/index.md     global pattern library
 ├── runtime/                     only the DB drivers your projects use (pg, mysql2 or mssql) and playwright, each installed when first needed
 ├── retro/changes.md             every workflow or agent change a retro applied, with the measure to watch (read by the next retro)
-├── reviews/<project>/<branch>/  /nqt:review-branch results
+├── reviews/<project>/<branch>/  /nqt:review-branch results: checks.md (written by script; ids S, R, F, P), reach.md, review.md (a verdict per id under "## Script checks", checked by `check-work --step review-branch`)
 ├── projects/_map.json            remembered project names (git remote → project, or folder → project)
 ├── projects/<project>/
 │   ├── project.md

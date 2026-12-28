@@ -67,13 +67,14 @@ import { ownerWordProblems } from './lib/ownerwords.mjs';
 import { qcVerdict } from './lib/qcverdict.mjs';
 import { scenarioLabels, missingLabels } from './lib/scenariolabels.mjs';
 import { diffReach } from './lib/diffreach.mjs';
+import { branchChecks, checksText } from './lib/branchchecks.mjs';
 import { runSql } from './lib/sql.mjs';
 import { appCheck, stopApps } from './lib/appcheck.mjs';
 import { parseTicketRef } from './lib/githost.mjs';
 import { ticketAuth } from './lib/ticketauth.mjs';
 import { auditPitfalls, parsePitfalls, pitfallsChecked } from './lib/pitfalls.mjs';
 import { changeOf, pairedFiles, plannedFiles, selectRules, ruleDirs, severityMap, deliverablesFor } from './lib/reviewscope.mjs';
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 
 function projectContext(args) {
   const dataDir = getDataDir();
@@ -171,6 +172,9 @@ function appPolicyFor(root, explicit) {
     return project ? appPolicyOf(projectConfig(dataDir, project).project?.appPolicy) : 'auto';
   } catch { return 'auto'; }
 }
+
+const reachRows = (list) => list.flatMap((c) => (c.uses.length ? c.uses.map((u) => `| ${c.name} | ${c.kind} | ${c.change} | ${u.file}:${u.line} |`) : [`| ${c.name} | ${c.kind} | ${c.change} | none found |`]));
+const reachTable = (rows) => `| thing | kind | change | used at |\n|---|---|---|---|\n${rows.join('\n')}\n`;
 
 const commands = {
   init() {
@@ -882,10 +886,10 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const root = resolve(args.root ?? process.cwd());
     if (typeof args.base !== 'string') throw new Error('usage: diff-reach --root <dir> --base <branch> [--head <branch>] [--out <file.md>]');
     const list = diffReach({ root, base: args.base, head: typeof args.head === 'string' ? args.head : 'HEAD' });
-    const rows = list.flatMap((c) => (c.uses.length ? c.uses.map((u) => `| ${c.name} | ${c.kind} | ${c.change} | ${u.file}:${u.line} |`) : [`| ${c.name} | ${c.kind} | ${c.change} | none found |`]));
+    const rows = reachRows(list);
     if (typeof args.out === 'string') {
       mkdirSync(dirname(resolve(args.out)), { recursive: true });
-      writeFileSync(args.out, `| thing | kind | change | used at |\n|---|---|---|---|\n${rows.join('\n')}\n`);
+      writeFileSync(args.out, reachTable(rows));
     }
     console.log(`diff-reach: ${list.length} changed name(s), ${list.reduce((n, c) => n + c.uses.length, 0)} use(s) outside the change${typeof args.out === 'string' ? ` → ${slash(args.out)}` : ''}`);
     if (typeof args.out !== 'string') rows.slice(0, 30).forEach((r) => console.log(r));
@@ -1205,6 +1209,18 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     mkdirSync(work, { recursive: true });
     const changed = git('diff', '--name-only', `${base}...${ref}`).stdout.split(/\r?\n/).filter(Boolean).length;
     const current = git('rev-parse', '--abbrev-ref', 'HEAD').stdout.trim();
+    // An earlier review of this branch must not pass for the new one.
+    for (const f of ['review.md', 'progress']) {
+      if (!existsSync(join(work, f))) continue;
+      const old = join(work, f === 'review.md' ? 'review.previous.md' : 'progress.previous');
+      rmSync(old, { recursive: true, force: true });
+      renameSync(join(work, f), old);
+    }
+    const pitfallsFile = join(getDataDir(), 'projects', String(project), 'pitfalls.md');
+    const checks = branchChecks({ root, base, head: ref, pitfallsText: existsSync(pitfallsFile) ? readFileSync(pitfallsFile, 'utf8') : '' });
+    writeFileSync(join(work, 'checks.md'), checksText(checks, { branch: ref, base }));
+    writeFileSync(join(work, 'reach.md'), reachTable(reachRows(checks.reach)));
+    console.log(`checks: ${slash(join(work, 'checks.md'))} (switched off: ${checks.silenced.length}, changed names: ${checks.names.length}, paired files: ${checks.paired.length}, pitfalls: ${checks.pitfalls.length})`);
     console.log(`WORK="${slash(work)}"\nBRANCH=${ref}\nBASE=${base}\nchanged files: ${changed}\nchecked out: ${current === args.branch ? 'yes' : 'no'}`);
     return 0;
   },

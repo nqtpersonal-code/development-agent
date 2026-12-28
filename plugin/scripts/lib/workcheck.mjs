@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { checkIds } from './branchchecks.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { criteriaIds, changePointFiles, MUST, FORBID, tcPattern } from './plancheck.mjs';
@@ -219,6 +220,21 @@ function pitfallProblems(work, scenarios, dataDir) {
 }
 
 const CHECKS = {
+  // A review without a ticket: every item the script found has a verdict.
+  'review-branch'(work, p) {
+    const checks = needFile(work, 'checks.md', p);
+    const review = needFile(work, 'review.md', p);
+    if (!checks || !review) return;
+    const verdicts = (section(review, /script checks/) ?? '').split(/\r?\n/);
+    for (const id of checkIds(checks)) {
+      if (!verdicts.some((l) => new RegExp(`^\\s*(?:[-*+]|\\|)\\s*\\**${id}\\b\\**\\s*[·:|—-]\\s*\\S`).test(l))) p.push(`${id} has no verdict under "## Script checks" in review.md (\`- ${id} · finding <n> | not a problem: <why>\`)`);
+    }
+    if (tableRows(read(work, 'reach.md') ?? '').length > 1 && !heading(review, /used outside the diff/)) p.push('review.md has no "Used outside the diff" table: judge each row of reach.md');
+    const findings = section(review, /findings/) ?? '';
+    for (const l of findings.split(/\r?\n/).filter((x) => /^\s*(?:[-*+]|\d+[.)]|\|)/.test(x) && /\b(critical|important|minor)\b/i.test(x))) {
+      if (!/\bwho\s*:\s*(dev|qa|owner)\b/i.test(l)) p.push(`review.md: finding without "who: dev | qa | owner": ${l.trim().slice(0, 100)}`);
+    }
+  },
   analysis(work, p, warnings, root, _base, dataDir) {
     const impact = needFile(work, 'trace/impact.md', p);
     if (impact) {
