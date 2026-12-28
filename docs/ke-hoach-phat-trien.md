@@ -64,3 +64,11 @@ Chưa làm, vì chưa có Sonar để thử. Làm khi một project bắt đầu
 ## Ghi chú
 
 <!-- Ghi ý tưởng, lỗi mới gặp hoặc quyết định ở đây, mỗi dòng kèm ngày. -->
+
+- 28/12/2026 · Xây các mẫu giao diện responsive để chuẩn hoá code khi làm màn hình.
+- 28/12/2026 · Tách thành 3 module liên kết với nhau:
+  - **dev**: plugin hiện tại;
+  - **qa** (mới): chuyên sâu cho kiểm thử;
+  - **ba** (mới): chuyên sâu cho phân tích nghiệp vụ.
+
+  Cần chốt khi thiết kế: ba module trao đổi với nhau bằng file nào (ví dụ brief, kịch bản kiểm thử), mỗi module có chạy riêng được không, và phần ba, qa đang có trong dev giữ lại đến đâu.
