@@ -10,6 +10,16 @@ export function sameTicketBranches(branchNames, ticket) {
   return branchNames.map((b) => b.trim().replace(/^\*\s*/, '').replace(/^remotes\//, '')).filter((b) => re.test(b));
 }
 
+// The ticket title as the slug part of a branch name: ASCII, lower case, at most 40 characters.
+export const slugOf = (title) => String(title ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd')
+  .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'work';
+
+// branchPattern with {ticket} and {slug}; the printed prefix replaces its first part.
+export function branchName({ pattern = 'feature/{ticket}-{slug}', prefix, ticket, title }) {
+  const name = String(pattern).replaceAll('{ticket}', String(ticket).replace(/^#/, '')).replaceAll('{slug}', slugOf(title));
+  return name.includes('/') ? `${prefix}/${name.slice(name.indexOf('/') + 1)}` : name;
+}
+
 const DEFAULT_PREFIX = { bug: 'bugfix', hotfix: 'hotfix' };
 export function prefixFor(cfgProject = {}, { kind, labels = [] } = {}) {
   const map = cfgProject.branchPrefixes ?? {};

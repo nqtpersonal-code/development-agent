@@ -61,3 +61,51 @@ test('branch-check lists same-ticket branches and dirty files, restoring only th
 test('a date in a branch name is not the ticket number', () => {
   assert.deepEqual(sameTicketBranches(['release/2024-12-01', 'hotfix/12-03-x', 'feature/12-fix', 'feature/a-12'], '12'), ['feature/12-fix', 'feature/a-12']);
 });
+
+async function scratchRepo() {
+  const { execFileSync, spawnSync } = await import('node:child_process');
+  const { writeFileSync, mkdirSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const { tmp } = await import('../helpers/tmp.mjs');
+  const repo = tmp();
+  const g = (...a) => execFileSync('git', a, { cwd: repo, encoding: 'utf8' }).trim();
+  g('init', '-q', '-b', 'main'); g('config', 'user.email', 't@t'); g('config', 'user.name', 't');
+  writeFileSync(join(repo, 'a.txt'), 'one\n'); g('add', '.'); g('commit', '-qm', 'x');
+  const data = tmp();
+  mkdirSync(join(data, 'projects', 'p'), { recursive: true });
+  writeFileSync(join(data, 'projects', 'p', 'project.md'), '---\nname: p\nbaseBranch: main\nbranchPattern: feature/{ticket}-{slug}\n---\n');
+  const script = fileURLToPath(new URL('../../plugin/scripts/nqt.mjs', import.meta.url));
+  const run = (...a) => spawnSync(process.execPath, [script, ...a], { encoding: 'utf8', env: { ...process.env, NQT_DATA_DIR: data } });
+  return { repo, g, data, run, join, writeFileSync, tmp };
+}
+
+test('branch-check --create makes the ticket branch from the base and prints it', async () => {
+  const { repo, g, run } = await scratchRepo();
+  const r = run('branch-check', '--root', repo, '--ticket', '7', '--project', 'p', '--base', 'origin/main', '--create', 'Trang Học sinh: SĐT phụ huynh');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /branch: feature\/7-trang-hoc-sinh-sdt-phu-huynh/);
+  assert.equal(g('rev-parse', '--abbrev-ref', 'HEAD'), 'feature/7-trang-hoc-sinh-sdt-phu-huynh');
+  assert.match(run('branch-check', '--root', repo, '--ticket', '7', '--project', 'p', '--create', 'again').stdout, /branch: feature\/7-trang-hoc-sinh-sdt-phu-huynh \(already on it\)/);
+});
+
+test('branch-check --create makes nothing when the tree is dirty or another branch holds the ticket', async () => {
+  const { repo, g, run, join, writeFileSync } = await scratchRepo();
+  writeFileSync(join(repo, 'a.txt'), 'two\n');
+  assert.match(run('branch-check', '--root', repo, '--ticket', '7', '--project', 'p', '--create', 'x').stdout, /branch: not created — /);
+  assert.equal(g('rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+  g('checkout', '-q', '--', 'a.txt'); g('branch', 'bugfix/7-old');
+  assert.match(run('branch-check', '--root', repo, '--ticket', '7', '--project', 'p', '--create', 'x').stdout, /branch: not created — /);
+  assert.equal(g('rev-parse', '--abbrev-ref', 'HEAD'), 'main');
+});
+
+test('check-work implement refuses commits on the base branch', async () => {
+  const { repo, g, data, join, writeFileSync, tmp } = await scratchRepo();
+  const { checkWork } = await import('../../plugin/scripts/lib/workcheck.mjs');
+  const { newState } = await import('../../plugin/scripts/lib/state.mjs');
+  const w = tmp();
+  writeFileSync(join(w, 'state.json'), JSON.stringify(newState('p', '7')));
+  assert.match(checkWork(w, 'implement', { root: repo, dataDir: data }).problems.join('\n'), /on the base branch main/);
+  g('switch', '-q', '-c', 'feature/7-x');
+  assert.doesNotMatch(checkWork(w, 'implement', { root: repo, dataDir: data }).problems.join('\n'), /base branch/);
+});

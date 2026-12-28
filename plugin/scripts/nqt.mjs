@@ -53,7 +53,7 @@ import { lockTests } from './lib/testlock.mjs';
 import { approveProposal, briefAgainstProposal, nextPart, proposalGate, proposalLines, proposalProblems, runnerGate } from './lib/proposal.mjs';
 import { proposalComment } from './lib/proposalcomment.mjs';
 import { openFile } from './lib/openfile.mjs';
-import { sameTicketBranches, prefixFor, dirtyVerdict } from './lib/branchcheck.mjs';
+import { sameTicketBranches, prefixFor, dirtyVerdict, branchName } from './lib/branchcheck.mjs';
 import { logEvent } from './lib/events.mjs';
 import { fetchMrSource, fetchTicketComments, writeFeedbackSource } from './lib/feedbacksrc.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
@@ -1145,7 +1145,8 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (!same.length) console.log('same-ticket branches: none');
     for (const b of same) console.log(`same-ticket branch: ${b}${base ? ` · merged into ${base}: ${merged.has(b) ? 'yes' : 'no'}` : ''}`);
     const labels = typeof args.labels === 'string' ? args.labels.split(',').map((x) => x.trim()).filter(Boolean) : [];
-    console.log(`prefix: ${prefixFor(fm, { kind: typeof args.kind === 'string' ? args.kind : undefined, labels })}`);
+    const prefix = prefixFor(fm, { kind: typeof args.kind === 'string' ? args.kind : undefined, labels });
+    console.log(`prefix: ${prefix}`);
     const status = (git('status', '--porcelain') ?? '').split(/\r?\n/).filter(Boolean);
     const diffs = {};
     for (const l of status) { const f = l.slice(3).trim().replace(/^.* -> /, ''); if (!l.startsWith('??')) diffs[f] = git('diff', '--unified=0', '--', f) ?? ''; }
@@ -1154,6 +1155,22 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     for (const f of v.restore) { if (git('checkout', '--', f) !== null) console.log(`restored: ${f} (ignoreDirty)`); }
     for (const a of v.ask) console.log(`dirty: ${a.file}${a.onlyTimestamp ? ' (only a date or time line changed: it may belong in ignoreDirty)' : ''}`);
     if (!v.ask.length) console.log('working tree: clean');
+    // --create <title>: the branch is made here, not left to whoever reads these lines.
+    if (args.create !== undefined) {
+      const want = branchName({ pattern: typeof fm.branchPattern === 'string' ? fm.branchPattern : undefined, prefix, ticket: args.ticket, title: args.create === true ? '' : args.create });
+      const current = (git('rev-parse', '--abbrev-ref', 'HEAD') ?? '').trim();
+      const others = same.filter((b) => b.replace(/^origin\//, '') !== current);
+      const onTicket = same.includes(current);
+      if (onTicket && !others.length) console.log(`branch: ${current} (already on it)`);
+      else if (others.length) console.log(`branch: not created — another branch of this ticket exists (${others.join(', ')}): ask the owner`);
+      else if (v.ask.length) console.log('branch: not created — the working tree has changes of the owner: ask first');
+      else {
+        const baseName = base ? base.replace(/^origin\//, '') : typeof fm.baseBranch === 'string' ? fm.baseBranch : null;
+        const from = baseName && [`origin/${baseName}`, baseName].find((b) => git('rev-parse', '--verify', '--quiet', `${b}^{commit}`) !== null);
+        if (git('switch', '-c', want, ...(from ? [from] : [])) !== null) console.log(`branch: ${want}${from ? ` (from ${from})` : ''}`);
+        else console.log(`branch: not created — git could not make ${want}`);
+      }
+    }
     return 0;
   },
   // event <WORK> --kind k --found step --started step --could-catch step --why w --text-file f: a mistake found after the step that made it.

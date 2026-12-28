@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { criteriaIds, changePointFiles, MUST, FORBID, tcPattern } from './plancheck.mjs';
@@ -135,6 +136,18 @@ function lockProblems(work, p) {
 // The scenarios test-scenarios.md defines: an id that opens a line, a list item or a table row,
 // or the first id in a heading. Ids only mentioned in the text (or a room "P205") do not count.
 const SCENARIO = '(?:TC\\d+|[PXR]\\d{1,2})[a-z]?\\b';
+// The ticket's commits must be on its own branch, never on the base branch.
+function onBaseBranch(work, root, dataDir) {
+  if (!dataDir) return [];
+  try {
+    const fm = projectConfig(dataDir, readState(work).project).project ?? {};
+    const bases = [].concat(typeof fm.baseBranch === 'object' && fm.baseBranch ? Object.values(fm.baseBranch) : fm.baseBranch ?? []).map(String);
+    const r = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: root, encoding: 'utf8' });
+    const current = (r.stdout ?? '').trim();
+    return current && bases.includes(current) ? [`the work is on the base branch ${current}, not on a ticket branch: run branch-check --create and move the ticket's commits there (ask the owner before rewriting ${current})`] : [];
+  } catch { return []; }
+}
+
 // A link with a bare % is not percent-encoding: keep it as written.
 const safeDecode = (u) => { try { return decodeURI(u); } catch { return u; } };
 
@@ -268,13 +281,14 @@ const CHECKS = {
     p.push(...capped(sc.problems, 'scenario problems'));
     warnings.push(...sc.warnings);
   },
-  implement(work, p, warnings, root, base) {
+  implement(work, p, warnings, root, base, dataDir) {
     const notes = needFile(work, 'implementation-notes.md', p);
     // With the project folder known: the change is committed and nothing is left in the working tree.
     if (root) {
       const c = commitProblems({ root, base });
       p.push(...c.problems);
       warnings.push(...c.warnings);
+      p.push(...onBaseBranch(work, root, dataDir));
     }
     // A bug handled because the request needs it must name the requirement it protects, so "fixed on the way" cannot pass as this.
     for (const l of (sectionOf(notes ?? '', 'Handled because the request needs it') ?? '').split(/\r?\n/).filter((x) => /^\s*[-*]\s+\S/.test(x) && !/^\s*[-*]\s*(none|không có)\.?\s*$/i.test(x))) {
