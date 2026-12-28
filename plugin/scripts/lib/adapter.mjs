@@ -95,7 +95,9 @@ export function resolveDbUrl(projectRoot, fm = {}) {
   if (/\.json$/i.test(fm.dbEnvFile)) return readAppSettings(join(projectRoot, fm.dbEnvFile), fm.dbConnectionName);
   const env = readEnv(join(projectRoot, fm.dbEnvFile));
   if (fm.dbEnvVar) return env[fm.dbEnvVar] ?? null;
-  const p = (k) => env[`${fm.dbEnvPrefix ?? 'DB_'}${k}`];
+  // the usual spellings: DB_USER / DB_USERNAME, DB_PASSWORD / DB_PASS, DB_NAME / DB_DATABASE (first non-empty wins)
+  const ALT = { USER: ['USER', 'USERNAME'], PASSWORD: ['PASSWORD', 'PASS'], NAME: ['NAME', 'DATABASE'] };
+  const p = (k) => (ALT[k] ?? [k]).map((a) => env[`${fm.dbEnvPrefix ?? 'DB_'}${a}`]).find((v) => v !== undefined && v !== '');
   if (!p('HOST')) return env.DATABASE_URL ?? null;
   const engine = { mysql: 'mysql', sqlserver: 'sqlserver' }[fm.dbEngine] ?? 'postgresql';
   const auth = p('USER') ? `${encodeURIComponent(p('USER'))}${p('PASSWORD') ? ':' + encodeURIComponent(p('PASSWORD')) : ''}@` : '';

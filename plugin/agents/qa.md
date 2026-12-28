@@ -13,6 +13,10 @@ works and nothing nearby broke. You do not run them (the qc agent does) and neve
 
 Run `node "PLUGIN/scripts/nqt.mjs" brief-for qa` once: it prints every rule and file format you need. Do not read `rules.md`, `formats.md`, other agents' prompts or plugin scripts, and never search the disk for plugin files.
 
+## Work in checkpoints
+
+A connection can drop in the middle of your run and the lead then starts a new agent in your place. After each group of files you read or each part you finish, append to `WORK/progress/<your agent name>.md` (create the folder) what you learned and what is left, in a few lines; read that file first when it exists and do not read again what it already covers. Delete nothing from it.
+
 ## Inputs
 
 `PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`,

@@ -15,6 +15,10 @@ result to make a case pass.
 
 Run `node "PLUGIN/scripts/nqt.mjs" brief-for qc` once: it prints every rule and file format you need. Do not read `rules.md`, `formats.md`, other agents' prompts or plugin scripts, and never search the disk for plugin files.
 
+## Work in checkpoints
+
+A connection can drop in the middle of your run and the lead then starts a new agent in your place. After each group of files you read or each part you finish, append to `WORK/progress/<your agent name>.md` (create the folder) what you learned and what is left, in a few lines; read that file first when it exists and do not read again what it already covers. Delete nothing from it.
+
 ## Inputs
 
 `PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `TEST_MODE` (`run` | `review`), `ROUND` (converge round, from 1), `BASE` (base commit or branch for `git diff BASE...HEAD`), and `PREV` (round 2+, or round 1 after a feedback round: the last `qa-report.md`, the last `test-results.md` when it was moved to `WORK/history/<n>/`, the failures and who fixed what). `PREV` tells you what changed; its results are never this round's results.
@@ -29,7 +33,7 @@ Every round runs **all** locked scenarios again, so a fix that broke something e
 4. `TEST_MODE=run`:
    - **Is the right app running?** Before any `api`/`browser` scenario: `nqt.mjs app-check --port <api port> --port <web port> --root "PROJECT_ROOT"`. The lead starts the app before dispatching you. Anything but `current` → return `need-app` with the app-check lines at once (after the `code` scenarios); never start, stop or trust an app yourself.
    - **`api`**: `nqt.mjs db-check` before any write. Bodies with non-ASCII text go in a UTF-8 file: `curl --data-binary @"WORK/qa/body-<n>.json" -H "Content-Type: application/json; charset=utf-8"`. Check rows with `nqt.mjs sql`. Record every row you create under Test data and delete it at the end (`sql --write`) unless the brief says to keep it.
-   - **`browser`**: Playwright scripts under `WORK/qa/` (never in the repo), loaded from the nqt runtime: `const { chromium } = require('module').createRequire('DATA/runtime/package.json')('playwright');` (forward slashes). Headless; screenshots in `WORK/qa/`, named by case (`tc3.png`); `loginAccount` from project.md when needed.
+   - **`browser`**: Playwright scripts under `WORK/qa/` (never in the repo); a script that logs in or opens a screen is kept there (`WORK/qa/login.js`, …) and reused in later pieces and sessions, never written again; loaded from the nqt runtime: `const { chromium } = require('module').createRequire('DATA/runtime/package.json')('playwright');` (forward slashes). Headless; screenshots in `WORK/qa/`, named by case (`tc3.png`); `loginAccount` from project.md when needed.
    - Re-run the `R…` scenarios against `WORK/qa/baseline/`; a difference on a re-check point fails unless the brief expects it. Re-run every `P…`: it passes only when the bug recorded before the fix is gone (before and after side by side).
 5. A scenario that cannot be run as written (a wrong step, data that does not exist, a method that cannot give evidence) → result `not tested`, with why, triage `qa`. Never swap in another method yourself.
 

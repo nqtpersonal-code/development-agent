@@ -14,7 +14,7 @@ export function parsePoDecisions(text) {
   const out = {};
   for (const block of String(text).split(/^### /m).slice(1)) {
     const head = block.split(/\r?\n/)[0];
-    const id = head.split('·')[0].trim();
+    const id = head.trim().split(/\s/)[0];
     const field = (name) => (block.match(new RegExp(`\\*\\*${name}\\*\\*:\\s*([\\s\\S]*?)(?=\\n\\*\\*|\\n###|$)`, 'i')) || [, ''])[1].trim();
     out[id] = {
       tags: [...head.matchAll(/\[([A-Z ]+)\]/g)].map((m) => m[1]),

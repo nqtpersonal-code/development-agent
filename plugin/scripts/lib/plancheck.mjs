@@ -73,11 +73,30 @@ export function planChanges(plan, file) {
   });
 }
 
+// Unit tests, lint and type checks run only in the final checks: a plan step that runs one is sent back.
+const RUNS = /\b(vitest|jest|mocha|pytest|eslint|tsc|ng test|npm (?:run )?(?:test|lint|typecheck)|yarn (?:test|lint)|pnpm (?:test|lint)|dotnet test|go test|mvn test|gradle test)\b/i;
+const NOT_A_RUN = /\b(do not|don't|never|not run|no need|without|skip|không (?:chạy|được)|đừng)\b/i;
+export function stepsThatRunChecks(plan) {
+  const out = [];
+  let task = null;
+  for (const line of String(plan).split(/\r?\n/)) {
+    const h = line.match(/^#{2,3}\s+Task\s+(\d+)/);
+    if (h) { task = h[1]; continue; }
+    if (!task || !RUNS.test(line) || NOT_A_RUN.test(line)) continue;
+    // only a line that tells the dev to do something: a step, a bullet or a command in a code block / backticks
+    if (/^\s*(?:[-*]\s+(?:\[[ x]\]\s*)?|\d+[.)]\s+|\$\s*|>\s*)/.test(line) || /`[^`]*\b(vitest|jest|mocha|pytest|eslint|tsc|npm|yarn|pnpm|npx|dotnet|go|mvn|gradle)\b[^`]*`/i.test(line)) {
+      out.push(`Task ${task}: ${line.trim().replace(/\s+/g, ' ').slice(0, 120)}`);
+    }
+  }
+  return out;
+}
+
 export function planCheck({ brief, plan, outOfScopeCriteria = [] }) {
   const inPlan = (s) => plan.includes(s) || plan.includes(s.split('/').pop());
   const uncoveredCriteria = criteriaIds(brief).filter((id) => !outOfScopeCriteria.includes(id) && !tcPattern(id).test(plan));
   const missingMustPatch = changePointFiles(brief, MUST).filter((f) => !inPlan(f));
   const touchesForbidden = changePointFiles(brief, FORBID).filter((f) => planChanges(plan, f));
-  const verdict = uncoveredCriteria.length || missingMustPatch.length || touchesForbidden.length ? 'revise' : 'pass';
-  return { verdict, uncoveredCriteria, missingMustPatch, touchesForbidden };
+  const runsChecks = stepsThatRunChecks(plan);
+  const verdict = uncoveredCriteria.length || missingMustPatch.length || touchesForbidden.length || runsChecks.length ? 'revise' : 'pass';
+  return { verdict, uncoveredCriteria, missingMustPatch, touchesForbidden, runsChecks };
 }

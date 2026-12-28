@@ -132,3 +132,10 @@ test('contract-check: a side that belongs to a later wave is skipped', () => {
   const r = contractCheck({ plan: p, wave: 1, waves: w, read: (f) => (f === 'api/a.ts' ? '/attendance/monthly studentId rate' : null) });
   assert.deepEqual(r.problems, []);
 });
+
+test('a plan whose tasks use two # (the writing-plans layout) is read too; Needs with no heading found is an error', () => {
+  const p = '# Plan\n\n## Task 1: a\n**Needs:** none\n**Files:** `a.ts`\n\n## Task 2: b\n**Needs:** Task 1\n**Files:** `b.ts`\n\n## Task 3: c\n**Needs:** Task 1\n**Files:** `c.ts`\n';
+  assert.deepEqual(planWaves(p).waves, [[1], [2, 3]]);
+  const lost = planWaves('# Plan\n\n**Needs:** none\n\nTask one: a\n');
+  assert.match(lost.errors.join(), /no task heading was found/);
+});

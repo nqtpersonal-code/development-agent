@@ -7,6 +7,7 @@ import { killTree } from './proc.mjs';
 import { STEPS, progress, readState, setWaiting } from './state.mjs';
 import { acquireRunnerLock } from './runnerlock.mjs';
 import { usageLimit, waitFor } from './usagelimit.mjs';
+import { MAX_SOFT_STALLS, RETRY_PAUSES_MS, isConnectionError, wroteWork } from './netretry.mjs';
 
 // Autopilot runner: one fresh headless Claude Code session per leg of the ticket
 // (a leg ends at a /clear boundary), so no session drags the whole ticket's context.
@@ -41,7 +42,7 @@ export function checkDenials({ runTests, runChecks, runApp } = {}) {
 // of what a session holds before it does anything. No MCP server either (the sessions were never allowed
 // to call one): they connect a few seconds in, and without ToolSearch their tools then land in front of
 // the conversation, which loses its cache and is written again at full price.
-const TOOLS = 'Agent,Skill,Bash,PowerShell,Read,Write,Edit,Glob,Grep,TodoWrite';
+const TOOLS = 'Agent,SendMessage,Skill,Bash,PowerShell,Read,Write,Edit,Glob,Grep,TodoWrite';
 const SETTINGS = {
   disableBundledSkills: true,
   permissions: { deny: ['claude', 'claude-code-guide', 'Plan', 'statusline-setup', 'nqt:proposer'].map((a) => `Agent(${a})`) },
@@ -129,12 +130,15 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
   let cost = 0;
   let stalled = 0;
   let waitedMs = 0;
+  let cuts = 0; // connection errors in a row
+  let soft = 0; // sessions in a row that finished no step but left notes or results
   // A wait from an earlier interactive session: nobody answers it here, and it would end this run
   // after every session. The question itself stays open in the Q&A log.
   if (readState(work)?.waitingFor) setWaiting(work, null);
   let before = readState(work);
   for (let i = 1; i <= maxSessions; i++) {
     const id = randomUUID();
+    const startedAt = Date.now();
     log(`session ${i} begins: ${id}`); // names its transcript, for tools/token-report.mjs --log
     onSessionId(id); // before it starts: a runner killed at any moment leaves its trace
     const progress = sessionProgress(log);
@@ -173,13 +177,28 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
       before = s ?? before;
       continue;
     }
+    // The connection dropped (in the lead's own session): the state file says where to go on, so start a fresh session, up to three times in a row.
+    if (meta.is_error && isConnectionError(meta.result)) {
+      cuts += 1;
+      if (cuts > RETRY_PAUSES_MS.length) return stop('error', `the connection was cut ${cuts} times in a row: ${String(meta.result ?? '').slice(0, 200)}`);
+      log(`retry: connection error (${cuts} of ${RETRY_PAUSES_MS.length}), a fresh session starts in ${RETRY_PAUSES_MS[cuts - 1] / 1000} s`);
+      await sleep(RETRY_PAUSES_MS[cuts - 1]);
+      i -= 1;
+      before = s ?? before;
+      continue;
+    }
+    cuts = 0;
     if (meta.is_error) return stop('error', String(meta.result ?? '').slice(0, 300));
     if (!s) return stop('error', 'the session did not create the ticket state');
     if (s.current === 'done' || s.steps?.report === 'done') return stop('finished');
     if (s.waitingFor && ['question', 'approval'].includes(s.waitingFor.kind)) return stop('needs-owner', s.waitingFor.text);
     if (cost >= maxCostUsd) return stop('cost-cap', `$${cost.toFixed(2)} of $${maxCostUsd}`);
     const progressed = !before || s.current !== before.current || doneCount(s) !== doneCount(before);
-    stalled = progressed ? 0 : stalled + 1;
+    // No step finished, but the session wrote notes or results (a long step done in pieces): that is work, up to six sessions in a row.
+    const worked = !progressed && wroteWork(work, startedAt);
+    if (worked && soft < MAX_SOFT_STALLS) { soft += 1; log('progress: no step finished, but the session wrote notes or results; not counted as stuck'); }
+    else stalled = progressed ? 0 : stalled + 1;
+    if (progressed) soft = 0;
     if (stalled >= 2) return stop('stuck', `no step finished in the last two sessions (at ${s.current})`);
     before = s;
   }

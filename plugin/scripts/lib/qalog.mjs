@@ -72,7 +72,7 @@ export function questionText(file, q) {
   if (!/^Q\d+$/.test(q)) throw new Error(`a question id is Q<n>, got: ${q}`);
   const lines = readFileSync(file, 'utf8').split(/\r?\n/);
   const start = lines.findIndex((l) => OPENS.exec(l)?.[2] === q);
-  if (start < 0) throw new Error(`no ${q} in ${file}`);
+  if (start < 0) throw new Error(`no ${q} in ${file}: a question opens a line as "- Q1 · text", "1. Q1 · text" or "### Q1 · text"`);
   const isHeading = Boolean(OPENS.exec(lines[start])[1]);
   const out = [lines[start].replace(OPENS, '')];
   for (let i = start + 1; i < lines.length; i++) {

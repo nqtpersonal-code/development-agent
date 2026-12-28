@@ -91,3 +91,15 @@ test('resolveDbUrl reads a URL variable or builds one from host/port parts', () 
   );
   assert.equal(resolveDbUrl(fx, { dbUrl: 'mysql://u@localhost/x' }), 'mysql://u@localhost/x');
 });
+
+test('resolveDbUrl accepts DB_USERNAME, DB_PASS and DB_DATABASE as well as DB_USER, DB_PASSWORD and DB_NAME', async () => {
+  const { resolveDbUrl } = await import('../../plugin/scripts/lib/adapter.mjs');
+  const { writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmp } = await import('../helpers/tmp.mjs');
+  const root = tmp();
+  writeFileSync(join(root, '.env'), 'DB_HOST=h\nDB_PORT=5432\nDB_USERNAME=u1\nDB_PASS=p1\nDB_DATABASE=d1\n');
+  assert.equal(resolveDbUrl(root, { dbEnvFile: '.env' }), 'postgresql://u1:p1@h:5432/d1');
+  writeFileSync(join(root, '.env'), 'DB_HOST=h\nDB_USER=a\nDB_USERNAME=b\nDB_PASSWORD=\nDB_PASS=z\nDB_NAME=n\n');
+  assert.equal(resolveDbUrl(root, { dbEnvFile: '.env' }), 'postgresql://a:z@h/n');
+});

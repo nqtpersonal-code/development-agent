@@ -32,7 +32,9 @@ export function sessionProgress(log, { now = Date.now, everyMs = EVERY_MS } = {}
       agents.delete(e.tool_use_id);
       const used = Number(e.usage?.total_tokens) || 0;
       if (used) spent.set(a.name, (spent.get(a.name) ?? 0) + used);
-      log(`  agent ${a.name}: ${e.status === 'completed' ? 'done' : e.status} (${took(now() - a.since)}, ${calls(a.calls)}${used ? `, ${thousands(used)} tokens` : ''})`);
+      // an agent that did not complete says why when the stream does (a cut connection, a time limit)
+      const why = e.status === 'completed' ? '' : oneLine(e.summary ?? e.error ?? e.result ?? '').slice(0, 160);
+      log(`  agent ${a.name}: ${e.status === 'completed' ? 'done' : e.status} (${took(now() - a.since)}, ${calls(a.calls)}${used ? `, ${thousands(used)} tokens` : ''})${why ? ` — ${why}` : ''}`);
     } else if (e.type === 'assistant' && e.parent_tool_use_id) {
       const a = agents.get(e.parent_tool_use_id);
       if (!a) return;

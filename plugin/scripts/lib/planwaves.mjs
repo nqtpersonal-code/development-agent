@@ -15,7 +15,7 @@ const lineOf = (block, label) => {
 };
 
 export function parseTasks(plan) {
-  const parts = String(plan).split(/^###\s+Task\s+(?=\d)/m).slice(1);
+  const parts = String(plan).split(/^#{2,3}\s+Task\s+(?=\d)/m).slice(1);
   return parts.map((p) => {
     const id = Number(p.match(/^(\d+)/)[1]);
     const title = (p.match(/^\d+[:.]?\s*(.*)$/m) || [, ''])[1].trim();
@@ -105,6 +105,8 @@ export function planWaves(plan, { max = MAX_PARALLEL } = {}) {
   const tasks = parseTasks(plan);
   const errors = [];
   const notes = [];
+  if (!tasks.length && /^\s*(?:\*\*)?Needs:/im.test(String(plan))) errors.push('the plan has "Needs:" lines but no task heading was found: write each task as "### Task <n>: <title>"');
+  if (errors.length) return { parallel: false, waves: [], errors, notes };
   if (!tasks.length || !tasks.some((t) => t.declared)) return { parallel: false, waves: tasks.map((t) => [t.id]), errors, notes: ['no "Needs:" lines: tasks run one after the other'] };
   const byId = new Map(tasks.map((t) => [t.id, t]));
   const contracts = new Set(contractIds(plan));

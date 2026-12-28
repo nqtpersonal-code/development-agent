@@ -9,6 +9,7 @@ import { baseOf } from './commits.mjs';
 import { addedLines } from './lintchanged.mjs';
 import { extractRefs } from './links.mjs';
 import { listRepos } from './workspace.mjs';
+import { CODE_EXT, MUST, changePointFiles } from './plancheck.mjs';
 
 const git = (dir, ...args) => spawnSync('git', args, { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const slash = (p) => String(p).replaceAll('\\', '/');
@@ -76,6 +77,15 @@ function* mdFiles(dir) {
 
 // { apply: [{ file, why }], skipped: [{ file, globs }] } over the rule folders: a rule file with an
 // `appliesTo` line (globs, in its front matter) is read only when a changed file matches one.
+// Files a plan will touch, for the rules that apply before anything is changed: the brief's must-patch places, the plan's `Files:` lines and file table.
+export function plannedFiles(work) {
+  const f = (n) => { try { return readFileSync(join(work, n), 'utf8'); } catch { return ''; } };
+  const brief = f('ticket-brief.md'), plan = f('plan.md');
+  const out = new Set(changePointFiles(brief, MUST));
+  for (const m of plan.matchAll(new RegExp('`([^`\\s]+\\.(?:' + CODE_EXT + '))`', 'gi'))) out.add(m[1].replace(/\\/g, '/').replace(/:\d.*$/, ''));
+  return [...out];
+}
+
 export function selectRules({ dirs, paths }) {
   const apply = [];
   const skipped = [];

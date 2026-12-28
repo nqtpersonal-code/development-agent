@@ -33,7 +33,7 @@ bind you. Do not read `rules.md`, `formats.md`, agent prompts or plugin scripts.
 `S` = `node "PLUGIN/scripts/nqt.mjs" state "WORK"`. `N` = `node "PLUGIN/scripts/nqt.mjs"`.
 
 Where to go next:
-- `mode: autopilot` (this session was started by the runner) → skip 1 and 2; run the flow (3) with the rules of 6. If `choices: missing` there (the runner was started by hand), take the recommended option of each question in 1 without asking, log them (`ask --id start-1..3`, `answer --by lead`) and save them with `mode=auto`.
+- `mode: autopilot` (this session was started by the runner) → `runner: this session` means the runner that started you, so section 2 never applies here: do not report progress and end the turn, work the current step; before the session ends, set a step to done when its output files exist and `check-work` passes. A session cut by the connection is not your concern: the runner starts a fresh one. A long command (a migration, a full build) is started in the background and waited for by ending the turn, because a subagent can be ended after about 10 minutes. If `SendMessage` is among your tools, continue a subagent that was cut by a connection error with it; otherwise dispatch a new one and tell it to read `WORK/progress/<name>.md` first when it exists. Skip 1 and 2; run the flow (3) with the rules of 6. If `choices: missing` there (the runner was started by hand), take the recommended option of each question in 1 without asking, log them (`ask --id start-1..3`, `answer --by lead`) and save them with `mode=auto`.
 - `choices: missing` → 1, then 2.
 - `choices: <mode> · <testMode> · <ticketSystem>` → tell the owner the three choices in one line (e.g. "GitLab · automatic · real run"), do not ask them again, go to 2.
 

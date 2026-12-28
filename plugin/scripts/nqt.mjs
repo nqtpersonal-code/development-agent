@@ -53,6 +53,7 @@ import { lockTests } from './lib/testlock.mjs';
 import { approveProposal, briefAgainstProposal, nextPart, proposalGate, proposalLines, proposalProblems, runnerGate } from './lib/proposal.mjs';
 import { runFinalChecks, acceptFailure, logTail } from './lib/finalchecks.mjs';
 import { buildSummary } from './lib/summary.mjs';
+import { renderStatus, runStatus } from './lib/runstatus.mjs';
 import { embedInReport, writeReviewGuide, writeTechnicalFacts } from './lib/reviewguide.mjs';
 import { setupDetect } from './lib/setup.mjs';
 import { runSql } from './lib/sql.mjs';
@@ -60,7 +61,7 @@ import { appCheck, stopApps } from './lib/appcheck.mjs';
 import { parseTicketRef } from './lib/githost.mjs';
 import { ticketAuth } from './lib/ticketauth.mjs';
 import { auditPitfalls } from './lib/pitfalls.mjs';
-import { changeOf, pairedFiles, selectRules } from './lib/reviewscope.mjs';
+import { changeOf, pairedFiles, plannedFiles, selectRules } from './lib/reviewscope.mjs';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 
 function projectContext(args) {
@@ -580,7 +581,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     console.log(`project.md: ${existsSync(join(dataDir, 'projects', project, 'project.md')) ? 'present' : 'missing (setup will detect it)'}`);
     console.log(`step: ${s.current} (${done}/${of} done); waiting: ${s.waitingFor ? `${s.waitingFor.kind}: ${s.waitingFor.text}` : 'nothing'}`);
     const runner = runnerStatus(work);
-    console.log(`runner: ${runner.running ? `running (pid ${runner.pid}, since ${runner.startedAt})` : runner.orphan ? `not running, but the session of a killed runner still works (pid ${runner.orphan.pids.join(', ') || 'unknown'}, since ${runner.orphan.startedAt})` : 'not running'}`);
+    console.log(`runner: ${auto && runner.running ? `this session (started by the runner, pid ${runner.pid}): work the step, never report and end the turn` : runner.running ? `running (pid ${runner.pid}, since ${runner.startedAt})` : runner.orphan ? `not running, but the session of a killed runner still works (pid ${runner.orphan.pids.join(', ') || 'unknown'}, since ${runner.orphan.startedAt})` : 'not running'}`);
     const old = lastHistory(work);
     if (old) console.log(`results before the last reopen: "${slash(old)}"`);
     console.log(ticketLine);
@@ -636,6 +637,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (r.uncoveredCriteria.length) console.log(`criteria with no task: ${r.uncoveredCriteria.join(', ')}`);
     if (r.missingMustPatch.length) console.log(`must-patch places not in the plan: ${r.missingMustPatch.join(', ')}`);
     if (r.touchesForbidden.length) console.log(`plan touches do-not-touch places: ${r.touchesForbidden.join(', ')}`);
+    for (const x of r.runsChecks) console.log(`step runs unit tests, lint or a type check (they wait for the final checks; write the test file, never run it): ${x}`);
     return r.verdict === 'pass' ? 0 : 1;
   },
   // issue-report [--root dir] [--project p] [--ticket n]: a problem report about the plugin, for the owner to
@@ -709,10 +711,13 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     const cfg = projectConfig(dataDir, project);
     const base = typeof args.base === 'string' ? args.base : cfg.project?.baseBranch;
     const { changed } = changeOf(root, base);
-    const { apply, skipped } = selectRules({ dirs: [cfg.reviewRules.personal, cfg.teamReviewRules], paths: changed.map((c) => c.path) });
-    console.log(`review rules: ${apply.length} to read, ${skipped.length} left out (${changed.length} changed file(s))`);
+    // --work <WORK>: before the first edit nothing has changed yet, so the files the brief and the plan will touch count too.
+    const planned = typeof args.work === 'string' ? plannedFiles(resolve(args.work)) : [];
+    const paths = [...new Set([...changed.map((c) => c.path), ...planned])];
+    const { apply, skipped } = selectRules({ dirs: [cfg.reviewRules.personal, cfg.teamReviewRules], paths });
+    console.log(`review rules: ${apply.length} to read, ${skipped.length} left out (${changed.length} changed file(s)${planned.length ? `, ${planned.length} planned` : ''})`);
     for (const a of apply) console.log(`read: ${slash(a.file)} — ${a.why}`);
-    for (const s of skipped) console.log(`left out: ${slash(s.file)} — applies to ${s.globs.join(', ')}; no changed file matches`);
+    for (const s of skipped) console.log(`left out: ${slash(s.file)} — applies to ${s.globs.join(', ')}; no changed or planned file matches`);
   },
   // plan-waves <WORK>: which tasks of plan.md may run side by side (waves of at most 3), or what is wrong with their order.
   'plan-waves'(args) {
@@ -847,6 +852,7 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     }
     if (!ids.length) throw new Error('no question ids given');
     console.log(`asked: ${ids.join(', ')} logged in ${slash(join(work, 'summary', 'qa-log.md'))}`);
+    console.log(`next: state "${slash(work)}" --wait ${args.from ? 'question' : 'approval'} "${ids.join(', ')}: <what>"`);
   },
   answer(args) {
     const work = args._[0];
@@ -946,6 +952,20 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
     if (!work) throw new Error('usage: review-guide <WORK> [--short]');
     const g = writeReviewGuide(work, projectConfig(getDataDir(), readState(work)?.project ?? '').language);
     console.log(args.short ? g.short : `review guide: ${g.must.length} must review, ${g.should.length} should review, ${g.ref.length} for reference — summary/review-guide.md`);
+  },
+  // runner-status <WORK> [--watch]: how far an automatic run has got (read-only): running or why it stopped, the step, the agents at work,
+  // the agents that failed and why, cost against the cap, the time since the last log line, what waits for the owner.
+  async 'runner-status'(args) {
+    const work = args._[0];
+    if (!work) throw new Error('usage: runner-status <WORK> [--watch]');
+    const lang = projectConfig(getDataDir(), readState(work)?.project ?? '').language;
+    const show = () => { const r = runStatus(work); if (!r) throw new Error(`no state.json in ${work}`); console.log(renderStatus(r, lang)); return r; };
+    let r = show();
+    while (args.watch && r.running) {
+      await new Promise((res) => setTimeout(res, 60_000));
+      console.log('\n---\n');
+      r = show();
+    }
   },
   // report-embed <WORK> --root <dir> [--base <branch>]: appends to final-report.md, in one file for the reader, every question and answer,
   // the result of every test case and the technical facts (run again to refresh it).

@@ -90,3 +90,15 @@ test('review-rules and paired-files commands print what to read and what to look
   assert.match(rules.stdout, /left out: .*sql\.md/);
   assert.match(run('paired-files', '--root', root, '--base', 'main').stdout, /a_en\.json changed, but .*a_vi\.json did not/);
 });
+
+test('plannedFiles: the brief must-patch places and the plan files count before anything is changed', async () => {
+  const { plannedFiles } = await import('../../plugin/scripts/lib/reviewscope.mjs');
+  const { mkdirSync, writeFileSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmp } = await import('../helpers/tmp.mjs');
+  const w = tmp();
+  writeFileSync(join(w, 'ticket-brief.md'), '| P1 | be | [x](api/src/a.service.ts#L1) | must patch |\n');
+  writeFileSync(join(w, 'plan.md'), '### Task 1: a\n**Files:** `web/src/p.tsx`, `api/prisma/migrations/1/migration.sql`\n');
+  assert.deepEqual(plannedFiles(w).sort(), ['api/prisma/migrations/1/migration.sql', 'api/src/a.service.ts', 'web/src/p.tsx']);
+  void mkdirSync;
+});

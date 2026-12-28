@@ -75,3 +75,9 @@ test('answer command records owner answers without the lead reading the brief', 
   assert.ok(existsSync(join(d, 'ticket-brief.md')));
   assert.match(readFileSync(join(d, 'ticket-brief.md'), 'utf8'), /- Q1 → yes .*\n- Q2 → no .*\n- Q3 → Hiện ở cả hai màn hình /);
 });
+
+test('plan-check sends back a step that runs unit tests, lint or a type check, but not a line that forbids it', async () => {
+  const { stepsThatRunChecks } = await import('../../plugin/scripts/lib/plancheck.mjs');
+  const plan = '> Do not run test/lint/type-check in the steps of this plan.\n\n### Task 3: x\n- [ ] **Step 3:** run `npx vitest run src/a.spec.ts`\n- [ ] **Step 4:** write the spec file, never run vitest\n\n## Task 5: y\n2. Run `npx tsc --noEmit | grep file`\n- [ ] edit the file\n';
+  assert.deepEqual(stepsThatRunChecks(plan).map((x) => x.split(':')[0]), ['Task 3', 'Task 5']);
+});
