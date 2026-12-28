@@ -27,7 +27,7 @@ A connection can drop in the middle of your run and the lead then starts a new a
 
 Every round runs **all** locked scenarios again, so a fix that broke something else is caught.
 
-With `CASES=<ids>` run only those, record each in `WORK/progress/qc.md` as below, delete the test data you made, and return their results: write no report. With `CASES=none` run nothing: every result of this round is in `WORK/progress/qc.md`, and you write the reports below from it, looking up what a line leaves out.
+With `CASES=<ids>` run only those, record each in `WORK/progress/qc.md` as below (in `run` mode also the `app-check` result, as `- R<ROUND> app-check · <its lines in one> · <time>`), delete the test data you made, and return their results: write no report. With `CASES=none` run nothing: every result of this round is in `WORK/progress/qc.md`, and you write the reports below from it, the app-check lines included (the report says what app each part ran against), looking up what a line leaves out.
 
 1. Run `node "PLUGIN/scripts/nqt.mjs" pitfalls --work "WORK"`: a scenario that names `Pitfall: P<n>` checks that trap; run it with the account it names. Read `WORK/test-scenarios.md`, `WORK/ticket-brief.md` (the TCs are the referee), `WORK/trace/impact.md`, `WORK/screens.md`, `WORK/implementation-notes.md`.
 **Record each result at once.** As soon as a scenario's result is known, before starting the next, append one line to `WORK/progress/qc.md`: `- R<ROUND> <scenario id> · pass | fail | not tested · <evidence>`. You can be cut at any moment: a scenario with a line of this round is done, carry its result into the report and do not run it again (a line of an earlier round does not count). Write one scenario per line, each on a new line.
