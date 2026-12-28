@@ -28,6 +28,7 @@ export async function readSchema(url, dataDir, { confirmedLocalHosts = [] } = {}
     views: raw.views,
     triggers: raw.triggers,
     procedures: raw.procedures ?? [],
+    constraints: raw.constraints ?? [],
   };
   schema.implicit = implicitRelations(schema);
   return schema;

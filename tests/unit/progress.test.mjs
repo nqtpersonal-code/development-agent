@@ -60,3 +60,23 @@ test('the tokens an agent used are logged when it ends and added up by kind of a
   assert.equal(tokens, 'architect 186k, ba 102k');
   assert.equal(run([[0, started]]).tokens, '');
 });
+
+test('a cut agent names its last tool call, and a refused command is logged', () => {
+  const refusal = { type: 'user', parent_tool_use_id: 't1', message: { content: [{ type: 'tool_result', tool_use_id: 'c1', is_error: true, content: 'This command requires approval' }] } };
+  const call = { type: 'assistant', parent_tool_use_id: 't1', message: { content: [{ type: 'tool_use', id: 'c1', name: 'Bash', input: { command: 'docker compose up -d' } }] } };
+  const { lines } = run([
+    [0, started],
+    [1000, call],
+    [2000, refusal],
+    [3000, { type: 'system', subtype: 'task_notification', tool_use_id: 't1', status: 'stopped' }],
+  ]);
+  assert.equal(lines[1], 'agent ba: refused — Bash docker compose up -d');
+  assert.match(lines[2], /^agent ba: stopped .*; last: Bash docker compose up -d$/);
+});
+
+test('a session that ends without a result names what its lead and agents did last', () => {
+  const lead = { type: 'assistant', message: { content: [{ type: 'tool_use', id: 'l1', name: 'Read', input: { file_path: 'C:/x/state.json' } }] } };
+  const failed = { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: 'l1', is_error: true, content: 'File does not exist.' }] } };
+  const { lines } = run([[0, lead], [1, failed], [2, started], [3, uses('Grep', { pattern: 'fee' })]]);
+  assert.deepEqual(lines.slice(1), ['agent ba: unfinished when the session ended; last: Grep fee', 'lead: the session ended without a result; last: Read state.json']);
+});

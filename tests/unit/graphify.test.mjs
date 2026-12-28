@@ -44,6 +44,7 @@ test('without a graph, impact says caller tracing used name search', () => {
     schema: null,
     projectRoot: join(fx, 'school-a'),
     components: [{ name: 'api', root: 'api', kind: 'be' }, { name: 'web', root: 'web', kind: 'fe' }],
+    typescript: false,
   });
   assert.ok(r.notes.includes('caller-tracing: name-search (less precise)'));
 });

@@ -6,7 +6,9 @@ import { relatedTables } from './schema.mjs';
 import { extractRoutes, extractApiCalls, linkCalls } from './routes.mjs';
 import { readText } from './files.mjs';
 import { checkAssumptions } from './assumptions.mjs';
-import { walkCallers, screenMap, loadFiles } from './trace.mjs';
+import { walkCallers, screenMap, loadFiles, cutLine, BLIND_SPOTS } from './trace.mjs';
+import { tsReferences } from './tsrefs.mjs';
+import { dbObjectsUsing } from './dbobjects.mjs';
 import { efMappings, efNamesForTable, efNamesForColumn } from './efcore.mjs';
 
 const esc = (v) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -17,7 +19,7 @@ const RANK = { 'confirmed-uses-column': 3, 'related-via-table': 2, suspected: 1 
 
 const posix = (p) => p.split(sep).join('/');
 
-export function analyzeImpact({ start, schema, projectRoot, components, adapter = {}, maxDepth = 3, graphCallers }) {
+export function analyzeImpact({ start, schema, projectRoot, components, adapter = {}, maxDepth = 3, graphCallers, typescript = true }) {
   const failed = checkAssumptions(adapter, projectRoot).filter((a) => !a.ok);
   if (failed.length) {
     return { start, places: [], routes: [], unscanned: [], notes: failed.map((a) => `adapter-assumption-failed: ${a.id}`) };
@@ -100,17 +102,16 @@ export function analyzeImpact({ start, schema, projectRoot, components, adapter 
     if (dynamic) notes.push(`dynamic SQL in ${fileOf(h.root, h.file)}: verify by reading the code`);
   }
 
-  // 2b. Stored procedures, views and triggers reading the column, and the code calling them.
+  // 2b. Database functions, views, triggers and constraints resting on the column, and the code calling them.
   const dbObjects = [];
-  for (const [kind, list] of [['procedure', schema?.procedures ?? []], ['view', schema?.views ?? []], ['trigger', schema?.triggers ?? []]]) {
-    for (const o of list) {
-      const body = String(o.sql ?? '');
-      const mentions = (name) => new RegExp(`(?<![\\w])\\[?${esc(name)}\\]?(?![\\w])`, 'i').test(body);
-      if (!mentions(start.table) || (start.column && !mentions(start.column))) continue;
-      add({ layer: 'db', file: `db:${kind}/${o.name}`, line: 0, via: [], certainty: 'confirmed-uses-column', reason: `${kind} uses ${start.table}${start.column ? '.' + start.column : ''}` });
-      dbObjects.push({ kind, name: o.name });
-    }
+  const inDb = dbObjectsUsing(schema, start.table, start.column);
+  for (const o of inDb.objects) {
+    const kind = o.kind.replace(' ', '-');
+    add({ layer: 'db', file: `db:${kind}/${o.name}`, line: 0, via: o.through ? [`through ${o.through}`] : [], certainty: 'confirmed-uses-column', reason: `${o.kind} uses ${start.table}${start.column ? '.' + start.column : ''}` });
+    // A constraint and a trigger function are run by the database, not called by the code.
+    if (o.kind !== 'unique' && o.kind !== 'check' && !o.trigger) dbObjects.push({ kind: o.kind, name: o.name });
   }
+  if (inDb.deeper) notes.push(`${inDb.deeper} views built on views were left unread at the depth limit`);
   if (dbObjects.length) {
     for (const h of searchCode({ roots, terms: dbObjects.map((o) => o.name) }).hits) {
       const obj = dbObjects.find((o) => o.name === h.term);
@@ -127,18 +128,20 @@ export function analyzeImpact({ start, schema, projectRoot, components, adapter 
   const graphCalls = [];
   const graphPlaces = []; // added last, so they never change what name search found
   const viaGraph = (p) => graphPlaces.push({ ...p, via: ['graph', ...p.via], certainty: 'suspected', reason: 'caller found by the code graph' });
+  const tsRefs = typescript ? tsReferences([...be, projectRoot]) : null;
   const reached = walkCallers({
-    seeds, beFiles, routes, graphCallers, projectRoot,
+    seeds, beFiles, routes, graphCallers, projectRoot, tsRefs,
     onCaller: (c) => {
       const file = fileOf(c.root, relOf(c));
       const text = beFiles.find((f) => f.abs === c.abs)?.text;
       const from = isAbsolute(c.from) ? posix(relative(projectRoot, c.from)) : c.from;
       if (c.graph) graphCalls.push({ file, name: c.enclosing ?? c.line });
-      (c.graph ? viaGraph : add)({ layer: layerOf(c.root, file, text), file, line: c.line, root: c.root, relFile: relOf(c), via: [`calls ${c.fn}() in ${from}`], certainty: 'confirmed-uses-column', reason: `calls ${c.fn}()` });
+      (c.graph ? viaGraph : add)({ layer: layerOf(c.root, file, text), file, line: c.line, root: c.root, relFile: relOf(c), via: [`calls ${c.fn}() in ${from}`], certainty: 'confirmed-uses-column', reason: `calls ${c.fn}()${c.source ? ` (found by the ${c.source} compiler)` : ''}` });
     },
   });
   if (!routes.length) notes.push('no API routes recognised in back-end code (adapter routePatterns may be needed)');
-  notes.push(graphCallers ? 'caller-tracing: name-search plus the code graph' : 'caller-tracing: name-search (less precise)');
+  const also2 = [...(tsRefs ? ['the TypeScript compiler'] : []), ...(graphCallers ? ['the code graph'] : [])];
+  notes.push(also2.length ? `caller-tracing: name-search plus ${also2.join(' and ')}` : 'caller-tracing: name-search (less precise)');
 
   // 4. Front-end code calling the reached routes, and the screens showing it.
   const calls = [...extractApiCalls(fe, adapter), ...extractApiCalls(be, adapter, { only: /\.(cshtml|razor)$/ })];
@@ -170,7 +173,9 @@ export function analyzeImpact({ start, schema, projectRoot, components, adapter 
   }
 
   const out = [...places.values()].map(({ root, relFile, lines, ...p }) => p);
-  return { start, places: out, routes: [...reached.keys()], unscanned, notes: [...new Set(notes)] };
+  const cut = reached.cut.map((c) => ({ file: posix(relative(projectRoot, c.abs)), fn: c.fn, line: c.line }));
+  const sources = ['name search', ...(tsRefs ? ['TypeScript compiler'] : []), ...(graphCalls.length ? ['code graph'] : [])];
+  return { start, places: out, routes: [...reached.keys()], cut, sources, unscanned, notes: [...new Set(notes)] };
 }
 
 export function summarizeImpact(impact) {
@@ -182,5 +187,7 @@ export function summarizeImpact(impact) {
     `not scanned: ${impact.unscanned.join(', ') || 'nothing'}`,
   ];
   impact.notes.forEach((n, i) => { if (i < 4 || n.startsWith('code graph:')) lines.push(`note: ${n}`); });
+  if (impact.cut?.length) lines.push(cutLine(impact.cut));
+  if (impact.sources) lines.push(`references from: ${impact.sources.join(', ')}`, BLIND_SPOTS);
   return lines;
 }

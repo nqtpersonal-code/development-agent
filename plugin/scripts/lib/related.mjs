@@ -4,6 +4,7 @@
 // by check-work instead of by luck.
 import { nameVariants } from './names.mjs';
 import { readSchema } from './schema.mjs';
+import { dbObjectsUsing } from './dbobjects.mjs';
 import { parseDbUrl } from './localhost.mjs';
 
 const CONFIDENCE = { fk: 1, naming: 0.5 };
@@ -168,5 +169,6 @@ export async function relatedForProject(ctx, table, { depth } = {}) {
   } catch (e) {
     return blank(`schema unavailable (${e.message})`);
   }
-  return { ...relatedFrom(schema, table, opts), engine };
+  const found = relatedFrom(schema, table, opts);
+  return { ...found, dbObjects: dbObjectsUsing(schema, found.start), engine };
 }

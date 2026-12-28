@@ -1,6 +1,6 @@
 # Kế hoạch phát triển plugin nqt
 
-Cập nhật: 28/12/2026. Bản hiện tại: 0.36.4.
+Cập nhật: 29/12/2026. Bản hiện tại: 0.37.0.
 
 ## Việc tiếp theo
 
@@ -60,6 +60,9 @@ Chưa làm, vì chưa có Sonar để thử. Làm khi một project bắt đầu
 | 0.36.2 | `diff-reach` thấy hàm generic và tìm đúng nhánh được review; `review-branch` nhận tên dự án; câu chèn lệnh được xếp riêng |
 | 0.36.3 | Reviewer chạy mỗi lần một lệnh |
 | 0.36.4 | Script chạy các bước kiểm tra của review nhánh, reviewer phải kết luận từng mục |
+| 0.36.5 | Phiên tự động không còn cắt agent sau 10 phút; qc ghi từng kịch bản |
+| 0.36.6 | Sửa các lỗi tìm ra từ lần chạy tự động trọn ticket |
+| 0.37.0 | Đọc hàm, ràng buộc và view lồng nhau trong database; báo chỗ chưa mở khi dò người gọi; thêm nguồn từ trình biên dịch TypeScript và dò từ thuộc tính hay enum; log ghi lệnh bị từ chối và thao tác cuối; chia vòng test dài thành phần |
 
 ## Ghi chú
 

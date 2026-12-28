@@ -5,5 +5,8 @@
   "scripts": {
     "test": "node --test \"tests/unit/*.test.mjs\"",
     "export": "node tools/export-zip.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
   }
 }

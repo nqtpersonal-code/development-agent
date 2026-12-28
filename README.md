@@ -72,6 +72,8 @@ The first time with a project, the team detects what it can and asks you a few q
 
 **Small tickets** (a bug or a change with at most three places to patch, no new screen, no change to how data is stored or to a server call) get a **short path** offer after analysis: it skips screen design, risk analysis, technical design, brainstorming and the separate planning round; test approval, review and the test rounds still run.
 
+**What the impact scripts read:** code by name, the database's tables and relations, its functions, views (also views built on views), triggers and unique or check rules, and, when the project has `typescript` and a `tsconfig.json`, the references the TypeScript compiler knows. They print what they could not see and the callers they left unopened.
+
 **Cost cap (automatic mode):** the cap applies to each automatic run, not to the whole ticket. Continuing a stopped run, and each feedback round you send back to automatic, starts a new run with its own cap; `WORK/autopilot.log` shows what each run cost. To stop a run, ask `/nqt:task-assistant <ticket>` to stop it: the runner and its Claude session both end. If the runner was killed and its last session still works, no second one is started beside it.
 
 **Cost:** each agent has its own model, whatever model your session uses: Haiku for easy work (setup, UI checker), Opus for the technical design (architect), Sonnet for all the others. The lead of an automatic run uses Sonnet; in interactive mode the lead is your own session, so start it on Sonnet to save more. To change one agent, add it to `config.md`:

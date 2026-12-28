@@ -30,15 +30,26 @@ export async function readMssql(url, dataDir) {
       JOIN sys.columns cr ON fkc.referenced_object_id = cr.object_id AND fkc.referenced_column_id = cr.column_id`);
     const views = await q('SELECT name, OBJECT_DEFINITION(object_id) AS sql FROM sys.views');
     const triggers = await q('SELECT t.name, OBJECT_NAME(t.parent_id) AS [table], OBJECT_DEFINITION(t.object_id) AS sql FROM sys.triggers t');
-    const procedures = await q('SELECT name, OBJECT_DEFINITION(object_id) AS sql FROM sys.procedures');
-    return { engine: 'sqlserver', columns, fks, views, triggers, procedures };
+    const procedures = await q("SELECT name, OBJECT_DEFINITION(object_id) AS sql FROM sys.objects WHERE type IN ('P', 'FN', 'IF', 'TF')");
+    const constraints = await q(`
+      SELECT i.name, t.name AS [table], 'unique' AS kind,
+             'UNIQUE (' + STRING_AGG(c.name, ', ') + ') ' + ISNULL(i.filter_definition, '') AS sql
+      FROM sys.indexes i
+      JOIN sys.tables t ON t.object_id = i.object_id
+      JOIN sys.index_columns ic ON ic.object_id = i.object_id AND ic.index_id = i.index_id
+      JOIN sys.columns c ON c.object_id = ic.object_id AND c.column_id = ic.column_id
+      WHERE i.is_unique = 1 AND i.is_primary_key = 0
+      GROUP BY i.name, t.name, i.filter_definition
+      UNION ALL
+      SELECT name, OBJECT_NAME(parent_object_id), 'check', definition FROM sys.check_constraints`);
+    return { engine: 'sqlserver', columns, fks, views, triggers, procedures, constraints };
   } finally {
     await pool.close();
   }
 }
 
-// Catalog reader for SQL Server: tables, columns, foreign keys, views and triggers
-// straight from the database, read on every run.
+// Catalog reader for SQL Server: tables, columns, foreign keys, views, triggers, procedures, functions and
+// unique/check rules straight from the database, read on every run.
 export default {
   id: 'catalog-sqlserver',
   kind: 'catalog',

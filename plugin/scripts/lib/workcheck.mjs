@@ -120,6 +120,24 @@ function unansweredCuts(work, impact) {
   return out.slice(0, 6).concat(out.length > 6 ? [`…and ${out.length - 6} more hubs or cut branches impact.md does not answer`] : []);
 }
 
+// Callers impact and radius left unopened at their depth limit: the map says for each that it was
+// opened by hand, or skipped and why.
+function unopenedCallers(work, impact) {
+  const dir = join(work, 'trace');
+  if (!existsSync(dir)) return [];
+  const out = new Map();
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
+    let r;
+    try { r = JSON.parse(readFileSync(join(dir, f), 'utf8')); } catch { continue; }
+    for (const c of Array.isArray(r?.cut) ? r.cut : []) {
+      if (impact.split(/\r?\n/).some((l) => mentions(l, String(c.fn)) && ANSWERED.test(l))) continue;
+      out.set(`${c.file}|${c.fn}`, `${c.fn}() in ${c.file} was not opened by the caller walk (depth limit, trace/${f}): say in impact.md whether it was opened by hand ("${c.fn} · opened — …") or skipped ("${c.fn} · skipped — <why>")`);
+    }
+  }
+  const all = [...out.values()];
+  return all.slice(0, 6).concat(all.length > 6 ? [`…and ${all.length - 6} more unopened callers impact.md does not answer`] : []);
+}
+
 // Each place of the technical place list says how it uses the changed data.
 function untaggedPlaces(impact) {
   const sec = section(impact, /places/);
@@ -246,7 +264,7 @@ const CHECKS = {
       }
       unaccounted(work, impact).forEach((x) => p.push(x));
       missingRequired(work, impact).forEach((x) => p.push(x));
-      p.push(...unansweredCuts(work, impact), ...untaggedPlaces(impact));
+      p.push(...unansweredCuts(work, impact), ...unopenedCallers(work, impact), ...untaggedPlaces(impact));
       // The project's own system description is read before any search (project.md → systemDocsDir).
       if (root && dataDir) {
         try {

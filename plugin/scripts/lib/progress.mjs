@@ -10,13 +10,23 @@ const oneLine = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
 function doing({ name, input = {} }) {
   const file = input.file_path ?? input.path;
-  const what = file ? String(file).split(/[\\/]/).pop() : input.description ?? input.pattern ?? input.skill;
-  return what ? `${name} ${oneLine(what)}` : name;
+  const what = file ? String(file).split(/[\\/]/).pop() : input.description ?? input.pattern ?? input.skill ?? input.command;
+  return what ? `${name} ${oneLine(hidden(what))}` : name;
 }
+
+// A password in a database or server address never reaches the log.
+const hidden = (s) => String(s).replace(/:\/\/[^/\s:@]+:[^@\s]+@/g, '://***@');
+// How the permission layer words a refusal; an ordinary failed command is not one.
+const REFUSED = /requires (your )?approval|permission to use .{0,80}denied|denied by (the )?(user|permission|hook|policy)|was (refused|blocked) by|haven'?t granted|you (do not|don'?t) have permission/i;
+const textOf = (c) => (Array.isArray(c) ? c.map((x) => x?.text ?? '').join(' ') : String(c ?? '')).slice(0, 400);
+// The command itself for a shell, which is what the owner needs to allow or forbid.
+const asked = (c) => (c.input?.command ? `${c.name} ${oneLine(hidden(c.input.command))}` : doing(c));
 
 export function sessionProgress(log, { now = Date.now, everyMs = EVERY_MS } = {}) {
   const agents = new Map(); // by the id of the tool call that started the agent
   const spent = new Map(); // agent name → tokens this session
+  const open = new Map(); // tool calls with no result yet, by id
+  let lead = null; // the lead's last tool call
   let result = null;
   let buffer = '';
   const event = (e) => {
@@ -34,16 +44,29 @@ export function sessionProgress(log, { now = Date.now, everyMs = EVERY_MS } = {}
       if (used) spent.set(a.name, (spent.get(a.name) ?? 0) + used);
       // an agent that did not complete says why when the stream does (a cut connection, a time limit)
       const why = e.status === 'completed' ? '' : oneLine(e.summary ?? e.error ?? e.result ?? '').slice(0, 160);
-      log(`  agent ${a.name}: ${e.status === 'completed' ? 'done' : e.status} (${took(now() - a.since)}, ${calls(a.calls)}${used ? `, ${thousands(used)} tokens` : ''})${why ? ` — ${why}` : ''}`);
-    } else if (e.type === 'assistant' && e.parent_tool_use_id) {
-      const a = agents.get(e.parent_tool_use_id);
-      if (!a) return;
+      const last = e.status !== 'completed' && a.last ? `; last: ${a.last}` : '';
+      log(`  agent ${a.name}: ${e.status === 'completed' ? 'done' : e.status} (${took(now() - a.since)}, ${calls(a.calls)}${used ? `, ${thousands(used)} tokens` : ''})${why ? ` — ${why}` : ''}${last}`);
+    } else if (e.type === 'assistant') {
+      const a = e.parent_tool_use_id ? agents.get(e.parent_tool_use_id) : null;
+      if (e.parent_tool_use_id && !a) return;
       for (const c of e.message?.content ?? []) {
         if (c.type !== 'tool_use') continue;
+        if (c.id) open.set(c.id, c);
+        if (!a) { lead = doing(c); continue; }
         a.calls++;
+        a.last = doing(c);
         if (now() - a.said < everyMs) continue;
         a.said = now();
-        log(`  agent ${a.name}: working (${took(now() - a.since)}, ${calls(a.calls)}) — ${doing(c)}`);
+        log(`  agent ${a.name}: working (${took(now() - a.since)}, ${calls(a.calls)}) — ${a.last}`);
+      }
+    } else if (e.type === 'user' && Array.isArray(e.message?.content)) {
+      for (const c of e.message.content) {
+        if (c?.type !== 'tool_result') continue;
+        const call = open.get(c.tool_use_id);
+        open.delete(c.tool_use_id);
+        if (!call || !c.is_error || !REFUSED.test(textOf(c.content))) continue;
+        const who = e.parent_tool_use_id ? `agent ${agents.get(e.parent_tool_use_id)?.name ?? '?'}` : 'lead';
+        log(`  ${who}: refused — ${asked(call)}`);
       }
     }
   };
@@ -68,6 +91,12 @@ export function sessionProgress(log, { now = Date.now, everyMs = EVERY_MS } = {}
     end() {
       line(buffer);
       buffer = '';
+      if (!result) {
+        for (const a of agents.values()) log(`  agent ${a.name}: unfinished when the session ended${a.last ? `; last: ${a.last}` : ''}`);
+        if (lead) log(`  lead: the session ended without a result; last: ${lead}`);
+        agents.clear();
+        lead = null;
+      }
       return result;
     },
   };

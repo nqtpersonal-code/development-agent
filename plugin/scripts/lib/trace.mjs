@@ -4,6 +4,9 @@ import { enclosingFunction } from './routes.mjs';
 import { declares, signatureName } from './signatures.mjs';
 
 export const MAX_CALLER_DEPTH = 4;
+export const BLIND_SPOTS = 'cannot see: calls built from strings or reflection, injection by token, events and queues, SQL built at run time, other repositories';
+
+export const cutLine = (cut, depth = MAX_CALLER_DEPTH) => `not opened (depth ${depth}): ${cut.length} branch${cut.length === 1 ? '' : 'es'} — ${cut.slice(0, 6).map((c) => `${c.fn}() ${c.file}:${c.line}`).join(', ')}${cut.length > 6 ? `, … ${cut.length - 6} more` : ''}`;
 
 export function loadFiles(roots) {
   return roots.flatMap((root) => [...walkFiles(root)].map((abs) => ({ root, abs, text: readText(abs) ?? '' })));
@@ -42,11 +45,14 @@ function callSites(abs, fn, beFiles) {
 // Walks from seed lines up through the functions that call them (by name, in
 // files that reference the seed's module, class or interfaces, or in the same
 // file) until a route handler is reached. Calls onCaller for every call site.
+// `tsRefs` (tsrefs.mjs) adds the references the compiler knows, marked `source: 'typescript'`.
+// The returned map also has `cut`: the callers left unopened at the depth limit.
 // `graphCallers(symbol, { file }) -> [{ file, symbol }]` (`file`: where the symbol is defined;
 // all files relative to projectRoot) is an extra source: once the name search is complete, callers only the graph knows, and what is
 // reached through them, are reported with `graph: true`. Name-search results never change.
-export function walkCallers({ seeds, beFiles, routes, maxDepth = MAX_CALLER_DEPTH, onCaller = () => {}, graphCallers, projectRoot }) {
+export function walkCallers({ seeds, beFiles, routes, maxDepth = MAX_CALLER_DEPTH, onCaller = () => {}, graphCallers, projectRoot, tsRefs }) {
   const reached = new Map();
+  const files = tsRefs ? new Map(beFiles.map((f) => [pathKey(f.abs), f])) : null;
   const visited = new Set();
   const sites = []; // call sites found by name
   const expanded = []; // per depth, the functions the name search walked up from
@@ -67,7 +73,13 @@ export function walkCallers({ seeds, beFiles, routes, maxDepth = MAX_CALLER_DEPT
       if (!fn || visited.has(`${node.abs}|${fn}`)) continue;
       visited.add(`${node.abs}|${fn}`);
       expanded[depth].push({ ...node, fn });
-      for (const site of callSites(node.abs, fn, beFiles)) {
+      const found = callSites(node.abs, fn, beFiles);
+      for (const ref of tsRefs?.references(node.abs, fn) ?? []) {
+        const f = files.get(pathKey(ref.file));
+        if (!f || found.some((s) => s.abs === f.abs && s.line === ref.line) || declares(f.text.split(/\r?\n/)[ref.line - 1] ?? '', fn)) continue;
+        found.push({ root: f.root, abs: f.abs, line: ref.line, fn, enclosing: enclosingFunction(f.text, ref.line), source: 'typescript' });
+      }
+      for (const site of found) {
         sites.push(site);
         onCaller({ ...site, from: node.chain.at(-1) });
         next.push({ abs: site.abs, line: site.line, chain: [...node.chain, site.abs] });
@@ -75,6 +87,17 @@ export function walkCallers({ seeds, beFiles, routes, maxDepth = MAX_CALLER_DEPT
     }
     frontier = next;
   }
+  const cut = new Map();
+  for (const node of frontier) {
+    const r = routeAt(node.abs, node.line);
+    if (r) {
+      if (!reached.has(`${r.method} ${r.path}`)) reached.set(`${r.method} ${r.path}`, { route: r, chain: node.chain });
+      continue;
+    }
+    const fn = node.fn ?? enclosingFunction(readText(node.abs) ?? '', node.line);
+    if (fn && !visited.has(`${node.abs}|${fn}`)) cut.set(`${node.abs}|${fn}`, { abs: node.abs, fn, line: node.line });
+  }
+  reached.cut = [...cut.values()];
   if (graphCallers) walkGraph({ expanded, sites, reached, routeAt, beFiles, maxDepth, onCaller, graphCallers, projectRoot });
   return reached;
 }

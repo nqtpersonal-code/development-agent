@@ -21,6 +21,8 @@ import { searchCode } from './lib/search.mjs';
 import { readSchema } from './lib/schema.mjs';
 import { analyzeImpact, summarizeImpact } from './lib/impact.mjs';
 import { relatedForProject } from './lib/related.mjs';
+import { objectsLine } from './lib/dbobjects.mjs';
+import { qcParts } from './lib/qcparts.mjs';
 import { loadAdapter, checkAssumptions, runAdapterTests, resolveDbUrl } from './lib/adapter.mjs';
 import { resolve } from 'node:path';
 import { uiCheck, summarizeUi } from './lib/uicheck.mjs';
@@ -326,6 +328,8 @@ const commands = {
       console.log(`  reference only: ${list(all.filter((t) => !r.related[t].required))}`);
       console.log(`  cut at depth ${r.depth}: ${all.filter((t) => r.related[t].more).join(', ') || 'none'}`);
     }
+    const inDb = r.dbObjects ? objectsLine(r.start, r.dbObjects) : '';
+    if (inDb) console.log(`  ${inDb}`);
     if (r.tooMany) console.log(`  too many required tables (${r.required.length}): suggest splitting the trace`);
     for (const n of r.notes.slice(0, 2)) console.log(`  ${n}`);
     return r.notes.some((n) => n.endsWith('not found in the schema')) ? 1 : 0;
@@ -394,8 +398,8 @@ const commands = {
   },
   radius(args) {
     const ctx = projectContext(args);
-    if (!args.file || !args.function) throw new Error('usage: radius --project p [--root dir] --file f --function name [--out file.json]');
-    const r = blastRadius({ file: args.file, fn: args.function, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {}, graphCallers: projectGraph(ctx, args) });
+    if (!args.file || !(args.function || args.member)) throw new Error('usage: radius --project p [--root dir] --file f (--function name | --member Container.Name) [--out file.json]');
+    const r = blastRadius({ file: args.file, fn: args.function, member: args.member, projectRoot: ctx.root, components: ctx.components, adapter: ctx.adapter ?? {}, graphCallers: projectGraph(ctx, args) });
     if (args.out) writeJson(args.out, r);
     for (const l of summarizeRadius(r)) console.log(l);
   },
@@ -868,6 +872,15 @@ ticket scan: ${bad.length} suspicious line(s) (${[...new Set(bad.map((b) => b.ki
       if (doc) applies = new Set(pitfallsChecked(readFileSync(file, 'utf8'), readFileSync(doc, 'utf8')).applies);
     }
     list.forEach((e, i) => console.log(`P${i + 1}${applies ? (applies.has(i + 1) ? ' [applies]' : '') : ''} · ${e.text}${e.links.length ? ` (${e.links.map((l) => `${l.path}${l.line ? `:${l.line}` : ''}`).join(', ')})` : ''}`));
+  },
+  // qc-parts <WORK> --round k: the scenarios still to run this round, in parts for one qc dispatch each.
+  'qc-parts'(args) {
+    const work = args._?.[0];
+    if (!work) throw new Error('usage: qc-parts <WORK> --round <k>');
+    const parts = qcParts(work, { round: Number(args.round) || 1 });
+    if (!parts.length) console.log('nothing left to run this round: dispatch qc with CASES=none to write the report');
+    else if (parts.length === 1) console.log('one part: dispatch qc without CASES');
+    else parts.forEach((p, i) => console.log(`part ${i + 1}/${parts.length}: CASES=${p.join(',')}`));
   },
   // qc-verdict <WORK>: FAIL / READY / NOT ENOUGH CONFIDENCE for this test round, with what lowered it.
   'qc-verdict'(args) {

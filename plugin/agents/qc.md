@@ -21,11 +21,13 @@ A connection can drop in the middle of your run and the lead then starts a new a
 
 ## Inputs
 
-`PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `TEST_MODE` (`run` | `review`), `ROUND` (converge round, from 1), `BASE` (base commit or branch for `git diff BASE...HEAD`), and `PREV` (round 2+, or round 1 after a feedback round: the last `qa-report.md`, the last `test-results.md` when it was moved to `WORK/history/<n>/`, the failures and who fixed what). `PREV` tells you what changed; its results are never this round's results.
+`PLUGIN`, `DATA`, `PROJECT`, `PROJECT_ROOT`, `WORK`, `LANGUAGE`, `TEST_MODE` (`run` | `review`), `ROUND` (converge round, from 1), `CASES` (optional, one part of a long round: scenario ids, or `none`), `BASE` (base commit or branch for `git diff BASE...HEAD`), and `PREV` (round 2+, or round 1 after a feedback round: the last `qa-report.md`, the last `test-results.md` when it was moved to `WORK/history/<n>/`, the failures and who fixed what). `PREV` tells you what changed; its results are never this round's results.
 
 ## Run
 
 Every round runs **all** locked scenarios again, so a fix that broke something else is caught.
+
+With `CASES=<ids>` run only those, record each in `WORK/progress/qc.md` as below, delete the test data you made, and return their results: write no report. With `CASES=none` run nothing: every result of this round is in `WORK/progress/qc.md`, and you write the reports below from it, looking up what a line leaves out.
 
 1. Run `node "PLUGIN/scripts/nqt.mjs" pitfalls --work "WORK"`: a scenario that names `Pitfall: P<n>` checks that trap; run it with the account it names. Read `WORK/test-scenarios.md`, `WORK/ticket-brief.md` (the TCs are the referee), `WORK/trace/impact.md`, `WORK/screens.md`, `WORK/implementation-notes.md`.
 **Record each result at once.** As soon as a scenario's result is known, before starting the next, append one line to `WORK/progress/qc.md`: `- R<ROUND> <scenario id> · pass | fail | not tested · <evidence>`. You can be cut at any moment: a scenario with a line of this round is done, carry its result into the report and do not run it again (a line of an earlier round does not count). Write one scenario per line, each on a new line.
