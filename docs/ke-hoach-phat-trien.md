@@ -1,6 +1,6 @@
 # Kế hoạch phát triển plugin nqt
 
-Cập nhật: 29/12/2026. Bản hiện tại: 0.37.0.
+Cập nhật: 29/12/2026. Bản hiện tại: 0.37.1.
 
 ## Việc tiếp theo
 
@@ -34,6 +34,35 @@ Chưa làm, vì chưa có Sonar để thử. Làm khi một project bắt đầu
 - [ ] Mặc định chỉ quét vào server chạy trên máy mình. Server chung thì chỉ đọc kết quả pipeline đã quét.
 - [ ] Token lấy từ biến môi trường, plugin không lưu.
 - [ ] Sonar không chạy được thì báo cáo ghi "chưa chạy", ticket vẫn đi tiếp.
+
+## Công nghệ cần hỗ trợ: .NET, Java, Angular, mobile
+
+**.NET** (đã có: dò theo tên, route ASP.NET và Razor, EF Core, SQL Server):
+
+- [ ] Dùng cho một ticket thật, ghi lại chỗ dò bị sót.
+- [ ] Gọi qua MediatR hay đăng ký DI: xem có cần luật riêng không.
+- [ ] Roslyn làm nguồn tìm chỗ dùng, khi dò theo tên không đủ.
+
+**Angular** (đã có: route khai báo `component:`, lời gọi HttpClient):
+
+- [ ] Đọc route tải trễ (`loadComponent`, `loadChildren`).
+- [ ] Nối component con (dùng qua selector trong template) với màn hình chứa nó.
+- [ ] Cho trình biên dịch TypeScript dò cả front-end (hiện chỉ dò back-end).
+
+**Java** (mới có dò theo tên), làm theo thứ tự khi có dự án thật để thử:
+
+- [ ] Route Spring, để dò ngược tới được API và màn hình.
+- [ ] JPA/Hibernate: entity nào ứng với bảng, cột nào.
+- [ ] Trình biên dịch (Eclipse JDT) làm nguồn tìm chỗ dùng.
+
+**Mobile** (mới có dò theo tên; chưa đọc được màn hình và điều hướng), thứ tự đề nghị:
+
+- [ ] React Native (TypeScript): nhận màn hình và điều hướng (React Navigation, Expo Router).
+- [ ] Flutter (Dart): màn hình, route, lời gọi API.
+- [ ] Android (Kotlin, Java): màn hình Activity, Fragment, Compose; lời gọi Retrofit; database Room.
+- [ ] iOS (Swift): màn hình SwiftUI, UIKit; lời gọi API.
+- [ ] Cách chạy test trên máy ảo (hiện chỉ test được trên trình duyệt bằng Playwright).
+- [ ] Đọc database trong máy (SQLite): hiện chỉ đọc PostgreSQL, MySQL, SQL Server.
 
 ## Còn hoãn, chưa gấp
 
