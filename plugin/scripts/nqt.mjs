@@ -375,11 +375,11 @@ const commands = {
     return res.every((t) => t.pass) ? 0 : 1;
   },
   async 'ui-check'(args) {
-    if (!args.url || !args.out) throw new Error('usage: ui-check --url <url> --out <dir> [--login <json>] [--wait-for <selector>]');
+    if (!args.url || !args.out) throw new Error('usage: ui-check --url <url> --out <dir> [--login <json>] [--wait-for <selector>] [--allow-password-field]');
     const login = args.login ? JSON.parse(args.login) : undefined;
-    const r = await uiCheck({ url: args.url, outDir: args.out, login, waitFor: args['wait-for'] });
+    const r = await uiCheck({ url: args.url, outDir: args.out, login, waitFor: args['wait-for'], allowPassword: Boolean(args['allow-password-field']) });
     for (const l of summarizeUi(r)) console.log(l);
-    return r.issues.length ? 1 : 0;
+    return r.notChecked || r.issues.length ? 1 : 0;
   },
   siblings(args) {
     const ctx = projectContext(args);

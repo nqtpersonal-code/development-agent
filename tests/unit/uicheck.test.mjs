@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { tmp } from '../helpers/tmp.mjs';
 import { getDataDir } from '../../plugin/scripts/lib/config.mjs';
-import { uiCheck } from '../../plugin/scripts/lib/uicheck.mjs';
+import { uiCheck, summarizeUi } from '../../plugin/scripts/lib/uicheck.mjs';
 
 const ui = fileURLToPath(new URL('../fixtures/ui/', import.meta.url));
 const url = (f) => pathToFileURL(join(ui, f)).href;
@@ -33,4 +33,32 @@ test('names, alt text and text size are measured; a tap target under 44px is sma
   assert.ok(has('image-no-alt', '#pic'));
   assert.ok(has('small-text', '#note'));
   assert.ok(!r.issues.some((i) => i.viewport === 'desktop' && i.type === 'small-text'), 'text size is judged on phones only');
+});
+
+test('a login page is not measured as the screen: nothing is written but the reason', async () => {
+  const out = tmp();
+  const r = await uiCheck({ url: url('login.html'), outDir: out, dataDir: getDataDir() });
+  assert.match(r.notChecked, /not logged in/);
+  assert.equal(r.issues, undefined);
+  assert.deepEqual(r.screenshots, []);
+  assert.ok(!existsSync(join(out, 'mobile.png')));
+  assert.match(summarizeUi(r)[0], /NOT CHECKED/);
+});
+
+test('a screen that has a password field of its own is measured when said so', async () => {
+  const r = await uiCheck({ url: url('login.html'), outDir: tmp(), dataDir: getDataDir(), allowPassword: true });
+  assert.equal(r.notChecked, undefined);
+  assert.ok(r.screenshots.length === 3);
+});
+
+test('screenshot paths are absolute even when the out folder is given relative', async () => {
+  const out = tmp();
+  const cwd = process.cwd();
+  process.chdir(out);
+  try {
+    const r = await uiCheck({ url: url('good.html'), outDir: 'shots', dataDir: getDataDir() });
+    assert.ok(r.screenshots.every((p) => isAbsolute(p)), r.screenshots.join());
+  } finally {
+    process.chdir(cwd);
+  }
 });

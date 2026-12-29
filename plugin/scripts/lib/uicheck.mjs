@@ -1,5 +1,5 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { runtimeRequire } from './runtime.mjs';
 import { getDataDir } from './config.mjs';
 
@@ -93,9 +93,23 @@ function measure(isPhone) {
   return issues;
 }
 
-export async function uiCheck({ url, outDir, viewports = DEFAULT_VIEWPORTS, login, waitFor, dataDir = getDataDir() }) {
+const SIGN_IN = /\/(login|log-in|signin|sign-in|auth)(\/|$|\?|#)/i;
+
+// Why the page reached is not the screen asked for, or null. Measuring a login form would report
+// its defects as the screen's, and its picture would be taken for proof.
+async function notReached(page, url) {
+  if (SIGN_IN.test(page.url()) && !SIGN_IN.test(url)) return `not logged in — nothing was checked: ${url} led to the sign-in page ${page.url()}`;
+  if (await page.locator('input[type="password"]:visible').count()) return `not logged in — nothing was checked: ${url} shows a password field (a screen that has one of its own: pass --allow-password-field)`;
+  return null;
+}
+
+export async function uiCheck({ url, outDir: out, viewports = DEFAULT_VIEWPORTS, login, waitFor, allowPassword = false, dataDir = getDataDir() }) {
+  // Absolute, so that a report never joins the folder to the picture twice.
+  const outDir = resolve(out);
   const { chromium } = runtimeRequire(dataDir, 'playwright');
   mkdirSync(outDir, { recursive: true });
+  // An earlier run's pictures must not pass for this one's.
+  for (const vp of viewports) rmSync(join(outDir, `${vp.name}.png`), { force: true });
   let browser;
   try {
     browser = await chromium.launch();
@@ -105,6 +119,7 @@ export async function uiCheck({ url, outDir, viewports = DEFAULT_VIEWPORTS, logi
   }
   const issues = [];
   const screenshots = [];
+  let notChecked = null;
   try {
     const context = await browser.newContext();
     const page = await context.newPage();
@@ -130,6 +145,8 @@ export async function uiCheck({ url, outDir, viewports = DEFAULT_VIEWPORTS, logi
       await page.goto(url, { waitUntil: 'load' });
       // Apps that poll never reach network idle; wait briefly, then measure anyway.
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+      notChecked = allowPassword ? null : await notReached(page, url);
+      if (notChecked) break;
       if (waitFor) await page.waitForSelector(waitFor, { timeout: 10000 });
       const found = await page.evaluate(measure, vp.width < 600);
       for (const i of found) issues.push({ viewport: vp.name, ...i });
@@ -141,12 +158,14 @@ export async function uiCheck({ url, outDir, viewports = DEFAULT_VIEWPORTS, logi
   } finally {
     await browser.close();
   }
-  const report = { url, issues, screenshots };
+  if (notChecked) for (const shot of screenshots.splice(0)) rmSync(shot, { force: true });
+  const report = notChecked ? { url, notChecked, screenshots } : { url, issues, screenshots };
   writeFileSync(join(outDir, 'report.json'), JSON.stringify(report, null, 2), 'utf8');
   return report;
 }
 
 export function summarizeUi(report) {
+  if (report.notChecked) return [`ui-check ${report.url}: NOT CHECKED — ${report.notChecked}`];
   if (!report.issues.length) return [`ui-check ${report.url}: no measurable defects (screenshots: ${report.screenshots.length})`];
   const lines = [`ui-check ${report.url}: ${report.issues.length} issue(s)`];
   for (const i of report.issues.slice(0, 8)) lines.push(`  [${i.viewport}] ${i.type} ${i.selector} — ${i.detail}`);

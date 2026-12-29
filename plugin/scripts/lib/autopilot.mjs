@@ -204,7 +204,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
     cuts = 0;
     if (meta.is_error) return stop('error', String(meta.result ?? '').slice(0, 300));
     if (!s) return stop('error', 'the session did not create the ticket state');
-    if (s.current === 'done' || s.steps?.report === 'done') return stop('finished');
+    if (s.current === 'done' || s.steps?.report === 'done') return stop('finished', ['done', 'skipped'].includes(s.steps?.['final-checks']) ? undefined : 'unit tests, lint and type checks have NOT run: they wait for your "good enough"');
     if (until && ['done', 'skipped'].includes(s.steps?.[until])) return stop('until', undefined, until);
     if (s.waitingFor?.kind === 'environment') return stop('needs-environment', s.waitingFor.text);
     if (s.waitingFor && ['question', 'approval'].includes(s.waitingFor.kind)) return stop('needs-owner', s.waitingFor.text);

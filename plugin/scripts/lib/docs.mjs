@@ -74,8 +74,12 @@ const FAST_AS_USUAL = ['brief', 'test-design'];
 
 // The guide of the ticket's current step, on the path the ticket takes. `fresh`: a session that starts
 // here and has not seen the short path's instructions yet.
+// The final checks wait for the owner's "good enough": an automatic session is not shown how to run them.
+const WAIT_FOR_OWNER = '## final-checks\n\nThe final checks (unit tests, lint, type check) wait for the owner\'s "good enough". The plugin itself refuses their commands in an automatic session (its own deny list, not a setting of the owner\'s). Do not call them: end the session now with one line, "final checks wait for the owner\'s good enough".';
+
 export function currentGuide(pluginRoot, state, { fresh = false } = {}) {
   const step = state.current;
+  if (step === 'final-checks' && process.env.NQT_AUTOPILOT) return WAIT_FOR_OWNER;
   if (state.flags?.fast && FAST_STEPS.includes(step)) return stepGuide(pluginRoot, 'fast-path');
   const guide = stepGuide(pluginRoot, step);
   return fresh && state.flags?.fast && FAST_AS_USUAL.includes(step) ? `${guide}\n\n${stepGuide(pluginRoot, 'fast-path')}` : guide;

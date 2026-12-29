@@ -1,6 +1,6 @@
 # Kế hoạch phát triển plugin nqt
 
-Cập nhật: 29/12/2026. Bản hiện tại: 0.38.0.
+Cập nhật: 29/12/2026. Bản hiện tại: 0.38.1.
 
 ## Việc tiếp theo
 
@@ -93,6 +93,7 @@ Chưa làm, vì chưa có Sonar để thử. Làm khi một project bắt đầu
 | 0.36.6 | Sửa các lỗi tìm ra từ lần chạy tự động trọn ticket |
 | 0.37.0 | Đọc hàm, ràng buộc và view lồng nhau trong database; báo chỗ chưa mở khi dò người gọi; thêm nguồn từ trình biên dịch TypeScript và dò từ thuộc tính hay enum; log ghi lệnh bị từ chối và thao tác cuối; chia vòng test dài thành phần |
 | 0.38.0 | Kiểm kịch bản so với yêu cầu trước khi chạy; dev phải trả lời từng finding và ghi chỗ bản sửa chạm tới; kiểm số đếm kết quả; từ vòng 2 chỉ chạy lại phần cần chạy |
+| 0.38.1 | UI check không đo trang đăng nhập; kịch bản chạy trên trình duyệt phải có ảnh; link ảnh đúng; phiên tự động không gọi final-checks |
 
 ## Ghi chú
 

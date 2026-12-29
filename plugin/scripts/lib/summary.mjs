@@ -31,6 +31,10 @@ function uiBlock(work, sumDir) {
   if (!screens) lines.push('ui/report.json holds no screen result that could be read: treat the screens as not checked (see ui/ui-report.md).', '');
   for (const [n, s] of (screens ?? []).entries()) {
     const name = s?.url ?? `screen ${n + 1}`;
+    if (s?.notChecked) {
+      lines.push(`${name}: NOT CHECKED — ${s.notChecked}`, '');
+      continue;
+    }
     if (!Array.isArray(s?.issues)) {
       lines.push(`${name}: its result in ui/report.json could not be read: treat this screen as not checked`, '');
       continue;

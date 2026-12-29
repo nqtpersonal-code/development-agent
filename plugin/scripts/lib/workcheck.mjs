@@ -1,7 +1,8 @@
+import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { checkIds } from './branchchecks.mjs';
 import { existsSync, readFileSync, readdirSync, statSync, mkdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { criteriaIds, changePointFiles, MUST, FORBID, tcPattern } from './plancheck.mjs';
 import { checkLinks } from './links.mjs';
 import { lockStatus } from './testlock.mjs';
@@ -15,7 +16,7 @@ import { projectConfig } from './config.mjs';
 import { APPENDIX, technicalFacts, unnamedInReport } from './reviewguide.mjs';
 import { impactGroupProblems, separationProblems, questionsWithoutExample } from './bachecks.mjs';
 import { ownerWordProblems } from './ownerwords.mjs';
-import { scenarioProblems } from './scenariocheck.mjs';
+import { scenarioProblems, parseScenarios } from './scenariocheck.mjs';
 import { pitfallsChecked } from './pitfalls.mjs';
 import { VERDICT_LINE, bugIdProblems, bugLines, qcVerdict, scenarioResults } from './qcverdict.mjs';
 import { readState } from './state.mjs';
@@ -180,6 +181,31 @@ function countsMismatch(work, scenarios, report) {
   const real = ['pass', 'fail', 'not tested'].map((r) => ids.filter((id) => results[id] === r).length);
   const said = [/(\d+)\s*(?:passed|đạt)/i, /(\d+)\s*(?:failed|lỗi|không đạt)/i, /(\d+)\s*(?:not tested|chưa (?:kiểm|test))/i].map((re) => Number(re.exec(first)?.[1] ?? NaN));
   return real.every((v, i) => v === said[i]) ? [] : [`summary/test-results.md opens with ${said.map((v, i) => `${Number.isNaN(v) ? '?' : v} ${['passed', 'failed', 'not tested'][i]}`).join(' · ')}, qa-report.md has ${real.join(' · ')} (one line: the counts of the scenarios)`];
+}
+
+// A scenario passed in the browser shows its picture in the test results; the same picture behind
+// two scenarios often means both show one page, such as a login form.
+function pictureProblems(work, scenarios, report, p, warnings) {
+  const text = read(work, 'summary/test-results.md');
+  if (text === null) return;
+  const results = scenarioResults(scenarios, report);
+  const pictures = [...text.matchAll(/!\[([^\]]*)\]\((?:<([^>\n]+)>|([^)\s]+))\)/g)].map((m) => ({ alt: m[1], link: m[2] ?? m[3] }));
+  const shownBy = new Map(); // picture content -> { link, ids }
+  for (const s of parseScenarios(scenarios)) {
+    if (s.method !== 'browser' || results[s.id] !== 'pass') continue;
+    const names = new RegExp(`(?<![A-Za-z0-9])${s.id}(?![A-Za-z0-9])`, 'i');
+    const mine = pictures.filter((x) => names.test(x.alt) || names.test(basename(x.link)));
+    if (!mine.length) p.push(`${s.id} passed in the browser but summary/test-results.md shows no picture of it (\`![${s.id} <what it shows>](../qa/<name>.png)\`)`);
+    for (const x of mine) {
+      const file = join(work, 'summary', safeDecode(x.link));
+      if (!existsSync(file)) continue;
+      const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
+      const seen = shownBy.get(hash);
+      if (!seen) shownBy.set(hash, { link: x.link, ids: new Set([s.id]) });
+      else if (seen.link !== x.link && !seen.ids.has(s.id)) warnings.push(`${[...seen.ids][0]} and ${s.id} show pictures that are identical (${seen.link}, ${x.link}): open one; a login page proves nothing`);
+      else seen.ids.add(s.id);
+    }
+  }
 }
 
 // Each place of the technical place list says how it uses the changed data.
@@ -469,6 +495,10 @@ const CHECKS = {
     if (!heading(report, /test data/)) p.push('qa-report.md has no "Test data" section (created / removed, or "none")');
     const scenText = read(work, 'test-scenarios.md') ?? '';
     p.push(...countsMismatch(work, scenText, report));
+    pictureProblems(work, scenText, report, p, warnings);
+    let ui = null;
+    try { ui = JSON.parse((read(work, 'ui/report.json') ?? '').replace(/^\uFEFF/, '')); } catch { /* none, or unreadable: the summary says so */ }
+    for (const s of [].concat(ui?.screens ?? [])) if (s?.notChecked) warnings.push(`the UI check did not check ${s.url}: ${s.notChecked} — log in and run it again, or the final report says this screen was not checked`);
     const v = qcVerdict({ scenarios: scenText, report, baText: read(work, 'ba.md') ?? '' });
     const said = VERDICT_LINE.exec(report.split(/\r?\n/).slice(0, 8).join('\n'))?.[1]?.toUpperCase();
     if (said !== v.verdict) p.push(`qa-report.md must open with "Verdict: ${v.verdict}" (from nqt.mjs qc-verdict${v.reasons.length ? `: ${v.reasons.join('; ')}` : ''})${said ? `, not ${said}` : ''}`);
