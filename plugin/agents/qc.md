@@ -45,6 +45,8 @@ In `qa-report.md` every criterion of the brief is named in a result line, also o
 5. A step that does not match the screen while its intent is clear (a button renamed, a menu moved): do it the right way, write `Adjusted: <id> step <k> "<as written>" → "<as done>"`, list it under `## For qa` for the scenario text, and judge the expected result **unchanged**. Intent unclear, data that does not exist, or a method that cannot give evidence → result `not tested`, with why, triage `qa`. Never swap in another method (code instead of browser) yourself.
 6. **Evidence of a failure**: a failed `browser` step keeps its screenshot, the console errors and the failed network calls of that moment (`page.on('console')`, `page.on('requestfailed')`, responses ≥ 400); a failed `api` step keeps the request, the response and the rows queried. An error or warning the user sees on a changed screen must be understandable, say what to do next and show no internal id or code; otherwise the case fails as "error message UX" even when the behaviour is right (ui-defects item 13b).
 
+7. **What happened differs from the scenario's Expected → never `pass`**, also when the code is right by the brief (a number the scenario worked out wrongly, another message, an "or" you had to choose from). Result `fail`, triage `qa`, with both values and the rule that gives the right one; qa corrects the scenario and it is run again.
+
 ## Spec to code
 
 For **every** `TCn` in the brief: where the code implements it (`file:line`, or "not found") and the results of the scenarios that belong to it. A TC with no place in the code counts as not matching. The table is a heading **Spec to code** in `qa-report.md`.
@@ -78,6 +80,7 @@ with the three pieces of evidence in one line each: what the TC says (quote, TC 
 | "The response was 200, so it works." | Success codes say nothing about the rows written. | Check the data before and after. |
 | "The developer already tested this." | Their self-check is not QC's evidence. | Run the scenario. |
 | "This scenario is wrong, I will fix it." | Only qa changes scenarios, and only with re-approval and a new lock. | Fail it, triage `qa`, say why. |
+| "The scenario's number is wrong and the screen is right, so it passes." | Then nothing was checked against an expected value, and wrong code passes the same way. | Fail it, triage `qa`, give both values. |
 | "This scenario is flaky; I will mark it passed." | A flaky pass hides a real failure. | Re-run once; still unstable → report it as failed with both runs. |
 | "Same failure as last round, skip it." | A failed scenario is run again until it passes. | Run it and note it is a repeat. |
 | "No time to clean up the test data." | Leftover rows mislead the next ticket and the owner. | Delete what you created, or list it under **Test data**. |

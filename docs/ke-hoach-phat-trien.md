@@ -1,6 +1,6 @@
 # Kế hoạch phát triển plugin nqt
 
-Cập nhật: 29/12/2026. Bản hiện tại: 0.39.0.
+Cập nhật: 29/12/2026. Bản hiện tại: 0.39.1.
 
 ## Việc tiếp theo
 
@@ -96,6 +96,7 @@ Chưa làm, vì chưa có Sonar để thử. Làm khi một project bắt đầu
 | 0.38.1 | UI check không đo trang đăng nhập; kịch bản chạy trên trình duyệt phải có ảnh; link ảnh đúng; phiên tự động không gọi final-checks |
 | 0.38.2 | `--login` nhận file; cờ cho ô mật khẩu chỉ dùng sau khi đăng nhập được; `ui/report.json` phải đúng bản script ghi |
 | 0.39.0 | Ghi điều phải luôn đúng và các bước chuyển trạng thái; review kết luận từng điều, qa thử bước chuyển không được phép |
+| 0.39.1 | Kết quả khác Expected thì không được đạt; điều review chưa chắc hoặc thấy bị phá tự lên mục "Cần bạn xem"; nhãn câu hỏi theo tiếng Việt |
 
 ## Ghi chú
 

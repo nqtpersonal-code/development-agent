@@ -119,3 +119,40 @@ test('technical facts: files with functions, database files, routes and configur
   assert.deepEqual(t.routes, ['GET /attendance/monthly — api/ctl.ts', 'POST /attendance — api/ctl.ts']);
   assert.deepEqual(t.config, ['api/package.json']);
 });
+
+test('invariants the review is not sure of, or found broken, are put under what needs the owner', () => {
+  const w = tmp();
+  mkdirSync(join(w, 'trace'), { recursive: true });
+  writeFileSync(join(w, 'trace', 'impact.md'), '## Invariants\n- I1 · totals add up — a.ts:3\n- I2 · one fee line per month — b.ts:9\n- I3 · deleted rows stay hidden — c.ts:1\n');
+  writeFileSync(join(w, 'review.md'), '## Invariants\n- I1 · holds — a.ts:3\n- I2 · not sure — no unique constraint\n- I3 · broken (F1) — c.ts:1\n');
+  writeFileSync(join(w, 'final-report.md'), '# Báo cáo\n\n## Cần bạn xem\n- ba-Q2\n\n## Đã thay đổi\nx\n');
+  embedInReport(w, undefined, undefined, 'vi');
+  embedInReport(w, undefined, undefined, 'vi');
+  const t = readFileSync(join(w, 'final-report.md'), 'utf8');
+  const mine = t.slice(t.indexOf('## Cần bạn xem'), t.indexOf('## Đã thay đổi'));
+  assert.match(mine, /I2 · không chắc — one fee line per month/);
+  assert.match(mine, /I3 · bị phá \(F1\) — deleted rows stay hidden/);
+  assert.doesNotMatch(mine, /I1 ·/);
+  assert.equal(t.split('I2 · không chắc').length, 2, 'written once');
+
+  // No such heading: still before the first section, not buried in the appendix.
+  writeFileSync(join(w, 'final-report.md'), '# Report\n\nVerdict READY\n\n## What changed\nx\n');
+  embedInReport(w, undefined, undefined, 'en');
+  const e = readFileSync(join(w, 'final-report.md'), 'utf8');
+  assert.ok(e.indexOf('I2 · not sure') > 0 && e.indexOf('I2 · not sure') < e.indexOf('## What changed'));
+
+  // All hold now: the block goes away.
+  writeFileSync(join(w, 'review.md'), '## Invariants\n- I1 · holds\n- I2 · holds\n- I3 · holds\n');
+  embedInReport(w, undefined, undefined, 'en');
+  assert.doesNotMatch(readFileSync(join(w, 'final-report.md'), 'utf8'), /nqt:invariants/);
+});
+
+test('the labels inside a question are in the owner\'s language', () => {
+  const w = tmp();
+  mkdirSync(join(w, 'summary'), { recursive: true });
+  writeFileSync(join(w, 'summary', 'qa-log.json'), JSON.stringify([{ id: 'ba-Q1', text: 'Nhắc ai?\n  - Options: (a) Không nhắc (Recommended); (b) Vẫn nhắc.\n  - Evidence: 5 dòng.\n  - Depends on: none.\n  - Example: học sinh mới.', answer: 'a', by: 'owner', redLine: true }]));
+  const g = reviewGuide(w, 'vi').md;
+  assert.doesNotMatch(g, /Options:|Evidence:|Depends on:|Example:|Recommended/);
+  assert.match(g, /Phương án: \(a\) Không nhắc \(đề xuất\)/);
+  assert.match(g, /Phụ thuộc: không\./);
+});
