@@ -218,6 +218,33 @@ function rewrittenScreens(work, screens) {
   return screens.filter((s) => !written.has(key(s))).map((s) => `ui/report.json → ${s?.url} is not what ui-check wrote: copy ui/<screen>/report.json unchanged, or run ui-check again (never write its result yourself)`);
 }
 
+// What must always hold where the change lands, and the changes of state the code allows: rarely
+// written in a ticket, and easy to break from another place. "none — why" is a fine answer.
+const invariantLines = (impact) => (section(impact ?? '', /invariants/) ?? '').split(/\r?\n/).filter((l) => /^\s*[-*]\s*I\d+\b/.test(l));
+function invariantProblems(impact, p) {
+  for (const [name, re] of [['Invariants', /invariants/], ['State changes', /state changes/]]) {
+    if (section(impact, re) === null) p.push(`impact.md has no "${name}" section (write "none — <why>" when there is nothing)`);
+  }
+  for (const l of invariantLines(impact)) if (!FILE_REF.test(l)) p.push(`impact.md → "Invariants": ${l.trim().slice(0, 100)} — name the line of code it rests on (file:line)`);
+}
+
+function invariantVerdicts(work, review, p) {
+  const given = (section(review, /invariants/) ?? '').split(/\r?\n/);
+  for (const l of invariantLines(read(work, 'trace/impact.md'))) {
+    const id = /\bI\d+\b/.exec(l)[0];
+    const line = given.find((x) => new RegExp(`^\\s*[-*]\\s*${id}(?![\\w])`).test(x));
+    const verdict = /·\s*(holds|broken|not sure)\b/i.exec(line ?? '')?.[1];
+    if (!verdict) p.push(`${id} has no verdict under "Invariants" in review.md (\`- ${id} · holds | broken (F<n>) | not sure — <file:line>\`)`);
+    else if (/broken/i.test(verdict) && !/\bF\d+\b/.test(line)) p.push(`${id} is broken: name the finding that reports it (\`- ${id} · broken (F<n>)\`)`);
+  }
+}
+
+// A state table with a change marked "no" needs a scenario that tries one.
+function stateProblems(work, scenarios, p) {
+  const forbidden = tableRows(section(read(work, 'trace/impact.md') ?? '', /state changes/) ?? '').some((l) => /\|\s*(no|không)\b[^|]*\|\s*$/i.test(l));
+  if (forbidden && !/^\s*(?:[-*]\s*)?Transition:[^\n]*(not allowed|không được)/im.test(scenarios)) p.push('impact.md → "State changes" has a change that is not allowed, and no scenario tries a state change that is not allowed (`Transition: <from> → <to> (not allowed)`)');
+}
+
 // Each place of the technical place list says how it uses the changed data.
 function untaggedPlaces(impact) {
   const sec = section(impact, /places/);
@@ -344,6 +371,7 @@ const CHECKS = {
       }
       unaccounted(work, impact).forEach((x) => p.push(x));
       missingRequired(work, impact).forEach((x) => p.push(x));
+      invariantProblems(impact, p);
       p.push(...unansweredCuts(work, impact), ...unopenedCallers(work, impact), ...untaggedPlaces(impact));
       // The project's own system description is read before any search (project.md → systemDocsDir).
       if (root && dataDir) {
@@ -392,6 +420,7 @@ const CHECKS = {
     for (const id of uncoveredDecisions(work, scenarios)) p.push(`decision ${id} is named in no scenario: cite ${id} in the scenario that checks it, or list it under "Decisions without a scenario" with why`);
     p.push(...pitfallProblems(work, scenarios, dataDir));
     scenarioCheck(work, scenarios, p);
+    stateProblems(work, scenarios, p);
     const sc = scenarioProblems(scenarios, { baText: read(work, 'ba.md') ?? '', briefText: brief });
     p.push(...capped(sc.problems, 'scenario problems'));
     warnings.push(...sc.warnings);
@@ -435,6 +464,7 @@ const CHECKS = {
         if (/\b(critical|important)\b/i.test(l) && /\bwho\s*:\s*dev\b/i.test(l) && !/\bF\d+\b/.test(l)) p.push(`review.md: finding for dev without an id F<n> (\`- F1 · important · who: dev · …\`): ${l.trim().slice(0, 100)}`);
         if (!/\bwho\s*:\s*(dev|qa|owner)\b/i.test(l)) p.push(`review.md: finding without "who: dev | qa | owner": ${l.trim().slice(0, 100)}`);
       }
+      invariantVerdicts(work, review, p);
       // Kept apart from review.md, which a second review rewrites without the fixed ones.
       const mine = findings.split(/\r?\n/).filter((l) => /\b(critical|important)\b/i.test(l) && /\bwho\s*:\s*dev\b/i.test(l)).flatMap((l) => /\bF\d+\b/.exec(l) ?? []);
       if (mine.length) {

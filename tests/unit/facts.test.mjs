@@ -10,7 +10,7 @@ import { factStatus } from '../../plugin/scripts/lib/facts.mjs';
 import { fastPathRule } from '../../plugin/scripts/lib/fastpath.mjs';
 
 const impact = ['## Change points', '| a `x.ts:1` | must patch |', '## What else this could break', 'none', '## Already in the system', 'none',
-  '## Checked and rejected', 'none', '## Not scanned', 'none'].join('\n');
+  '## Checked and rejected', 'none', '## Not scanned', 'none', '## Invariants', 'none', '## State changes', 'none'].join('\n');
 const work = (need, facts) => {
   const w = tmp();
   mkdirSync(join(w, 'trace'));

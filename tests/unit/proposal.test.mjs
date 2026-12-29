@@ -195,7 +195,7 @@ test('an automatic run refuses to start without the approval; --skip-proposal is
 });
 
 // --- what the next steps owe to it ---
-const IMPACT = ['Change points', 'What else this could break', 'Already in the system', 'Checked and rejected', 'Not scanned'].map((h) => `## ${h}\nnone\n`).join('');
+const IMPACT = ['Change points', 'What else this could break', 'Already in the system', 'Checked and rejected', 'Not scanned', 'Invariants', 'State changes'].map((h) => `## ${h}\nnone\n`).join('');
 const BA = 'Screen design needed: no\nTicket kind: change\nFast path: not eligible\n' + BA_SECTIONS;
 const analysed = (w, extra = '') => { put(join(w, 'trace', 'impact.md'), IMPACT); put(join(w, 'ba.md'), BA + extra); return checkWork(w, 'analysis').problems.join('\n'); };
 

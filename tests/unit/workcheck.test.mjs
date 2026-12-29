@@ -38,7 +38,7 @@ test('check-work brief: categories, files of must-patch rows, open questions', (
 });
 
 test('check-work analysis: required impact sections in any language, ticket kind', () => {
-  const impact = '## Điểm cần thay đổi (Change points)\n| a `x.ts:1` | must patch |\n## What else this could break\nnone\n## Already in the system\nnone\n';
+  const impact = '## Điểm cần thay đổi (Change points)\n| a `x.ts:1` | must patch |\n## What else this could break\nnone\n## Already in the system\nnone\n## Invariants\nnone\n## State changes\nnone\n';
   const r = checkWork(work({ 'trace/impact.md': impact, 'ba.md': 'Screen design needed: no' + BA_SECTIONS }), 'analysis');
   assert.deepEqual(r.problems, [
     'trace/impact.md has no "Checked and rejected" section (write "none" when empty)',
@@ -90,7 +90,7 @@ test('check-work analysis: every place the impact script reports is confirmed or
     '## Change points', '| a `api/src/students/students.service.ts:30` | must patch |',
     '## What else this could break', 'none', '## Already in the system', 'none',
     '## Checked and rejected', '- classes.controller.ts: only lists classes',
-    '## Not scanned', 'none',
+    '## Not scanned', 'none', '## Invariants', 'none', '## State changes', 'none',
   ].join('\n');
   const json = JSON.stringify({ places: [
     { file: 'api/src/students/students.service.ts', certainty: 'confirmed-uses-column' },
@@ -136,7 +136,7 @@ test('findSilenced also lists temporary debugging left in the change', () => {
 const BA_OK = 'Screen design needed: no\nTicket kind: change\nFast path: not eligible' + BA_SECTIONS;
 const fullImpact = (extra = '') => [
   '## Change points', '| a `x.ts:1` | must patch |', '## What else this could break', 'none',
-  '## Already in the system', 'none', '## Checked and rejected', extra || 'none', '## Not scanned', 'none'].join('\n');
+  '## Already in the system', 'none', '## Checked and rejected', extra || 'none', '## Not scanned', 'none', '## Invariants', 'none', '## State changes', 'none'].join('\n');
 const relJson = (required, names = {}) => JSON.stringify({ required,
   related: Object.fromEntries(required.map((t) => [t, { names: names[t] ?? [t] }])) });
 
