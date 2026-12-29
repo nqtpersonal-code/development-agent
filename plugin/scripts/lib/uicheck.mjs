@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { runtimeRequire } from './runtime.mjs';
 import { getDataDir } from './config.mjs';
@@ -93,14 +93,45 @@ function measure(isPhone) {
   return issues;
 }
 
+const SHOWN_FIELD = 'input[type="password"]:visible';
 const SIGN_IN = /\/(login|log-in|signin|sign-in|auth)(\/|$|\?|#)/i;
 
 // Why the page reached is not the screen asked for, or null. Measuring a login form would report
 // its defects as the screen's, and its picture would be taken for proof.
-async function notReached(page, url) {
+async function notReached(page, url, ownPassword) {
   if (SIGN_IN.test(page.url()) && !SIGN_IN.test(url)) return `not logged in — nothing was checked: ${url} led to the sign-in page ${page.url()}`;
-  if (await page.locator('input[type="password"]:visible').count()) return `not logged in — nothing was checked: ${url} shows a password field (a screen that has one of its own: pass --allow-password-field)`;
+  if (!ownPassword && await page.locator(SHOWN_FIELD).count()) return `not logged in — nothing was checked: ${url} shows a password field (log in with --login; a screen with a password field of its own also takes --allow-password-field)`;
   return null;
+}
+
+// `--login`: a JSON file (a shell can strip the quotes of JSON typed on the command line), or JSON itself.
+export function readLogin(value) {
+  const text = existsSync(value) ? readFileSync(value, 'utf8') : String(value);
+  try {
+    return JSON.parse(text.replace(/^\uFEFF/, ''));
+  } catch (e) {
+    throw new Error(`the login is not readable JSON: write it to a file and pass --login <file.json> (${e.message})`);
+  }
+}
+
+// Runs the login steps; why they did not log in, or null.
+async function signIn(page, login) {
+  let n = 0;
+  try {
+    await page.goto(login.url);
+    for (const s of login.steps ?? []) {
+      n++;
+      if (s.action === 'fill') await page.fill(s.selector, s.value ?? '', { timeout: 10000 });
+      else if (s.action === 'click') await page.click(s.selector, { timeout: 10000 });
+      else if (s.action === 'goto') await page.goto(s.value);
+    }
+  } catch (e) {
+    const s = login.steps?.[n - 1];
+    return `not logged in — nothing was checked: login step ${n}${s ? ` (${s.action} ${s.selector ?? s.value})` : ''} could not be done: ${String(e.message).split('\n')[0]}`;
+  }
+  await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+  await page.locator(SHOWN_FIELD).first().waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
+  return await page.locator(SHOWN_FIELD).count() ? 'not logged in — nothing was checked: the login did not work, the sign-in form is still shown after its steps' : null;
 }
 
 export async function uiCheck({ url, outDir: out, viewports = DEFAULT_VIEWPORTS, login, waitFor, allowPassword = false, dataDir = getDataDir() }) {
@@ -132,20 +163,14 @@ export async function uiCheck({ url, outDir: out, viewports = DEFAULT_VIEWPORTS,
     page.on('pageerror', (e) => note('page-error', e.message));
     page.on('response', (r) => { if (r.status() >= 400 && !/favicon\.ico$/.test(r.url())) note('failed-request', `${r.request().method()} ${r.url()} → ${r.status()}`); });
     page.on('requestfailed', (r) => note('failed-request', `${r.method()} ${r.url()} → ${r.failure()?.errorText ?? 'failed'}`));
-    if (login) {
-      await page.goto(login.url);
-      for (const s of login.steps ?? []) {
-        if (s.action === 'fill') await page.fill(s.selector, s.value ?? '');
-        else if (s.action === 'click') await page.click(s.selector);
-        else if (s.action === 'goto') await page.goto(s.value);
-      }
-    }
-    for (const vp of viewports) {
+    if (login) notChecked = await signIn(page, login);
+    for (const vp of notChecked ? [] : viewports) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto(url, { waitUntil: 'load' });
       // Apps that poll never reach network idle; wait briefly, then measure anyway.
       await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-      notChecked = allowPassword ? null : await notReached(page, url);
+      // The flag counts only after a login: without one it would open the sign-in form itself.
+      notChecked = await notReached(page, url, allowPassword && Boolean(login));
       if (notChecked) break;
       if (waitFor) await page.waitForSelector(waitFor, { timeout: 10000 });
       const found = await page.evaluate(measure, vp.width < 600);

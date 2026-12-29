@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<main id="m"></main>
+<script>
+  const m = document.getElementById('m');
+  function show() {
+    if (!localStorage.getItem('u')) {
+      m.innerHTML = '<label>User <input name="user"></label><label>Password <input type="password"></label><button type="button">Sign in</button>';
+      m.querySelector('button').onclick = () => { if (m.querySelector('[name=user]').value === 'clerk') { localStorage.setItem('u', '1'); show(); } };
+    } else {
+      m.innerHTML = location.search.includes('settings') ? '<label>New password <input type="password" style="font-size:16px;height:48px"></label>' : '<h1>Students</h1>';
+    }
+  }
+  show();
+</script>

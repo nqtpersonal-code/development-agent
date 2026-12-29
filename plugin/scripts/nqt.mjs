@@ -25,7 +25,7 @@ import { objectsLine } from './lib/dbobjects.mjs';
 import { qcParts } from './lib/qcparts.mjs';
 import { loadAdapter, checkAssumptions, runAdapterTests, resolveDbUrl } from './lib/adapter.mjs';
 import { resolve } from 'node:path';
-import { uiCheck, summarizeUi } from './lib/uicheck.mjs';
+import { uiCheck, summarizeUi, readLogin } from './lib/uicheck.mjs';
 import { parseDbUrl, assertLocalDb } from './lib/localhost.mjs';
 import { findSiblings, tableVariants, columnVariants } from './lib/siblings.mjs';
 import { blastRadius, summarizeRadius, unconfirmed } from './lib/radius.mjs';
@@ -375,8 +375,8 @@ const commands = {
     return res.every((t) => t.pass) ? 0 : 1;
   },
   async 'ui-check'(args) {
-    if (!args.url || !args.out) throw new Error('usage: ui-check --url <url> --out <dir> [--login <json>] [--wait-for <selector>] [--allow-password-field]');
-    const login = args.login ? JSON.parse(args.login) : undefined;
+    if (!args.url || !args.out) throw new Error('usage: ui-check --url <url> --out <dir> [--login <file.json>] [--wait-for <selector>] [--allow-password-field]');
+    const login = args.login ? readLogin(String(args.login)) : undefined;
     const r = await uiCheck({ url: args.url, outDir: args.out, login, waitFor: args['wait-for'], allowPassword: Boolean(args['allow-password-field']) });
     for (const l of summarizeUi(r)) console.log(l);
     return r.notChecked || r.issues.length ? 1 : 0;

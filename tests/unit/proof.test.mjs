@@ -51,3 +51,13 @@ test('an automatic session is told to end instead of running the final checks', 
     delete process.env.NQT_AUTOPILOT;
   }
 });
+
+test('ui/report.json holds only what the script wrote for each screen', () => {
+  const { w } = work('![TC1 TC10](../qa/one.png)\n');
+  const real = { url: 'http://localhost:1/x', notChecked: 'not logged in', screenshots: [] };
+  put(w, 'ui/x/report.json', JSON.stringify(real));
+  put(w, 'ui/report.json', JSON.stringify({ screens: [real] }));
+  assert.doesNotMatch(checkWork(w, 'converge').problems.join('\n'), /ui\/report\.json/);
+  put(w, 'ui/report.json', JSON.stringify({ screens: [{ url: real.url, issues: [{ type: 'not-checked' }], screenshots: ['qa/one.png'] }] }));
+  assert.match(checkWork(w, 'converge').problems.join('\n'), /ui\/report\.json → http:\/\/localhost:1\/x is not what ui-check wrote/);
+});

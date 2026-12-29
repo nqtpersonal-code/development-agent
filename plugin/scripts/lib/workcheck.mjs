@@ -208,6 +208,16 @@ function pictureProblems(work, scenarios, report, p, warnings) {
   }
 }
 
+// ui/report.json is a copy of what ui-check wrote for each screen (ui/<screen>/report.json): an
+// entry the script did not write would pass for a check that never ran.
+function rewrittenScreens(work, screens) {
+  const dir = join(work, 'ui');
+  const parse = (f) => { try { return JSON.parse(readFileSync(f, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
+  const key = (s) => JSON.stringify([s?.url, s?.issues ?? null, s?.notChecked ?? null]);
+  const written = new Set((existsSync(dir) ? readdirSync(dir) : []).map((d) => join(dir, d, 'report.json')).filter((f) => existsSync(f)).map((f) => key(parse(f))));
+  return screens.filter((s) => !written.has(key(s))).map((s) => `ui/report.json → ${s?.url} is not what ui-check wrote: copy ui/<screen>/report.json unchanged, or run ui-check again (never write its result yourself)`);
+}
+
 // Each place of the technical place list says how it uses the changed data.
 function untaggedPlaces(impact) {
   const sec = section(impact, /places/);
@@ -498,6 +508,7 @@ const CHECKS = {
     pictureProblems(work, scenText, report, p, warnings);
     let ui = null;
     try { ui = JSON.parse((read(work, 'ui/report.json') ?? '').replace(/^\uFEFF/, '')); } catch { /* none, or unreadable: the summary says so */ }
+    p.push(...rewrittenScreens(work, [].concat(ui?.screens ?? [])));
     for (const s of [].concat(ui?.screens ?? [])) if (s?.notChecked) warnings.push(`the UI check did not check ${s.url}: ${s.notChecked} — log in and run it again, or the final report says this screen was not checked`);
     const v = qcVerdict({ scenarios: scenText, report, baText: read(work, 'ba.md') ?? '' });
     const said = VERDICT_LINE.exec(report.split(/\r?\n/).slice(0, 8).join('\n'))?.[1]?.toUpperCase();
