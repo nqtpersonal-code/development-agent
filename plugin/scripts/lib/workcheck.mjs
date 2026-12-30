@@ -245,11 +245,21 @@ function stateProblems(work, scenarios, p) {
   if (forbidden && !/^\s*(?:[-*]\s*)?Transition:[^\n]*(not allowed|không được)/im.test(scenarios)) p.push('impact.md → "State changes" has a change that is not allowed, and no scenario tries a state change that is not allowed (`Transition: <from> → <to> (not allowed)`)');
 }
 
-// A decision made for the owner says what it keeps and what it breaks of what must always hold.
+// A decision made for the owner says what its choice keeps and breaks of what must always hold,
+// and never passes a default of the proposal off as the owner's word.
 function unweighedDecisions(work) {
   const po = parsePoDecisions(read(work, 'po-decisions.md') ?? '');
-  return readLog(work).filter((e) => e.by === 'product-owner' && e.answer !== null && /-Q\d+$/.test(e.id) && !/\b(kept|broken)\b|^none\b/i.test(po[e.id]?.holds ?? ''))
-    .map((e) => `po-decisions.md → ${e.id} has no "**Must hold**" line (\`I1 · kept | broken — where\`, or \`none — why\`): send it back to nqt:product-owner`);
+  const known = new Set(invariantLines(read(work, 'trace/impact.md')).map((l) => /\bI\d+\b/.exec(l)[0]));
+  return readLog(work).filter((e) => e.by === 'product-owner' && e.answer !== null && /-Q\d+$/.test(e.id)).flatMap((e) => {
+    const holds = po[e.id]?.holds ?? '';
+    const out = [];
+    if (!/\b(kept|broken)\b|^none\b/i.test(holds)) out.push('has no "**Must hold**" line (`I1 · kept | broken — where`, or `none — why`)');
+    if (/\bbroken\s*\(\s*(if|nếu|option|phương án)/i.test(holds)) out.push('"Must hold" is about the chosen option only: what another option would break goes under "If you choose differently"');
+    const unknown = [...new Set(holds.match(/\bI\d+\b/g) ?? [])].filter((id) => !known.has(id));
+    if (unknown.length) out.push(`"Must hold" names ${unknown.join(', ')}, not in impact.md → Invariants: your own conditions are P1, P2, written out`);
+    if ((po[e.id]?.source ?? '').split(';').some((x) => /\[OWNER\]/.test(x) && /assumption|giả định|\bA-?\d+\b/i.test(x))) out.push('cites an assumption of the proposal as [OWNER]: nobody was asked about it, decide from another source');
+    return out.map((why) => `po-decisions.md → ${e.id} ${why}: send it back to nqt:product-owner`);
+  });
 }
 
 // [OWNER <id>] reads "you confirmed": never for a question the owner was not asked.
@@ -579,7 +589,7 @@ const CHECKS = {
   report(work, p, warnings, root, base) {
     p.push(...capped(unweighedDecisions(work), 'unweighed decisions'));
     const finalText = read(work, 'final-report.md') ?? '';
-    for (const id of foundBeyondItems(read(work, 'ba.md') ?? '').ids) if (finalText && !new RegExp(`(^|[^\\w-])${id}(?![\\w-])`).test(finalText)) p.push(`${id} of ba.md → "Found beyond the list" is named nowhere in final-report.md: put it under "Already in the system" (tag [same need] when it follows from the same need), or say what became of it`);
+    for (const id of foundBeyondItems(read(work, 'ba.md') ?? '').ids) if (finalText && !new RegExp(`(^|[^\\w-])${id}(?![\\w-])`).test(finalText)) p.push(`${id} of ba.md → "Found beyond the list" is named nowhere in final-report.md: name it once — under what changed when this ticket dealt with it, else in its bullet under "Already in the system" (tag [same need] when it follows from the same need)`);
     warnings.push(...capped(ownerWordProblems(work, 'final-report.md'), 'developer words in final-report.md'));
     if (finalText && !finalText.includes(APPENDIX.START)) p.push('final-report.md has no appendix: run `nqt.mjs report-embed "WORK" --root "PROJECT_ROOT"` (every question and answer, the result of every test case and the technical facts, in this one file)');
     if (finalText) {

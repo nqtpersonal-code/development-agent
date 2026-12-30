@@ -15,6 +15,7 @@ const msgs = (w, step) => checkWork(w, step).problems.join('\n');
 test('a decision made for the owner is weighed against what must always hold', () => {
   const w = tmp();
   put(w, 'ticket-brief.md', '## Acceptance criteria\n- TC1: x\n');
+  put(w, 'trace/impact.md', '## Invariants\n- I1 · deleted students are listed nowhere — a.ts:3\n');
   say(w, 'ba-Q1', 'product-owner');
   say(w, 'ba-Q2', 'owner');
   say(w, 'approval-1', 'product-owner');
@@ -65,4 +66,26 @@ test('an assumption of the proposal is a fact to check, not a decision of the ow
   assert.doesNotMatch(read('agents/product-owner.md'), /"Not doing" and assumptions/);
   assert.doesNotMatch(read('agents/ba.md'), /"Not doing" and assumptions are the owner's decisions/);
   assert.match(read('agents/product-owner.md'), /Assumptions.{0,80}not a source/);
+});
+
+const must = (line, source = '[CODE] a.ts:1') => `### ba-Q1 · X\n**Decision**: keep\n**Source**: ${source}\n**Confidence**: low\n**Must hold**: ${line}\n**If you choose differently**: y\n`;
+function decided(po) {
+  const w = tmp();
+  put(w, 'ticket-brief.md', '## Acceptance criteria\n- TC1: x\n');
+  put(w, 'trace/impact.md', '## Invariants\n- I1 · deleted students are listed nowhere — a.ts:3\n');
+  say(w, 'ba-Q1', 'product-owner');
+  put(w, 'po-decisions.md', po);
+  return msgs(w, 'brief');
+}
+
+test('an assumption cited as the owner\'s word is refused', () => {
+  assert.match(decided(must('none — x', '[TICKET] no word on it; [OWNER] proposal A1 "anyone may delete"')), /ba-Q1.*assumption/s);
+  assert.match(decided(must('none — x', '[OWNER] giả định trong đề xuất')), /ba-Q1.*assumption/s);
+  assert.doesNotMatch(decided(must('none — x', '[OWNER] G1; [CODE] the assumption A1 does not hold at a.ts:5')), /assumption/);
+});
+
+test('Must hold speaks of the chosen option, with the numbers of the impact map only', () => {
+  assert.match(decided(must('I1 · kept — x; P1 · broken (nếu chọn b) — y')), /ba-Q1.*chosen option/s);
+  assert.match(decided(must('I1 · kept — x; I2 · broken — y')), /ba-Q1.*I2.*not in impact\.md/s);
+  assert.doesNotMatch(decided(must('I1 · kept — x; P1 · broken — the invoice page stays loading')), /ba-Q1/);
 });

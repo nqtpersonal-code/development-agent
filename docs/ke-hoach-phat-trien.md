@@ -1,6 +1,6 @@
 # Kế hoạch phát triển plugin nqt
 
-Cập nhật: 29/12/2026. Bản hiện tại: 0.40.1.
+Cập nhật: 29/12/2026. Bản hiện tại: 0.40.2.
 
 ## Việc tiếp theo
 
@@ -99,6 +99,7 @@ Chưa làm, vì chưa có Sonar để thử. Làm khi một project bắt đầu
 | 0.39.1 | Kết quả khác Expected thì không được đạt; điều review chưa chắc hoặc thấy bị phá tự lên mục "Cần bạn xem"; nhãn câu hỏi theo tiếng Việt |
 | 0.40.0 | Product-owner đối chiếu điều phải luôn đúng và bước chuyển trạng thái trước khi quyết; quyết định do máy đưa ra gắn nhãn AUTO, không còn là OWNER |
 | 0.40.1 | Báo cáo lỗi không còn chép lời của phiên; giả định trong đề xuất không còn được coi là quyết định; không mở phiên mới khi báo cáo đã xong; ghi state không hỏng vì Windows từ chối đổi tên |
+| 0.40.2 | Script chặn quyết định dẫn giả định làm ý chủ ticket, "Must hold" tả phương án bị loại hay đánh số lạ; sửa đường dẫn ảnh giao diện; mỗi mục có sẵn chỉ kê một lần |
 
 ## Ghi chú
 

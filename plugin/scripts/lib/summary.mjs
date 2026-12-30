@@ -43,7 +43,8 @@ function uiBlock(work, sumDir) {
     for (const i of s.issues) lines.push(typeof i === 'string' ? `- ${i}` : `- [${i?.viewport}] ${i?.type} ${i?.selector} - ${i?.detail}`);
     if (s.issues.length) lines.push('');
     for (const shot of [].concat(s.screenshots ?? []).filter((x) => typeof x === 'string')) {
-      const abs = isAbsolute(shot) ? shot : resolve(work, 'ui', shot);
+      // Written from ui/ by the checker, or from the work folder ("ui/<screen>/…") by the script.
+      const abs = isAbsolute(shot) ? shot : resolve(work, /^(\.[\\/])?ui[\\/]/.test(shot) ? '.' : 'ui', shot);
       lines.push(`![${basename(abs)}](${slash(relative(sumDir, abs))})`);
     }
     if (n < screens.length - 1) lines.push('');
