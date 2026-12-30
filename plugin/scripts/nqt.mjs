@@ -30,7 +30,7 @@ import { parseDbUrl, assertLocalDb } from './lib/localhost.mjs';
 import { findSiblings, tableVariants, columnVariants } from './lib/siblings.mjs';
 import { blastRadius, summarizeRadius, unconfirmed } from './lib/radius.mjs';
 import { gitHistory, testCoverage, riskLevel } from './lib/risk.mjs';
-import { detectHost, fetchTicket } from './lib/githost.mjs';
+import { detectHost, fetchTicket, takenBy } from './lib/githost.mjs';
 import { resolveProject, rememberProject } from './lib/project-id.mjs';
 import { listRepos, resolveComponents } from './lib/workspace.mjs';
 import { snapshot, compareSnapshots, detectComponents, adapterNeeded } from './lib/health.mjs';
@@ -146,7 +146,9 @@ function fetchTicketTo(ctx, ticket, out) {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, r.markdown, 'utf8');
   const closed = r.state === 'closed' ? '\nticket state: closed — ask the owner whether to work it anyway (autopilot: stop as needs-owner)' : '';
-  return { code: 0, message: `${info.host} issue ${r.id} saved to ${out}${closed}` };
+  const taken = takenBy(info, r.id);
+  const busy = taken.length ? `\nticket may be taken: ${taken.join('; ')} — tell the owner before the work starts (a warning, not a stop)` : '';
+  return { code: 0, message: `${info.host} issue ${r.id} saved to ${out}${closed}${busy}` };
 }
 
 export function parseArgs(argv) {

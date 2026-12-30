@@ -72,3 +72,31 @@ export function fetchTicket(hostInfo, ref, { run = defaultRun } = {}) {
   }
   return { ok: false, reason: 'unknown ticket host: ask the owner to paste the ticket' };
 }
+
+// Somebody may be on this ticket already: an open merge request that refers to it, or an assignee who is
+// not the owner. Read only, and warnings only: a tracker that cannot be asked says nothing.
+export function takenBy(hostInfo, id, { run = defaultRun } = {}) {
+  const hub = hostInfo.host === 'github';
+  if (!hub && hostInfo.host !== 'gitlab') return [];
+  const cli = hub ? 'gh' : 'glab';
+  const env = hostInfo.hostname ? (hub ? (hostInfo.hostname === 'github.com' ? {} : { GH_HOST: hostInfo.hostname }) : { GITLAB_HOST: hostInfo.hostname }) : {};
+  const get = (path) => {
+    const r = run(cli, ['api', path], env);
+    if (r.status !== 0) return null;
+    try { return JSON.parse(r.stdout); } catch { return null; }
+  };
+  const issue = hub ? `repos/${hostInfo.repo}/issues/${id}` : `projects/${encodeURIComponent(hostInfo.repo)}/issues/${id}`;
+  const linked = get(hub ? `${issue}/timeline?per_page=100` : `${issue}/related_merge_requests`);
+  const open = [].concat(linked ?? []).flatMap((x) => {
+    const mr = hub ? (x?.event === 'cross-referenced' && x.source?.issue?.pull_request ? x.source.issue : null) : x;
+    const n = Number(hub ? mr?.number : mr?.iid);
+    return n && /^open(ed)?$/i.test(mr.state ?? '') ? [n] : [];
+  });
+  const out = [...new Set(open)].map((n) => `open ${hub ? 'pull request #' : 'merge request !'}${n} refers to this ticket`);
+  // A user name comes from the tracker: only its name characters are printed.
+  const name = (u) => String((hub ? u?.login : u?.username) ?? '').replace(/[^\w.-]/g, '').slice(0, 40);
+  const others = [].concat(get(issue)?.assignees ?? []).map(name).filter(Boolean);
+  const me = others.length ? name(get('user')) : '';
+  if (me && !others.includes(me)) out.push(`assigned to ${others.join(', ')}, not to you`);
+  return out;
+}
