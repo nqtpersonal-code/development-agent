@@ -1,5 +1,6 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { renameOver } from './files.mjs';
 import { archiveResults } from './history.mjs';
 
 export const STEPS = [
@@ -73,7 +74,7 @@ export function writeState(workDir, state) {
   const next = { ...state, updatedAt: new Date().toISOString() };
   const tmp = `${file(workDir)}.tmp`;
   writeFileSync(tmp, JSON.stringify(next, null, 2), 'utf8');
-  renameSync(tmp, file(workDir));
+  renameOver(tmp, file(workDir));
   return next;
 }
 

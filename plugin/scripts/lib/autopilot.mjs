@@ -178,8 +178,10 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
       log(`stop: ${reason}${what ? ` ${what}` : ''}${detail ? ` — ${detail}` : ''}`);
       return { reason, detail, sessions: i, cost, step: s?.current ?? null };
     };
+    // Once the report is written there is nothing left to start a session for, however this one ended.
+    const finished = s?.current === 'done' || s?.steps?.report === 'done';
     // The account's usage limit: wait for the reset and run this session again (it does not count), up to maxWaitHours in all.
-    const lim = meta.is_error ? usageLimit(meta.result, now()) : { limit: false };
+    const lim = meta.is_error && !finished ? usageLimit(meta.result, now()) : { limit: false };
     if (lim.limit) {
       const leftMs = maxWaitHours * 3_600_000 - waitedMs;
       if (leftMs <= 0) return stop('error', `the usage limit was still reached after waiting ${maxWaitHours} hours: ${String(meta.result ?? '').slice(0, 200)}`);
@@ -192,7 +194,7 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
       continue;
     }
     // The connection dropped (in the lead's own session): the state file says where to go on, so start a fresh session, up to three times in a row.
-    if (meta.is_error && isConnectionError(meta.result)) {
+    if (meta.is_error && !finished && isConnectionError(meta.result)) {
       cuts += 1;
       if (cuts > RETRY_PAUSES_MS.length) return stop('error', `the connection was cut ${cuts} times in a row: ${String(meta.result ?? '').slice(0, 200)}`);
       log(`retry: connection error (${cuts} of ${RETRY_PAUSES_MS.length}), a fresh session starts in ${RETRY_PAUSES_MS[cuts - 1] / 1000} s`);
@@ -202,9 +204,9 @@ async function runSessions({ root, work, ticket, project, dataDir, maxCostUsd = 
       continue;
     }
     cuts = 0;
-    if (meta.is_error) return stop('error', String(meta.result ?? '').slice(0, 300));
+    if (meta.is_error && !finished) return stop('error', String(meta.result ?? '').slice(0, 300));
     if (!s) return stop('error', 'the session did not create the ticket state');
-    if (s.current === 'done' || s.steps?.report === 'done') return stop('finished', ['done', 'skipped'].includes(s.steps?.['final-checks']) ? undefined : 'unit tests, lint and type checks have NOT run: they wait for your "good enough"');
+    if (finished) return stop('finished', ['done', 'skipped'].includes(s.steps?.['final-checks']) ? undefined : 'unit tests, lint and type checks have NOT run: they wait for your "good enough"');
     if (until && ['done', 'skipped'].includes(s.steps?.[until])) return stop('until', undefined, until);
     if (s.waitingFor?.kind === 'environment') return stop('needs-environment', s.waitingFor.text);
     if (s.waitingFor && ['question', 'approval'].includes(s.waitingFor.kind)) return stop('needs-owner', s.waitingFor.text);

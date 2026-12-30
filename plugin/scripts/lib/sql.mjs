@@ -26,6 +26,7 @@ export async function runSql({ url, query, params = [], write = false, allRows =
   if (whole.length && !allRows) throw new Error(`refusing to change every row (no WHERE): ${whole.join(' | ')}; add a WHERE, or pass --all-rows only when the owner asked for the whole table`);
   const { engine } = parseDbUrl(url);
   let rows, affected;
+  try {
   if (engine === 'postgres') {
     const { Client } = runtimeRequire(dataDir, 'pg');
     const c = new Client({ connectionString: url, connectionTimeoutMillis: 5000 });
@@ -64,6 +65,11 @@ export async function runSql({ url, query, params = [], write = false, allRows =
     }
   } else {
     throw new Error(`unsupported DB engine: ${engine}`);
+  }
+  } catch (e) {
+    // The driver's own message (a password error) does not say that the user is what is missing.
+    if (!/^[a-z0-9+]+:\/\/[^/@]*@/i.test(url)) e.message = `${e.message} (no user found in the connection string)`;
+    throw e;
   }
   return { rows: rows.slice(0, maxRows), total: rows.length, truncated: rows.length > maxRows, affected };
 }

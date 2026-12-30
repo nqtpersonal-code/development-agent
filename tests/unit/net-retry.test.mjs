@@ -37,6 +37,14 @@ if (mode === 'notes') { fs.mkdirSync(join(process.env.FAKE_WORK, 'progress'), { 
 if (mode === 'results') { fs.mkdirSync(join(process.env.FAKE_WORK, 'progress'), { recursive: true }); fs.appendFileSync(join(process.env.FAKE_WORK, 'progress', 'qc.md'), '- R1 TC' + n + ' · pass · a.ts:1\\n'); }
 if (mode === 'env') fs.writeFileSync(join(process.env.FAKE_WORK, 'ceiling'), String(process.env.CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS));
 if (mode === 'cutoff') console.error('Background tasks still running after 600s; terminating. Set CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 to wait indefinitely.');
+if (mode === 'done-cut') {
+  const file = join(process.env.FAKE_WORK, 'state.json');
+  const s = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const x of JSON.parse(process.env.FAKE_ORDER)) if (x !== 'final-checks' && x !== 'done') s.steps[x] = 'done';
+  s.current = 'final-checks';
+  fs.writeFileSync(file, JSON.stringify(s));
+  console.log(JSON.stringify({ is_error: true, result: 'API Error: Connection closed mid-response', total_cost_usd: 0.1 })); process.exit(0);
+}
 if (mode === 'cut') {
   const file = join(process.env.FAKE_WORK, 'state.json');
   const s = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -98,4 +106,12 @@ test('new scenario results start the count of soft stalls again', async () => {
   const s = setup('results');
   const r = await runAutopilot({ ...s, ticket: '7', maxSessions: 9 });
   assert.equal(r.reason, 'too-many-sessions');
+});
+
+test('a connection cut after the report is done ends the run instead of starting another session', async () => {
+  const s = setup('done-cut');
+  const sleeps = [];
+  const r = await runAutopilot({ ...s, ticket: '7', sleep: async (ms) => { sleeps.push(ms); } });
+  assert.equal(r.reason, 'finished');
+  assert.deepEqual([sleeps, r.sessions], [[], 1]);
 });

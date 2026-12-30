@@ -16,6 +16,10 @@ export const AREAS = ['script', 'flow', 'agent', 'rules', 'project setup', 'envi
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8').replace(/^\uFEFF/, '') : '');
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// What a session said, or asked before it stopped, is free text about the project and no pattern masks
+// all of it: only a plain API error is kept.
+const quiet = (line) => line.replace(/(\bsaid: |\bstop: (?:needs-owner|needs-environment|error) — )(?!API Error)\S.*$/, '$1<left out>');
+
 // Masks what would tell who the project is: its paths, names, people's contacts, outside addresses.
 export function redact(text, { paths = [], names = [], ticket = null } = {}) {
   let t = String(text);
@@ -25,7 +29,7 @@ export function redact(text, { paths = [], names = [], ticket = null } = {}) {
   }
   t = t.replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '<email>');
   t = t.replace(/https?:\/\/(?!localhost\b|127\.0\.0\.1\b)[^\s)"'`<>\]]+/gi, '<url>');
-  t = t.replace(/\b[A-Z]{2,10}-\d+\b/g, '<ticket>').replace(/(?<![\w#])#\d{2,}\b/g, '<ticket>');
+  t = t.replace(/\b[A-Z]{2,10}-\d+\b/g, '<ticket>').replace(/\b[A-Z]{2,10}-[A-Z]{1,6}\d+\b/g, '<code>').replace(/(?<![\w#])#\d{2,}\b/g, '<ticket>');
   t = t.replace(/(?<![\w.:/-])\+?\d[\d -]{7,}\d(?![\w.])/g, '<number>');
   for (const n of names.filter((x) => x && x.length >= 3).sort((a, b) => b.length - a.length)) t = t.replace(new RegExp(escape(n), 'gi'), '<project>');
   if (ticket && String(ticket).length) t = t.replace(new RegExp(`(ticket\\s+)${escape(String(ticket))}\\b`, 'gi'), '$1<ticket>');
@@ -77,7 +81,7 @@ export function issueReport({ pluginRoot, dataDir, dataSource, project, ticket, 
     run.push(`- questions: ${log.length} (${Object.entries(by).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}) · open: ${log.filter((e) => e.answer === null).map((e) => e.id).join(', ') || 'none'} · red lines ${log.filter((e) => e.redLine).length} · differs ${log.filter((e) => e.differs).length}`);
     run.push(`- work files: ${readdirSync(work).sort().join(', ')}`);
     const al = read(join(work, 'autopilot.log')).trimEnd().split(/\r?\n/).filter(Boolean);
-    if (al.length) run.push('', 'Automatic run log (last 40 lines, masked; read before sending: the "said" lines are the session\'s own words):', '```', ...al.slice(-40).map((l) => mask(l).slice(0, 400)), '```');
+    if (al.length) run.push('', 'Automatic run log (last 40 lines, masked; read before sending: what the sessions said is left out):', '```', ...al.slice(-40).map((l) => mask(quiet(l)).slice(0, 400)), '```');
   }
 
   const stamp = now.toISOString().replace(/:\d\d\.\d+Z$/, 'Z');

@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 export const DEFAULT_IGNORE = [
@@ -49,3 +49,14 @@ export function readText(path, maxBytes = 2_000_000) {
 }
 
 export const rel = (root, p) => relative(root, p).split(sep).join('/');
+
+// Windows refuses to rename over a file another process has open for a moment (a reader, a virus
+// scanner): try again for about a second.
+export function renameOver(tmp, file, rename = renameSync) {
+  for (let i = 0; ; i++) {
+    try { rename(tmp, file); return; } catch (e) {
+      if (i >= 40 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+}

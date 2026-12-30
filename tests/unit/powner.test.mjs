@@ -59,3 +59,10 @@ test('the product-owner is told to think before it chooses', () => {
   assert.match(po, /\*\*Must hold\*\*/);
   assert.match(readFileSync(new URL('../../plugin/shared/rules.md', import.meta.url), 'utf8'), /\| `\[AUTO\]` \|/);
 });
+
+test('an assumption of the proposal is a fact to check, not a decision of the owner', () => {
+  const read = (f) => readFileSync(new URL(`../../plugin/${f}`, import.meta.url), 'utf8');
+  assert.doesNotMatch(read('agents/product-owner.md'), /"Not doing" and assumptions/);
+  assert.doesNotMatch(read('agents/ba.md'), /"Not doing" and assumptions are the owner's decisions/);
+  assert.match(read('agents/product-owner.md'), /Assumptions.{0,80}not a source/);
+});

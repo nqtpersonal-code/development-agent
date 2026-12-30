@@ -1,7 +1,8 @@
 // Q&A log: every question asked to the owner or the product-owner agent, and its answer.
 // Stored in WORK/summary/qa-log.json, rendered to qa-log.md after every write.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { renameOver } from './files.mjs';
 import { underBullet } from './brief.mjs';
 
 const jsonPath = (work) => join(work, 'summary', 'qa-log.json');
@@ -25,7 +26,7 @@ export function readLog(work) {
 function replaceFile(file, text) {
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, text, 'utf8');
-  renameSync(tmp, file);
+  renameOver(tmp, file);
 }
 
 function save(work, entries) {
