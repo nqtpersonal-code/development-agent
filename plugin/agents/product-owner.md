@@ -39,6 +39,13 @@ Read first:
 
 Never invent a business rule to make a choice look better supported than it is. If two sources conflict, the earlier rank wins and you say so.
 
+## Before you choose
+
+Do this for every question, then apply the order above. A rule of thumb that keeps one screen as it is can break the thing the ticket is for.
+1. **What must always hold** after this change? Start from impact.md → Invariants and add the ones you see that it misses ("a deleted student is listed nowhere", "a total is the sum of its lines"). Say for each option which it keeps and which it breaks.
+2. **Changes of state**: does the ticket add one (still studying → deleted), or make a rare state common? Then go through every place that reads that thing (impact.md) and say what it will show in the new state, and which change back or onward must not be possible. For those places "the system does it today" is no source: nobody could reach that state before, so it was never chosen.
+3. **Then choose.** An option that breaks something is taken only for a reason from a source, said in the decision; else take the one that keeps it, the smallest such (a departure from the proposal is tagged [DIFFERS] as above). Never narrow by quietly leaving a place wrong.
+
 ## Approvals
 
 Two approvals in one `ASK` → decide the brief first, then judge the scenarios against it as you decided it; each gets its own entry in `WORK/po-decisions.md`. A brief that is not approved never carries approved scenarios for the criteria it must change.
@@ -55,7 +62,7 @@ Decide "approved" or "not approved". "Not approved" is a decision, not a questio
 
 Append to `WORK/po-decisions.md` (create it with a title and a one-line note that these were decided in autopilot):
 
-`### <file-stem>-Q<n> · <header>`, or `### <approval> · approved / not approved` (add ` · [RED LINE]` for a red line, ` · [DIFFERS]` when it departs from the approved proposal; both can apply) then: **Decision**, **Source** (`[TICKET]` / `[PAST <ticket>]` / `[CODE]` / `[COMMON PRACTICE]` / `[SAFEST]`) with the quote or link, **Confidence** (high / medium / low), **If you choose differently** (the other options and what would have to change in the code or the brief), all in `LANGUAGE` and owner-facing words. For a red line also say which red line it touches and what today's behaviour is.
+`### <file-stem>-Q<n> · <header>`, or `### <approval> · approved / not approved` (add ` · [RED LINE]` for a red line, ` · [DIFFERS]` when it departs from the approved proposal; both can apply) then: **Decision**, **Source** (`[TICKET]` / `[PAST <ticket>]` / `[CODE]` / `[COMMON PRACTICE]` / `[SAFEST]`) with the quote or link, **Confidence** (high / medium / low), **Must hold** (one line: `I1 · kept — …; I2 · broken — <which place, what it shows>`, your own additions written out; `none — why` when nothing is at stake; `broken` puts the decision first in the owner's review), **If you choose differently** (the other options and what would have to change in the code or the brief), all in `LANGUAGE` and owner-facing words. The field names and the words `kept`, `broken`, `none` stay in English, as written here: a script reads them. For a red line also say which red line it touches and what today's behaviour is.
 
 ## Return (≤12 lines)
 

@@ -9,28 +9,32 @@ import { baseOf } from './commits.mjs';
 
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8').replace(/^\uFEFF/, '') : '');
 
+// The field names are asked for in English; a run has written them in the owner's language all the same.
+const FIELDS = { decision: 'Decision|Quyết định', source: 'Source|Nguồn', confidence: 'Confidence|Độ tin cậy', holds: 'Must hold|Phải luôn đúng', ifDifferent: 'If you choose differently|Nếu chọn khác' };
+
 // WORK/po-decisions.md: `### <id> · title · [TAG]` then **Decision** / **Source** / **Confidence** / **If you choose differently**.
 export function parsePoDecisions(text) {
   const out = {};
   for (const block of String(text).split(/^### /m).slice(1)) {
     const head = block.split(/\r?\n/)[0];
     const id = head.trim().split(/\s/)[0];
-    const field = (name) => (block.match(new RegExp(`\\*\\*${name}\\*\\*:\\s*([\\s\\S]*?)(?=\\n\\*\\*|\\n###|$)`, 'i')) || [, ''])[1].trim();
+    const field = (name) => (block.match(new RegExp(`\\*\\*(?:${name})\\*\\*:\\s*([\\s\\S]*?)(?=\\n\\*\\*|\\n###|$)`, 'i')) || [, ''])[1].trim();
     out[id] = {
       tags: [...head.matchAll(/\[([A-Z ]+)\]/g)].map((m) => m[1]),
-      decision: field('Decision'), source: field('Source'),
-      confidence: field('Confidence').toLowerCase().split(/\s/)[0], ifDifferent: field('If you choose differently'),
+      decision: field(FIELDS.decision), source: field(FIELDS.source), holds: field(FIELDS.holds),
+      confidence: field(FIELDS.confidence).toLowerCase().split(/\s/)[0], ifDifferent: field(FIELDS.ifDifferent),
     };
   }
   return out;
 }
 
 // Hard rules, never the model's judgement:
-//   must   — a red line, a departure from the approved proposal, or an answer that was changed after it was given;
+//   must   — a red line, something that must always hold left broken, a departure from the approved proposal, or an answer that was changed after it was given;
 //   should — decided by a machine (product-owner) with low or medium or unknown confidence;
 //   ref    — everything else (the owner's own answers, machine answers of high confidence, decisions the lead recorded by rule).
 export function reviewLevel(entry, po) {
   if (entry.redLine || entry.differs || po?.tags?.some((t) => /RED LINE|DIFFERS/.test(t))) return 'must';
+  if (/\bbroken\b/i.test(po?.holds ?? '')) return 'must';
   // the owner correcting their own answer needs no review; a machine answer that was changed does
   if ((entry.revisions ?? []).length && entry.by !== 'owner') return 'must';
   if (entry.by === 'product-owner' && (!po || !['high'].includes(po.confidence))) return 'should';
@@ -50,14 +54,14 @@ export function reviewEntries(work) {
 const T = {
   en: {
     lang: 'en', title: 'Review guide — every question, its options, who answered and why', counts: (n, a, b, c) => `${n} answered: ${a} must review, ${b} should review, ${c} for reference.`,
-    must: 'Must review', mustNote: 'Red lines, departures from the approved proposal, answers that were changed.',
+    holds: 'Must always hold', must: 'Must review', mustNote: 'Red lines, something that must always hold left broken, departures from the approved proposal, answers that were changed.',
     should: 'Should review', shouldNote: 'Decided automatically with low or medium confidence.', ref: 'For reference', none: 'none',
     options: 'Options', chosen: 'Chosen', by: 'Answered by', why: 'Why', other: 'If chosen differently', changed: 'Changed after the first answer', confidence: 'confidence',
     differs: 'DIFFERS FROM THE PROPOSAL', redLine: 'RED LINE', who: { owner: 'the owner', 'product-owner': 'product-owner (automatic)', lead: 'lead (by rule)' },
   },
   vi: {
     lang: 'vi', title: 'Hướng dẫn review — mọi câu hỏi, các phương án, ai trả lời và vì sao', counts: (n, a, b, c) => `${n} câu đã trả lời: ${a} phải xem, ${b} nên xem, ${c} để tham khảo.`,
-    must: 'Phải xem', mustNote: 'Red line, khác với đề xuất đã duyệt, hoặc câu trả lời đã bị đổi.',
+    holds: 'Điều phải luôn đúng', must: 'Phải xem', mustNote: 'Red line, để một điều phải luôn đúng bị phá, khác với đề xuất đã duyệt, hoặc câu trả lời đã bị đổi.',
     should: 'Nên xem', shouldNote: 'Máy tự quyết với độ tin cậy thấp hoặc trung bình.', ref: 'Để tham khảo', none: 'không có',
     options: 'Các phương án', chosen: 'Đã chọn', by: 'Người trả lời', why: 'Vì sao', other: 'Nếu chọn khác', changed: 'Đã đổi sau câu trả lời đầu', confidence: 'độ tin cậy',
     differs: 'KHÁC VỚI ĐỀ XUẤT', redLine: 'RED LINE', who: { owner: 'chủ ticket', 'product-owner': 'product-owner (tự động)', lead: 'lead (theo luật)' },
@@ -65,7 +69,7 @@ const T = {
 };
 const tr = (lang) => T[lang] ?? T.en;
 // The tags the product-owner writes in its sources, said in the owner's language (the technical ones stay as they are).
-const TAGS_VI = { 'COMMON PRACTICE': 'THÔNG LỆ', SAFEST: 'AN TOÀN NHẤT', OWNER: 'CHỦ TICKET', GUESS: 'ĐOÁN', 'RED LINE': 'RED LINE', DIFFERS: 'KHÁC ĐỀ XUẤT' };
+const TAGS_VI = { 'COMMON PRACTICE': 'THÔNG LỆ', SAFEST: 'AN TOÀN NHẤT', OWNER: 'CHỦ TICKET', GUESS: 'ĐOÁN', 'RED LINE': 'RED LINE', DIFFERS: 'KHÁC ĐỀ XUẤT', AUTO: 'MÁY QUYẾT' };
 const tagged = (text, lang) => (lang === 'vi' ? String(text).replace(/\[([A-Z][A-Z /]*)\]/g, (m, t) => (TAGS_VI[t] ? `[${TAGS_VI[t]}]` : m)) : String(text));
 const A = {
   en: { head: 'Appendix: everything in one file', qa: 'A. Questions and answers', tests: 'B. Result of every test case', tech: 'C. Technical facts (read from git)', files: 'Files and what changed in them', db: 'Database', dbNone: 'none (no migration, schema or SQL file changed)', routes: 'Routes added', cfg: 'Configuration and dependency files', none: 'none', notRun: 'No test results yet (summary/test-results.md is missing).', unsureHead: 'What must always hold: not confirmed by the review, or seen broken', unsure: 'not sure', broken: 'broken' },
@@ -73,7 +77,7 @@ const A = {
 };
 
 // The question was written with English field names; say them in the owner's language.
-const LABELS_VI = [[/^options:/i, 'Phương án:'], [/^evidence:/i, 'Căn cứ:'], [/^depends on:\s*none\b/i, 'Phụ thuộc: không'], [/^depends on:/i, 'Phụ thuộc:'], [/^example:/i, 'Ví dụ:']];
+const LABELS_VI = [[/\bbroken\b/g, 'bị phá'], [/\bkept\b/g, 'giữ được'], [/^none\b/i, 'không có'], [/^options:/i, 'Phương án:'], [/^evidence:/i, 'Căn cứ:'], [/^depends on:\s*none\b/i, 'Phụ thuộc: không'], [/^depends on:/i, 'Phụ thuộc:'], [/^example:/i, 'Ví dụ:']];
 const worded = (text, lang) => (lang === 'vi' ? LABELS_VI.reduce((t, [re, to]) => t.replace(re, to), String(text)).replace(/\(recommended\)/gi, '(đề xuất)') : String(text));
 
 function block(e, L) {
@@ -84,6 +88,7 @@ function block(e, L) {
   lines.push(`- ${L.chosen}: ${clip(String(e.answer).replace(/\s+/g, ' '), 400)}`);
   lines.push(`- ${L.by}: ${L.who[e.by] ?? e.by}${e.redLine ? ` [${L.redLine}]` : ''}${e.differs ? ` [${L.differs}]` : ''}${e.po?.confidence ? ` · ${L.confidence} ${e.po.confidence}` : ''}`);
   if (why) lines.push(`- ${L.why}: ${clip(why.replace(/\s+/g, ' '), 500)}`);
+  if (e.po?.holds) lines.push(`- ${L.holds}: ${clip(worded(e.po.holds.replace(/\s+/g, ' '), L.lang), 500)}`);
   if (e.po?.ifDifferent) lines.push(`- ${L.other}: ${clip(e.po.ifDifferent.replace(/\s+/g, ' '), 400)}`);
   if ((e.revisions ?? []).length) lines.push(`- ${L.changed}: ${e.revisions.map((r) => `"${clip(String(r.answer).replace(/\s+/g, ' '), 80)}" (${r.by})`).join(', ')}`);
   return lines.join('\n');

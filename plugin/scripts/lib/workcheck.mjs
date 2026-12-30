@@ -13,7 +13,7 @@ import { factStatus } from './facts.mjs';
 import { commitProblems } from './commits.mjs';
 import { outsideTheChange, deliverablesFor, missingDeliverables } from './reviewscope.mjs';
 import { projectConfig } from './config.mjs';
-import { APPENDIX, technicalFacts, unnamedInReport } from './reviewguide.mjs';
+import { APPENDIX, parsePoDecisions, technicalFacts, unnamedInReport } from './reviewguide.mjs';
 import { impactGroupProblems, separationProblems, questionsWithoutExample } from './bachecks.mjs';
 import { ownerWordProblems } from './ownerwords.mjs';
 import { scenarioProblems, parseScenarios } from './scenariocheck.mjs';
@@ -245,6 +245,20 @@ function stateProblems(work, scenarios, p) {
   if (forbidden && !/^\s*(?:[-*]\s*)?Transition:[^\n]*(not allowed|không được)/im.test(scenarios)) p.push('impact.md → "State changes" has a change that is not allowed, and no scenario tries a state change that is not allowed (`Transition: <from> → <to> (not allowed)`)');
 }
 
+// A decision made for the owner says what it keeps and what it breaks of what must always hold.
+function unweighedDecisions(work) {
+  const po = parsePoDecisions(read(work, 'po-decisions.md') ?? '');
+  return readLog(work).filter((e) => e.by === 'product-owner' && e.answer !== null && /-Q\d+$/.test(e.id) && !/\b(kept|broken)\b|^none\b/i.test(po[e.id]?.holds ?? ''))
+    .map((e) => `po-decisions.md → ${e.id} has no "**Must hold**" line (\`I1 · kept | broken — where\`, or \`none — why\`): send it back to nqt:product-owner`);
+}
+
+// [OWNER <id>] reads "you confirmed": never for a question the owner was not asked.
+function ownerLabelled(work, brief) {
+  const machine = new Set(readLog(work).filter((e) => e.by === 'product-owner').map((e) => e.id));
+  return brief.split(/\r?\n/).flatMap((l) => [...l.matchAll(/\[OWNER ([^\]]+)\]/g)].flatMap((m) => m[1].split(/[\s,]+/)).filter((id) => machine.has(id))
+    .map((id) => `ticket-brief.md: ${l.trim().slice(0, 80)} — ${id} was decided by the product-owner agent, not the owner: label it [AUTO ${id}]`));
+}
+
 // Each place of the technical place list says how it uses the changed data.
 function untaggedPlaces(impact) {
   const sec = section(impact, /places/);
@@ -409,7 +423,7 @@ const CHECKS = {
     }
     const open = section(brief, /open questions/);
     if (open && open.split(/\r?\n/).some((l) => /^\s*[-*\d]/.test(l) && !/\b(none|n\/a)\b|không có/i.test(l))) p.push('ticket-brief.md still has open questions');
-    p.push(...briefAgainstProposal(work, brief).problems);
+    p.push(...briefAgainstProposal(work, brief).problems, ...ownerLabelled(work, brief), ...capped(unweighedDecisions(work), 'unweighed decisions'));
   },
   'test-design'(work, p, warnings, _root, _base, dataDir) {
     const scenarios = needFile(work, 'test-scenarios.md', p);
@@ -563,6 +577,7 @@ const CHECKS = {
     }
   },
   report(work, p, warnings, root, base) {
+    p.push(...capped(unweighedDecisions(work), 'unweighed decisions'));
     const finalText = read(work, 'final-report.md') ?? '';
     for (const id of foundBeyondItems(read(work, 'ba.md') ?? '').ids) if (finalText && !new RegExp(`(^|[^\\w-])${id}(?![\\w-])`).test(finalText)) p.push(`${id} of ba.md → "Found beyond the list" is named nowhere in final-report.md: put it under "Already in the system" (tag [same need] when it follows from the same need), or say what became of it`);
     warnings.push(...capped(ownerWordProblems(work, 'final-report.md'), 'developer words in final-report.md'));
