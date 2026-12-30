@@ -257,9 +257,26 @@ function unweighedDecisions(work) {
     if (/\bbroken\s*\(\s*(if|nếu|option|phương án)/i.test(holds)) out.push('"Must hold" is about the chosen option only: what another option would break goes under "If you choose differently"');
     const unknown = [...new Set(holds.match(/\bI\d+\b/g) ?? [])].filter((id) => !known.has(id));
     if (unknown.length) out.push(`"Must hold" names ${unknown.join(', ')}, not in impact.md → Invariants: your own conditions are P1, P2, written out`);
-    if ((po[e.id]?.source ?? '').split(';').some((x) => /\[OWNER\]/.test(x) && /assumption|giả định|\bA-?\d+\b/i.test(x))) out.push('cites an assumption of the proposal as [OWNER]: nobody was asked about it, decide from another source');
     return out.map((why) => `po-decisions.md → ${e.id} ${why}: send it back to nqt:product-owner`);
   });
+}
+
+// Every entry of po-decisions.md, approvals included (their headings share a first word, so not by id).
+function assumedAsOwner(work) {
+  return String(read(work, 'po-decisions.md') ?? '').split(/^### /m).slice(1).flatMap((block) => {
+    const source = /\*\*(?:Source|Nguồn)\*\*:\s*([\s\S]*?)(?=\n\*\*|$)/i.exec(block)?.[1] ?? '';
+    if (!source.split(';').some((x) => /\[OWNER\]/.test(x) && /assumption|giả định|\bA-?\d+\b/i.test(x))) return [];
+    return [`po-decisions.md → ${block.split(/\r?\n/)[0].split(' · ')[0].trim()} cites an assumption of the proposal as [OWNER]: nobody was asked about it, give another source: send it back to nqt:product-owner`];
+  });
+}
+
+// "The owner chose" in the report's own words names the answer of the owner (or the approved item G<n>).
+const CLAIM = /(chủ( ticket| dự án)?|bạn|the owner|owner) (đã |has )?(chọn|quyết|xác nhận|chose|chosen|decided|confirmed)/i;
+function claimedChoices(work, report) {
+  const asked = readLog(work).filter((e) => e.by === 'owner' && e.answer !== null).map((e) => e.id);
+  return report.split(APPENDIX.START)[0].split(/\r?\n/)
+    .filter((l) => CLAIM.test(l) && !/\bG\d+\b/.test(l) && !asked.some((id) => new RegExp(`(^|[^\\w-])${id}(?![\\w-])`).test(l)))
+    .map((l) => `final-report.md says the owner chose something they were not asked: "${l.trim().slice(0, 100)}" — name their answer's id, or say who decided`);
 }
 
 // [OWNER <id>] reads "you confirmed": never for a question the owner was not asked.
@@ -433,7 +450,7 @@ const CHECKS = {
     }
     const open = section(brief, /open questions/);
     if (open && open.split(/\r?\n/).some((l) => /^\s*[-*\d]/.test(l) && !/\b(none|n\/a)\b|không có/i.test(l))) p.push('ticket-brief.md still has open questions');
-    p.push(...briefAgainstProposal(work, brief).problems, ...ownerLabelled(work, brief), ...capped(unweighedDecisions(work), 'unweighed decisions'));
+    p.push(...briefAgainstProposal(work, brief).problems, ...ownerLabelled(work, brief), ...capped(unweighedDecisions(work), 'unweighed decisions'), ...assumedAsOwner(work));
   },
   'test-design'(work, p, warnings, _root, _base, dataDir) {
     const scenarios = needFile(work, 'test-scenarios.md', p);
@@ -587,7 +604,8 @@ const CHECKS = {
     }
   },
   report(work, p, warnings, root, base) {
-    p.push(...capped(unweighedDecisions(work), 'unweighed decisions'));
+    p.push(...capped(unweighedDecisions(work), 'unweighed decisions'), ...assumedAsOwner(work));
+    p.push(...capped(claimedChoices(work, read(work, 'final-report.md') ?? ''), 'claims about the owner'));
     const finalText = read(work, 'final-report.md') ?? '';
     for (const id of foundBeyondItems(read(work, 'ba.md') ?? '').ids) if (finalText && !new RegExp(`(^|[^\\w-])${id}(?![\\w-])`).test(finalText)) p.push(`${id} of ba.md → "Found beyond the list" is named nowhere in final-report.md: name it once — under what changed when this ticket dealt with it, else in its bullet under "Already in the system" (tag [same need] when it follows from the same need)`);
     warnings.push(...capped(ownerWordProblems(work, 'final-report.md'), 'developer words in final-report.md'));

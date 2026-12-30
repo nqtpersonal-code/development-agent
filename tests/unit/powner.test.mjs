@@ -89,3 +89,18 @@ test('Must hold speaks of the chosen option, with the numbers of the impact map 
   assert.match(decided(must('I1 · kept — x; I2 · broken — y')), /ba-Q1.*I2.*not in impact\.md/s);
   assert.doesNotMatch(decided(must('I1 · kept — x; P1 · broken — the invoice page stays loading')), /ba-Q1/);
 });
+
+test('an approval that cites an assumption as the owner\'s word is refused too', () => {
+  const approvals = (src) => `### approve brief · approved\n**Source**: ${src}\n\n### approve plan · approved\n**Source**: [TICKET] x\n`;
+  assert.match(decided(must('none — x') + approvals('[OWNER] G1 "anyone may delete" (A1 checked: confirmed); [TICKET] y')), /approve brief.*assumption/s);
+  assert.doesNotMatch(decided(must('none — x') + approvals('[OWNER] G1; [TICKET] y')), /assumption/);
+});
+
+test('the report says the owner chose only what the owner was asked', () => {
+  const w = tmp();
+  say(w, 'proposal-Q1', 'owner');
+  say(w, 'ba-Q1', 'product-owner');
+  const report = (line) => { put(w, 'final-report.md', `# R\n${line}\n<!-- nqt:appendix:start -->\nchủ đã chọn trong phụ lục\n<!-- nqt:appendix:end -->\n`); return msgs(w, 'report'); };
+  for (const line of ['Hóa đơn không xem lại được; chủ đã chọn giữ nguyên.', 'Bạn đã quyết giữ nguyên.', 'The owner chose to keep it (ba-Q1).']) assert.match(report(line), /says the owner chose/, line);
+  for (const line of ['Chủ đã chọn giữ nguyên (proposal-Q1).', 'Chủ chưa chọn gì về hóa đơn.', 'Không khôi phục, chủ đã chọn (G1).', 'Chạy sau khi bạn nói "đủ tốt".']) assert.doesNotMatch(report(line), /says the owner chose/, line);
+});
