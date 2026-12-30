@@ -286,6 +286,10 @@ function ownerLabelled(work, brief) {
     .map((id) => `ticket-brief.md: ${l.trim().slice(0, 80)} — ${id} was decided by the product-owner agent, not the owner: label it [AUTO ${id}]`));
 }
 
+// An assumption the owner saw in a proposal is not their decision (rules.md → Proposal).
+const assumedAsOwnerInBrief = (brief) => brief.split(/\r?\n/).filter((l) => /\[OWNER[^\]]*\bA-?\d+\b[^\]]*\]/.test(l))
+  .map((l) => `ticket-brief.md: ${l.trim().slice(0, 80)} — an assumption is not the owner's decision: label it [ASSUMED ${/\[OWNER[^\]]*\b(A-?\d+)\b/.exec(l)[1]}]`);
+
 // Each place of the technical place list says how it uses the changed data.
 function untaggedPlaces(impact) {
   const sec = section(impact, /places/);
@@ -450,7 +454,7 @@ const CHECKS = {
     }
     const open = section(brief, /open questions/);
     if (open && open.split(/\r?\n/).some((l) => /^\s*[-*\d]/.test(l) && !/\b(none|n\/a)\b|không có/i.test(l))) p.push('ticket-brief.md still has open questions');
-    p.push(...briefAgainstProposal(work, brief).problems, ...ownerLabelled(work, brief), ...capped(unweighedDecisions(work), 'unweighed decisions'), ...assumedAsOwner(work));
+    p.push(...briefAgainstProposal(work, brief).problems, ...ownerLabelled(work, brief), ...assumedAsOwnerInBrief(brief), ...capped(unweighedDecisions(work), 'unweighed decisions'), ...assumedAsOwner(work));
   },
   'test-design'(work, p, warnings, _root, _base, dataDir) {
     const scenarios = needFile(work, 'test-scenarios.md', p);

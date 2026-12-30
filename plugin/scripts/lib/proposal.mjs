@@ -222,12 +222,14 @@ export function foundBeyondItems(baText) {
 }
 
 // The proposal's assumptions are facts to check, not decisions: A1, A2 … by the order of the bullets in its Assumptions section.
-export function assumptionIds(work) {
+export function assumptions(work) {
   if (!approved(work)) return [];
   const sec = sectionOf(readProposal(work).text, 'Assumptions');
   if (sec === null) return [];
-  return sec.split(/\r?\n/).filter((l) => /^\s*[-*]\s+\S/.test(l) && !/^\s*[-*]\s*(none|không có|không|-)\.?\s*$/i.test(l)).map((_, i) => `A${i + 1}`);
+  return sec.split(/\r?\n/).filter((l) => /^\s*[-*]\s+\S/.test(l) && !/^\s*[-*]\s*(none|không có|không|-)\.?\s*$/i.test(l))
+    .map((l, i) => ({ id: `A${i + 1}`, text: l.replace(/^\s*[-*]\s+/, '').replace(/^[*`]*A\d+[*`]*\s*[·:.-]\s*/, '').trim() }));
 }
+export const assumptionIds = (work) => assumptions(work).map((a) => a.id);
 
 // ba.md → "Proposal facts checked": one line per assumption, `A<n> · confirmed | wrong | cannot tell · evidence`.
 export function factsUnchecked(work, baText) {

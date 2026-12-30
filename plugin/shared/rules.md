@@ -69,6 +69,7 @@ Every statement in a work file carries one internal label:
 | `[TICKET]` | stated in the ticket or its comments | "the ticket says" |
 | `[DOCS]` | stated in documentation (may be stale) | "the docs say (may be outdated)" |
 | `[OWNER]` | confirmed by the owner in this ticket | "you confirmed" |
+| `[ASSUMED]` | an assumption of the approved proposal (`[ASSUMED A<n>]`); nobody was asked about it as a question | "assumed, please check" |
 | `[AUTO]` | decided by the product-owner agent in an automatic run; the owner has not seen it | "decided for you, please check" |
 | `[COMMON PRACTICE]` | how well-known apps of the same kind usually do it, from general knowledge, not checked; only for screen details and unusual cases, never for a business rule or a red line, never to add work | "the way well-known apps usually do it" + which ones |
 | `[GUESS]` | inference not verified | "my guess — please confirm" |

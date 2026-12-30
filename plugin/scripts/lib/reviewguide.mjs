@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { readLog } from './qalog.mjs';
+import { assumptions } from './proposal.mjs';
 import { changeOf } from './reviewscope.mjs';
 import { baseOf } from './commits.mjs';
 
@@ -72,8 +73,8 @@ const tr = (lang) => T[lang] ?? T.en;
 const TAGS_VI = { 'COMMON PRACTICE': 'THÔNG LỆ', SAFEST: 'AN TOÀN NHẤT', OWNER: 'CHỦ TICKET', GUESS: 'ĐOÁN', 'RED LINE': 'RED LINE', DIFFERS: 'KHÁC ĐỀ XUẤT', AUTO: 'MÁY QUYẾT' };
 const tagged = (text, lang) => (lang === 'vi' ? String(text).replace(/\[([A-Z][A-Z /]*)\]/g, (m, t) => (TAGS_VI[t] ? `[${TAGS_VI[t]}]` : m)) : String(text));
 const A = {
-  en: { head: 'Appendix: everything in one file', qa: 'A. Questions and answers', tests: 'B. Result of every test case', tech: 'C. Technical facts (read from git)', files: 'Files and what changed in them', db: 'Database', dbNone: 'none (no migration, schema or SQL file changed)', routes: 'Routes added', cfg: 'Configuration and dependency files', none: 'none', notRun: 'No test results yet (summary/test-results.md is missing).', unsureHead: 'What must always hold: not confirmed by the review, or seen broken', unsure: 'not sure', broken: 'broken' },
-  vi: { head: 'Phụ lục: toàn bộ trong một file', qa: 'A. Câu hỏi và câu trả lời', tests: 'B. Kết quả từng test case', tech: 'C. Số liệu kỹ thuật (đọc từ git)', files: 'File đã đổi và đổi gì', db: 'Cơ sở dữ liệu', dbNone: 'không có (không đổi migration, schema hay file SQL)', routes: 'Route mới', cfg: 'File cấu hình và thư viện', none: 'không có', notRun: 'Chưa có kết quả test (thiếu summary/test-results.md).', unsureHead: 'Điều phải luôn đúng: review chưa chắc, hoặc thấy bị phá', unsure: 'không chắc', broken: 'bị phá' },
+  en: { head: 'Appendix: everything in one file', qa: 'A. Questions and answers', tests: 'B. Result of every test case', tech: 'C. Technical facts (read from git)', files: 'Files and what changed in them', db: 'Database', dbNone: 'none (no migration, schema or SQL file changed)', routes: 'Routes added', cfg: 'Configuration and dependency files', none: 'none', notRun: 'No test results yet (summary/test-results.md is missing).', unsureHead: 'What must always hold: not confirmed by the review, or seen broken', unsure: 'not sure', broken: 'broken', assumedHead: 'Assumed in the proposal: nobody was asked about these as questions' },
+  vi: { head: 'Phụ lục: toàn bộ trong một file', qa: 'A. Câu hỏi và câu trả lời', tests: 'B. Kết quả từng test case', tech: 'C. Số liệu kỹ thuật (đọc từ git)', files: 'File đã đổi và đổi gì', db: 'Cơ sở dữ liệu', dbNone: 'không có (không đổi migration, schema hay file SQL)', routes: 'Route mới', cfg: 'File cấu hình và thư viện', none: 'không có', notRun: 'Chưa có kết quả test (thiếu summary/test-results.md).', unsureHead: 'Điều phải luôn đúng: review chưa chắc, hoặc thấy bị phá', unsure: 'không chắc', broken: 'bị phá', assumedHead: 'Giả định trong đề xuất: chưa được hỏi riêng thành câu hỏi' },
 };
 
 // The question was written with English field names; say them in the owner's language.
@@ -214,13 +215,20 @@ function unsureBlock(work, L) {
     return [`- ${m[1]} · ${word}${m[3] ? ` ${m[3]}` : ''} — ${conditions.get(m[1]) ?? ''}`];
   });
 }
-function placeUnsure(text, lines, L) {
+// Assumptions of the proposal that the work was built on: nobody was asked about one of them.
+function assumedLines(work) {
+  const criteria = read(join(work, 'ticket-brief.md')).split(/\r?\n/).filter((l) => /\[ASSUMED\b/.test(l));
+  return assumptions(work).flatMap((a) => [`- ${a.id} · ${a.text}`,
+    ...criteria.filter((l) => new RegExp(`\\[ASSUMED[^\\]]*\\b${a.id}\\b`).test(l)).map((l) => `  - ${l.replace(/^\s*[-*]\s+/, '').replace(/\s*\[ASSUMED[^\]]*\]/, '').trim()}`)]);
+}
+function placeUnsure(text, groups, L) {
   const clean = text.replace(new RegExp(`${UNSURE[0]}[\\s\\S]*?${UNSURE[1]}\\r?\\n*`, 'g'), '');
-  if (!lines.length) return clean;
+  const full = groups.filter((g) => g.lines.length);
+  if (!full.length) return clean;
   const heads = [...clean.matchAll(/^## [^\n]*$/gm)];
   const own = heads.findIndex((h) => /needs? your review|cần bạn xem/i.test(h[0]));
   const at = (own === -1 ? heads[0] : heads[own + 1])?.index ?? clean.length;
-  const block = [UNSURE[0], `${own === -1 ? '##' : '###'} ${L.unsureHead}`, ...lines, UNSURE[1]].join('\n');
+  const block = [UNSURE[0], full.map((g) => [`${own === -1 ? '##' : '###'} ${g.head}`, ...g.lines].join('\n')).join('\n\n'), UNSURE[1]].join('\n');
   return `${clean.slice(0, at).trimEnd()}\n\n${block}\n\n${clean.slice(at)}`;
 }
 
@@ -234,7 +242,7 @@ export function embedInReport(work, root, base, lang = 'en') {
   const tests = existsSync(tf) ? read(tf).replace(/^# [^\n]*\n/, '').replace(/\]\((?!https?:|\/|summary\/)(img\/[^)]*)\)/g, '](summary/$1)').trim() : X.notRun;
   const tech = root ? technicalFacts(root, base, lang).text.split(/\r?\n/).slice(1).join('\n').trim() : X.none;
   const body = [START, `# ${X.head}`, '', `## ${X.qa}`, '', demote(qa, 1), '', `## ${X.tests}`, '', demote(tests, 1), '', `## ${X.tech}`, '', demote(tech, 1), END].join('\n');
-  let text = placeUnsure(read(file), unsureBlock(work, X), X);
+  let text = placeUnsure(read(file), [{ head: X.assumedHead, lines: assumedLines(work) }, { head: X.unsureHead, lines: unsureBlock(work, X) }], X);
   const a = text.indexOf(START), b = text.indexOf(END);
   text = a !== -1 && b > a ? text.slice(0, a) + body + text.slice(b + END.length) : `${text.trimEnd()}\n\n${body}\n`;
   writeFileSync(file, text, 'utf8');
