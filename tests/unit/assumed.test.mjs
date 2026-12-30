@@ -38,3 +38,20 @@ test('the report puts what was assumed in the proposal under what needs the owne
   assert.match(mine, /TC1 · the September invoice is 2,565,000/);
   assert.equal(t.split('A1 · Invoices').length, 2, 'written once');
 });
+
+test('the report quotes a labelled line cleanly and does not claim nobody was asked', () => {
+  const w = tmp();
+  writeState(w, newState('p', '1'));
+  put(w, 'proposal.md', PROPOSAL);
+  logQuestion(w, { id: 'approval-1', text: 'ok?', step: 'proposal' });
+  logAnswer(w, { id: 'approval-1', answer: 'Approve', by: 'owner' });
+  approveProposal(w, 'approval-1', { date: '2026-01-01' });
+  setStep(w, 'proposal', 'done');
+  put(w, 'ticket-brief.md', '## Requirements\n4. Old invoices use the new rule `[AUTO ba-Q1]` (A1 `[ASSUMED A1]`).\n## Acceptance criteria\n- TC7 · September shows 2,565,000 `[AUTO ba-Q1]` `[ASSUMED A1]`\n');
+  put(w, 'final-report.md', '# R\n\n## Changed\nx\n');
+  embedInReport(w, undefined, undefined, 'en');
+  const t = readFileSync(join(w, 'final-report.md'), 'utf8');
+  assert.ok(t.includes('  - Old invoices use the new rule `[AUTO ba-Q1]` (A1).\n'), t);
+  assert.ok(t.includes('  - TC7 · September shows 2,565,000 `[AUTO ba-Q1]`\n'), t);
+  assert.doesNotMatch(t, /nobody was asked/);
+});

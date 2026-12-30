@@ -1,6 +1,6 @@
 # Kế hoạch phát triển plugin nqt
 
-Cập nhật: 29/12/2026. Bản hiện tại: 0.41.1.
+Cập nhật: 30/12/2026. Bản hiện tại: 0.41.2.
 
 ## Việc tiếp theo
 
@@ -103,6 +103,7 @@ Chưa làm, vì chưa có Sonar để thử. Làm khi một project bắt đầu
 | 0.40.3 | Kiểm giả định cả ở các lần duyệt; báo cáo không được nói chủ ticket đã chọn điều họ không được hỏi |
 | 0.41.0 | Cảnh báo khi ticket đã có merge request đang mở hoặc được giao cho người khác |
 | 0.41.1 | Giả định trong đề xuất không còn thành ý chủ ticket; báo cáo tự liệt kê chúng trong mục cần xem; giả định đụng tiền, dữ liệu cũ hay quyền phải được hỏi |
+| 0.41.2 | Mục giả định trong báo cáo không còn nói "chưa được hỏi" khi đã hỏi, và không còn dấu rỗng |
 
 ## Ghi chú
 

@@ -73,8 +73,8 @@ const tr = (lang) => T[lang] ?? T.en;
 const TAGS_VI = { 'COMMON PRACTICE': 'THÔNG LỆ', SAFEST: 'AN TOÀN NHẤT', OWNER: 'CHỦ TICKET', GUESS: 'ĐOÁN', 'RED LINE': 'RED LINE', DIFFERS: 'KHÁC ĐỀ XUẤT', AUTO: 'MÁY QUYẾT' };
 const tagged = (text, lang) => (lang === 'vi' ? String(text).replace(/\[([A-Z][A-Z /]*)\]/g, (m, t) => (TAGS_VI[t] ? `[${TAGS_VI[t]}]` : m)) : String(text));
 const A = {
-  en: { head: 'Appendix: everything in one file', qa: 'A. Questions and answers', tests: 'B. Result of every test case', tech: 'C. Technical facts (read from git)', files: 'Files and what changed in them', db: 'Database', dbNone: 'none (no migration, schema or SQL file changed)', routes: 'Routes added', cfg: 'Configuration and dependency files', none: 'none', notRun: 'No test results yet (summary/test-results.md is missing).', unsureHead: 'What must always hold: not confirmed by the review, or seen broken', unsure: 'not sure', broken: 'broken', assumedHead: 'Assumed in the proposal: nobody was asked about these as questions' },
-  vi: { head: 'Phụ lục: toàn bộ trong một file', qa: 'A. Câu hỏi và câu trả lời', tests: 'B. Kết quả từng test case', tech: 'C. Số liệu kỹ thuật (đọc từ git)', files: 'File đã đổi và đổi gì', db: 'Cơ sở dữ liệu', dbNone: 'không có (không đổi migration, schema hay file SQL)', routes: 'Route mới', cfg: 'File cấu hình và thư viện', none: 'không có', notRun: 'Chưa có kết quả test (thiếu summary/test-results.md).', unsureHead: 'Điều phải luôn đúng: review chưa chắc, hoặc thấy bị phá', unsure: 'không chắc', broken: 'bị phá', assumedHead: 'Giả định trong đề xuất: chưa được hỏi riêng thành câu hỏi' },
+  en: { head: 'Appendix: everything in one file', qa: 'A. Questions and answers', tests: 'B. Result of every test case', tech: 'C. Technical facts (read from git)', files: 'Files and what changed in them', db: 'Database', dbNone: 'none (no migration, schema or SQL file changed)', routes: 'Routes added', cfg: 'Configuration and dependency files', none: 'none', notRun: 'No test results yet (summary/test-results.md is missing).', unsureHead: 'What must always hold: not confirmed by the review, or seen broken', unsure: 'not sure', broken: 'broken', assumedHead: 'Assumed in the proposal: approved with it as a whole, check each one' },
+  vi: { head: 'Phụ lục: toàn bộ trong một file', qa: 'A. Câu hỏi và câu trả lời', tests: 'B. Kết quả từng test case', tech: 'C. Số liệu kỹ thuật (đọc từ git)', files: 'File đã đổi và đổi gì', db: 'Cơ sở dữ liệu', dbNone: 'không có (không đổi migration, schema hay file SQL)', routes: 'Route mới', cfg: 'File cấu hình và thư viện', none: 'không có', notRun: 'Chưa có kết quả test (thiếu summary/test-results.md).', unsureHead: 'Điều phải luôn đúng: review chưa chắc, hoặc thấy bị phá', unsure: 'không chắc', broken: 'bị phá', assumedHead: 'Giả định trong đề xuất: được duyệt cùng cả đề xuất, hãy xem lại từng điểm' },
 };
 
 // The question was written with English field names; say them in the owner's language.
@@ -219,7 +219,7 @@ function unsureBlock(work, L) {
 function assumedLines(work) {
   const criteria = read(join(work, 'ticket-brief.md')).split(/\r?\n/).filter((l) => /\[ASSUMED\b/.test(l));
   return assumptions(work).flatMap((a) => [`- ${a.id} · ${a.text}`,
-    ...criteria.filter((l) => new RegExp(`\\[ASSUMED[^\\]]*\\b${a.id}\\b`).test(l)).map((l) => `  - ${l.replace(/^\s*[-*]\s+/, '').replace(/\s*\[ASSUMED[^\]]*\]/, '').trim()}`)]);
+    ...criteria.filter((l) => new RegExp(`\\[ASSUMED[^\\]]*\\b${a.id}\\b`).test(l)).map((l) => `  - ${l.replace(/^\s*(?:[-*]|\d+\.)\s+/, '').replace(/\s*`?\[ASSUMED[^\]]*\]`?/g, '').trim()}`)]);
 }
 function placeUnsure(text, groups, L) {
   const clean = text.replace(new RegExp(`${UNSURE[0]}[\\s\\S]*?${UNSURE[1]}\\r?\\n*`, 'g'), '');
